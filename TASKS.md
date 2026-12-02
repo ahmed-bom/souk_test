@@ -133,10 +133,11 @@
   Test gate: Unit tests for hash format, verify success/failure, token length, hash storage, and timing-safe path.
   Evidence: `src/lib/crypto.ts` with scrypt N=32768/r=8/p=1, 16-byte salt, 64-byte key, exact `scrypt$N$r$p$salt$hash` format; 32-byte session/CSRF tokens; SHA-256 token hashes; UUIDs; 31 tests green.
 
-- [ ] **M2-02 — Sessions and auth service**
+- [x] **M2-02 — Sessions and auth service**
   Owner: Backend · Depends: M2-01, M1-06
   Acceptance: Register, login, logout, session load, session expiry, session rotation on login, suspension revocation, and `GET /me`. Registration grants 1,000 fake MAD only after email verification. Invalid login messages do not reveal whether the email exists.
   Test gate: Integration tests for every auth path, session fixation, expiry, suspension, duplicate registration, and welcome bonus idempotency.
+  Evidence: `src/services/auth.service.ts`; 24 integration tests green covering register/login/logout/load/expiry/rotation/suspension/revoke/getMe; welcome bonus granted once atomically; only SHA-256 session hashes stored; generic login error.
 
 - [ ] **M2-03 — CSRF middleware**
   Owner: Backend · Depends: M2-02
