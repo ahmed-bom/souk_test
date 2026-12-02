@@ -105,10 +105,11 @@
   Test gate: Two parallel test files pass without interference; factories produce valid data; no test touches `data/`.
   Evidence: `tests/helpers/db.ts`, `app.ts`, `factories.ts`, `index.ts`; 15 harness tests green; two parallel files reuse the same logical identity without collision; repo `data/` untouched.
 
-- [ ] **M1-10 — App skeleton and health endpoints**
+- [x] **M1-10 — App skeleton and health endpoints**
   Owner: Backend · Depends: M1-08
   Acceptance: `src/app.ts` builds the Hono app with request ID, security headers, logger, and error handler. `GET /healthz` returns 200. `GET /readyz` checks the database. `src/index.ts` starts the server. No business routes yet.
   Test gate: Integration tests for health, readiness failure, request ID, and error shape.
+  Evidence: `src/app.ts` + `src/index.ts`; 7 app tests green including spawned-server smoke test; exact CSP/security headers, production-only HSTS, 503 readiness envelope, UUID request IDs, 404 shape.
 
 - [ ] **M1-11 — M1 domain test suite**
   Owner: Tester · Depends: M1-05 through M1-10
