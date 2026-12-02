@@ -8,32 +8,15 @@ import {
   type Currency,
   isUserAccount,
   type LedgerAccountRef,
-  type LedgerPosting,
+  type LedgerAccountRow,
+  type LedgerService,
   type OwnerType,
+  type UserBalances,
   validatePosting,
 } from "../domain/ledger.js";
 import { fromMinor, type MinorUnits } from "../domain/money.js";
 
-export type LedgerAccountRow = {
-  id: string;
-  ownerType: OwnerType;
-  ownerId: string;
-  kind: AccountKind;
-  currency: Currency;
-};
-
-export type UserBalances = {
-  mad: MinorUnits;
-  amAvailable: MinorUnits;
-  amHeld: MinorUnits;
-};
-
-export type LedgerService = {
-  post(posting: LedgerPosting): string;
-  getAccount(ref: LedgerAccountRef): LedgerAccountRow | null;
-  getBalance(ref: LedgerAccountRef): MinorUnits;
-  getBalancesForUser(userId: string): UserBalances;
-};
+export type { LedgerAccountRow, LedgerService, UserBalances } from "../domain/ledger.js";
 
 export class InsufficientFundsError extends Error {
   readonly code = "INSUFFICIENT_FUNDS" as const;
@@ -98,7 +81,7 @@ function sumAccount(db: SoukDb, accountId: string): number {
     .from(ledgerEntries)
     .where(eq(ledgerEntries.accountId, accountId))
     .get();
-  return row?.total ?? 0;
+  return (row as { total: number }).total;
 }
 
 export function createLedgerService(client: DbClient): LedgerService {

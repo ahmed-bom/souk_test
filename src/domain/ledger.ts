@@ -1,3 +1,5 @@
+import type { MinorUnits } from "./money.js";
+
 export const ACCOUNT_KINDS = [
   "USER_MAD",
   "USER_AM_AVAILABLE",
@@ -55,6 +57,27 @@ export type LedgerPosting = {
   description?: string;
   createdBy?: string;
   lines: LedgerLine[];
+};
+
+export type LedgerAccountRow = {
+  id: string;
+  ownerType: OwnerType;
+  ownerId: string;
+  kind: AccountKind;
+  currency: Currency;
+};
+
+export type UserBalances = {
+  mad: MinorUnits;
+  amAvailable: MinorUnits;
+  amHeld: MinorUnits;
+};
+
+export type LedgerService = {
+  post(posting: LedgerPosting): string;
+  getAccount(ref: LedgerAccountRef): LedgerAccountRow | null;
+  getBalance(ref: LedgerAccountRef): MinorUnits;
+  getBalancesForUser(userId: string): UserBalances;
 };
 
 const ACCOUNT_KIND_META: Record<AccountKind, { currency: Currency; ownerType: OwnerType }> = {

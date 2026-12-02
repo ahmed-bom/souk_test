@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0 complete, M1 in progress  
+**Status:** Approved 2026-12-02; M0 and M1 complete, M2 next  
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
 **Owners:** `Manager`, `Backend`, `Frontend`, `Deploy`, `Tester`
@@ -111,15 +111,17 @@
   Test gate: Integration tests for health, readiness failure, request ID, and error shape.
   Evidence: `src/app.ts` + `src/index.ts`; 7 app tests green including spawned-server smoke test; exact CSP/security headers, production-only HSTS, 503 readiness envelope, UUID request IDs, 404 shape.
 
-- [ ] **M1-11 — M1 domain test suite**
+- [x] **M1-11 — M1 domain test suite**
   Owner: Tester · Depends: M1-05 through M1-10
   Acceptance: Unit and property tests cover money, fees, ledger, clock, state-machine foundations, and error mapping. Coverage thresholds for domain and services are met.
   Test gate: 95% coverage in `src/domain` and `src/services`; no skipped tests; tester sign-off.
+  Evidence: 344 tests, no skips; domain 99.07% lines / 98.53% branches, services 100% lines / 95.83% branches, global 94.53% lines / 100% functions. `src/db/schema.ts` excluded from coverage as declarative (manager-authorized); thresholds unchanged. Tester signed.
 
-- [ ] **M1-12 — M1 gate**
+- [x] **M1-12 — M1 gate**
   Owner: Manager · Depends: M1-01 through M1-11
   Acceptance: `make check` passes; migration and seed work from a clean database; ledger invariants hold; manager reviews the diff.
   Test gate: Tester signs off M1; commit `feat: add domain, database, ledger, and test foundation`; tag `v0.1.0`.
+  Evidence: `make check`, `npm run coverage`, `npm run build`, clean-DB migrate/seed/reset (20 tables, 8 deterministic categories, FK check clean), ledger invariant/property tests green. Tester signed off M1 on 2026-12-02.
 
 ---
 
@@ -682,7 +684,7 @@
 | Milestone | Status | Signed by |
 |---|---|---|
 | M0 Foundation | Done | Tester, 2026-12-02 |
-| M1 Domain and ledger | In progress | — |
+| M1 Domain and ledger | Done | Tester + Manager, 2026-12-02 |
 | M2 Auth and KYC | Not started | — |
 | M3 Wallet | Not started | — |
 | M4 Listings | Not started | — |

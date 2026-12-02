@@ -1,6 +1,6 @@
 # Souk — Master Plan
 
-**Status:** Approved 2026-12-02. M0 complete and signed off; M1 in progress.  
+**Status:** Approved 2026-12-02. M0 and M1 complete and signed off; M2 next.  
 **Date:** 2026-12-02  
 **Product:** Souk, a paid-offer contract marketplace with escrow and the A-Money (AM) token  
 **Market:** Morocco, French UI, MAD, Africa/Casablanca  

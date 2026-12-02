@@ -383,6 +383,37 @@ describe("validatePosting", () => {
     expectLedgerValidationError(() => validatePosting(candidate));
   });
 
+  it("rejects a user account with an empty owner id", () => {
+    const candidate = validPosting();
+    candidate.lines = [
+      { account: { ...userAccount("", "USER_MAD") }, amount: 1_000 },
+      { account: SYSTEM_MAD, amount: -1_000 },
+    ];
+
+    expectLedgerValidationError(() => validatePosting(candidate));
+  });
+
+  it.each([
+    ["SYSTEM", { ...SYSTEM_MAD, ownerId: "not-system" }],
+    [
+      "PLATFORM",
+      {
+        ownerType: "PLATFORM",
+        ownerId: "not-platform",
+        kind: "PLATFORM_AM_ESCROW",
+        currency: "AM",
+      } satisfies LedgerAccountRef,
+    ],
+  ] as const)("rejects a %s account whose owner id is not the owner type", (_label, account) => {
+    const candidate = validPosting();
+    candidate.lines = [
+      { account, amount: 1_000 },
+      { account: userAccount("user-1", "USER_MAD"), amount: -1_000 },
+    ];
+
+    expectLedgerValidationError(() => validatePosting(candidate));
+  });
+
   it("throws LedgerValidationError with the stable LEDGER_VALIDATION code", () => {
     const error = expectLedgerValidationError(() =>
       validatePosting({ ...validPosting(), referenceId: "" }),

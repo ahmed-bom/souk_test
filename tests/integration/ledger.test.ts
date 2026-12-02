@@ -21,6 +21,7 @@ import {
   InsufficientFundsError,
   type LedgerService,
 } from "../../src/services/ledger.service.js";
+import { createUser } from "../helpers/factories.js";
 
 // M1-06 fixed contract (manager-defined):
 // - post(posting) writes one ledger_transactions row plus >= 2 balanced entries, atomically.
@@ -299,6 +300,68 @@ describe("post", () => {
       { owner_type: "SYSTEM", owner_id: "SYSTEM", kind: "SYSTEM_MAD", currency: "MAD" },
       { owner_type: "USER", owner_id: "user-1", kind: "USER_MAD", currency: "MAD" },
     ]);
+  });
+
+  it("reuses one account when the same account appears more than once in a posting", () => {
+    const { client, ledger } = createTestLedger();
+    const available = userAccount("user-1", "USER_AM_AVAILABLE");
+    const held = userAccount("user-1", "USER_AM_HELD");
+
+    ledger.post(
+      posting("BUY_AM", "fund", [
+        { account: available, amount: 1_000 },
+        { account: SYSTEM_AM, amount: -1_000 },
+      ]),
+    );
+
+    const transactionId = ledger.post(
+      posting("OFFER_HOLD", "reuse", [
+        { account: held, amount: 400 },
+        { account: held, amount: 600 },
+        { account: available, amount: -1_000 },
+      ]),
+    );
+
+    const heldRow = ledger.getAccount(held);
+    expect(heldRow).not.toBeNull();
+
+    const entries = client.sqlite
+      .prepare("SELECT account_id FROM ledger_entries WHERE transaction_id = ?")
+      .all(transactionId) as Array<{ account_id: string }>;
+    expect(entries).toHaveLength(3);
+    expect(entries.filter((entry) => entry.account_id === heldRow?.id)).toHaveLength(2);
+
+    const heldAccounts = client.sqlite
+      .prepare(
+        "SELECT id FROM ledger_accounts WHERE owner_type = 'USER' AND owner_id = 'user-1' AND kind = 'USER_AM_HELD'",
+      )
+      .all();
+    expect(heldAccounts).toHaveLength(1);
+    expect(ledger.getBalance(held)).toBe(1_000);
+    expect(ledger.getBalance(available)).toBe(0);
+  });
+
+  it("stores createdBy referencing a real user and accepts an omitted description", () => {
+    const { client, ledger } = createTestLedger();
+    const actor = createUser(client, { id: "actor-1" });
+    const user = userAccount("user-1", "USER_MAD");
+
+    const transactionId = ledger.post({
+      type: "DEMO_TOPUP_MAD",
+      referenceType: "test",
+      referenceId: "with-actor",
+      createdBy: actor.id,
+      lines: [
+        { account: user, amount: 1_000 },
+        { account: SYSTEM_MAD, amount: -1_000 },
+      ],
+    });
+
+    const row = client.sqlite
+      .prepare("SELECT created_by, description FROM ledger_transactions WHERE id = ?")
+      .get(transactionId) as { created_by: string | null; description: string | null };
+    expect(row).toEqual({ created_by: actor.id, description: null });
+    expect(ledger.getBalance(user)).toBe(1_000);
   });
 
   it("accepts all seventeen transaction types for a balanced posting", () => {

@@ -34,7 +34,6 @@ declare module "hono" {
 export type CreateAppOptions = {
   config: Config;
   client: DbClient;
-  realNow?: () => number;
 };
 
 function applyResponseHeaders(c: Context, config: Config, requestId: string): void {
