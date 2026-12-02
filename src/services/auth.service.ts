@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
+import { Schema } from "effect";
 import type { Config } from "../config.js";
 import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
 import { sessions, users } from "../db/schema.js";
@@ -17,6 +18,53 @@ const PASSWORD_DIGIT = /\d/;
 
 type UserRow = typeof users.$inferSelect;
 
+const ADDRESS_FULL_NAME_MIN = 2;
+const ADDRESS_FULL_NAME_MAX = 120;
+const ADDRESS_PHONE_MIN = 8;
+const ADDRESS_PHONE_MAX = 20;
+const ADDRESS_LINE1_MIN = 3;
+const ADDRESS_LINE1_MAX = 200;
+const ADDRESS_LINE2_MAX = 120;
+const ADDRESS_CITY_MIN = 2;
+const ADDRESS_CITY_MAX = 100;
+const ADDRESS_POSTAL_CODE_MIN = 3;
+const ADDRESS_POSTAL_CODE_MAX = 20;
+
+export const AddressSchema = Schema.Struct({
+  full_name: Schema.Trim.pipe(
+    Schema.check(
+      Schema.isMinLength(ADDRESS_FULL_NAME_MIN),
+      Schema.isMaxLength(ADDRESS_FULL_NAME_MAX),
+    ),
+  ),
+  phone: Schema.Trim.pipe(
+    Schema.check(
+      Schema.isMinLength(ADDRESS_PHONE_MIN),
+      Schema.isMaxLength(ADDRESS_PHONE_MAX),
+      Schema.isPattern(/^\+?[0-9][0-9\s-]*$/),
+    ),
+  ),
+  line1: Schema.Trim.pipe(
+    Schema.check(Schema.isMinLength(ADDRESS_LINE1_MIN), Schema.isMaxLength(ADDRESS_LINE1_MAX)),
+  ),
+  line2: Schema.optionalKey(
+    Schema.NullOr(Schema.Trim.pipe(Schema.check(Schema.isMaxLength(ADDRESS_LINE2_MAX)))),
+  ),
+  city: Schema.Trim.pipe(
+    Schema.check(Schema.isMinLength(ADDRESS_CITY_MIN), Schema.isMaxLength(ADDRESS_CITY_MAX)),
+  ),
+  postal_code: Schema.Trim.pipe(
+    Schema.check(
+      Schema.isMinLength(ADDRESS_POSTAL_CODE_MIN),
+      Schema.isMaxLength(ADDRESS_POSTAL_CODE_MAX),
+      Schema.isPattern(/^[0-9A-Za-z -]+$/),
+    ),
+  ),
+  country: Schema.Literal("MA"),
+});
+
+export type Address = typeof AddressSchema.Type;
+
 export type AuthUser = {
   id: string;
   name: string;
@@ -25,6 +73,7 @@ export type AuthUser = {
   status: "ACTIVE" | "SUSPENDED";
   kycStatus: "NOT_SUBMITTED" | "PENDING" | "APPROVED" | "REJECTED";
   emailVerified: boolean;
+  defaultAddress: Address | null;
 };
 
 export type AuthSession = {
@@ -57,12 +106,24 @@ export type LoginInput = {
   userAgent?: string | null;
 };
 
+export type UpdateProfileInput = {
+  name?: string;
+  defaultAddress?: Address | null;
+};
+
 export type AuthService = {
   register(input: RegisterInput): AuthSession;
   login(input: LoginInput): AuthSession;
   logout(token: string): void;
   loadSession(token: string): LoadedSession | null;
   getMe(userId: string): AuthUser | null;
+  updateProfile(userId: string, input: UpdateProfileInput): AuthUser;
+  changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+    keepSessionId?: string,
+  ): void;
   revokeAllSessions(userId: string): number;
   markEmailVerified(userId: string): { granted: boolean; user: AuthUser };
 };
@@ -80,6 +141,17 @@ type IssuedSession = {
   expiresAt: number;
 };
 
+function parseDefaultAddress(json: string | null): Address | null {
+  if (json === null) {
+    return null;
+  }
+  try {
+    return Schema.decodeUnknownSync(AddressSchema)(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
 function toAuthUser(row: UserRow): AuthUser {
   return {
     id: row.id,
@@ -89,11 +161,20 @@ function toAuthUser(row: UserRow): AuthUser {
     status: row.status as AuthUser["status"],
     kycStatus: row.kycStatus as AuthUser["kycStatus"],
     emailVerified: row.emailVerifiedAt !== null,
+    defaultAddress: parseDefaultAddress(row.defaultAddressJson),
   };
 }
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+function validateName(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed.length < 2 || trimmed.length > 80) {
+    throw appError("VALIDATION_ERROR", undefined, "Le nom doit contenir entre 2 et 80 caractères.");
+  }
+  return trimmed;
 }
 
 export function validatePassword(password: string): void {
@@ -118,10 +199,7 @@ function validateRegistration(input: RegisterInput): {
   email: string;
   password: string;
 } {
-  const name = input.name.trim();
-  if (name.length < 2 || name.length > 80) {
-    throw appError("VALIDATION_ERROR", undefined, "Le nom doit contenir entre 2 et 80 caractères.");
-  }
+  const name = validateName(input.name);
 
   const email = normalizeEmail(input.email);
   if (!EMAIL_PATTERN.test(email)) {
@@ -303,6 +381,60 @@ export function createAuthService({
     getMe(userId) {
       const user = client.db.select().from(users).where(eq(users.id, userId)).get();
       return user === undefined ? null : toAuthUser(user);
+    },
+
+    updateProfile(userId, input) {
+      const now = clock.now();
+      const changes: {
+        updatedAt: number;
+        name?: string;
+        defaultAddressJson?: string | null;
+      } = { updatedAt: now };
+
+      if (input.name !== undefined) {
+        changes.name = validateName(input.name);
+      }
+      if (input.defaultAddress !== undefined) {
+        changes.defaultAddressJson =
+          input.defaultAddress === null ? null : JSON.stringify(input.defaultAddress);
+      }
+
+      const updated = client.db
+        .update(users)
+        .set(changes)
+        .where(eq(users.id, userId))
+        .returning()
+        .get();
+      if (updated === undefined) {
+        throw appError("NOT_FOUND");
+      }
+      return toAuthUser(updated);
+    },
+
+    changePassword(userId, currentPassword, newPassword, keepSessionId) {
+      const user = client.db.select().from(users).where(eq(users.id, userId)).get();
+      if (user === undefined) {
+        throw appError("NOT_FOUND");
+      }
+      if (!crypto.verifyPassword(currentPassword, user.passwordHash)) {
+        throw appError("UNAUTHENTICATED");
+      }
+
+      validatePassword(newPassword);
+      const passwordHash = crypto.hashPassword(newPassword);
+      const now = clock.now();
+
+      withTransaction(client, (db) => {
+        db.update(users).set({ passwordHash, updatedAt: now }).where(eq(users.id, userId)).run();
+
+        db.delete(sessions)
+          .where(
+            keepSessionId === undefined
+              ? eq(sessions.userId, userId)
+              : and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)),
+          )
+          .run();
+      });
     },
 
     revokeAllSessions(userId) {

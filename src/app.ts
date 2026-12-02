@@ -5,8 +5,18 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { Config } from "./config.js";
 import type { DbClient } from "./db/client.js";
 import { appError } from "./domain/errors.js";
+import { registerAuthRoutes } from "./http/api/auth.routes.js";
+import { registerKycRoutes } from "./http/api/kyc.routes.js";
+import { csrfMiddleware } from "./http/middleware/csrf.js";
 import { toHttpError } from "./http/middleware/error-handler.js";
+import { sessionMiddleware } from "./http/middleware/session.js";
+import { type Clock, createClock } from "./lib/clock.js";
+import { type Crypto, createCrypto } from "./lib/crypto.js";
 import { createLogger } from "./lib/logger.js";
+import { createRateLimiter, type RateLimiter } from "./lib/rate-limit.js";
+import { type AuthService, createAuthService } from "./services/auth.service.js";
+import { createEmailTokenService, type EmailTokenService } from "./services/email-token.service.js";
+import { createKycService, type KycService } from "./services/kyc.service.js";
 
 const CONTENT_SECURITY_POLICY =
   "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; " +
@@ -34,6 +44,12 @@ declare module "hono" {
 export type CreateAppOptions = {
   config: Config;
   client: DbClient;
+  clock?: Clock;
+  crypto?: Crypto;
+  rateLimiter?: RateLimiter;
+  auth?: AuthService;
+  emailTokens?: EmailTokenService;
+  kyc?: KycService;
 };
 
 function applyResponseHeaders(c: Context, config: Config, requestId: string): void {
@@ -46,9 +62,17 @@ function applyResponseHeaders(c: Context, config: Config, requestId: string): vo
   }
 }
 
-export function createApp({ config, client }: CreateAppOptions): Hono {
+export function createApp(options: CreateAppOptions): Hono {
+  const { config, client } = options;
   const app = new Hono();
   const logger = createLogger(config);
+  const clock = options.clock ?? createClock(client);
+  const crypto = options.crypto ?? createCrypto();
+  const rateLimiter = options.rateLimiter ?? createRateLimiter(() => clock.now());
+  const auth = options.auth ?? createAuthService({ client, crypto, clock, config });
+  const emailTokens =
+    options.emailTokens ?? createEmailTokenService({ client, crypto, clock, config, auth });
+  const kyc = options.kyc ?? createKycService({ client, clock, config, crypto });
 
   app.use("*", async (c, next) => {
     const requestId = randomUUID();
@@ -67,6 +91,9 @@ export function createApp({ config, client }: CreateAppOptions): Hono {
     });
   });
 
+  app.use("*", sessionMiddleware(auth));
+  app.use("*", csrfMiddleware({ config, crypto }));
+
   app.get("/healthz", (c) => c.json({ status: "ok" }));
 
   app.get("/readyz", (c) => {
@@ -78,6 +105,9 @@ export function createApp({ config, client }: CreateAppOptions): Hono {
       return c.json(mapped.body, 503);
     }
   });
+
+  registerAuthRoutes(app, { config, client, auth, emailTokens, rateLimiter });
+  registerKycRoutes(app, { config, kyc, rateLimiter });
 
   app.notFound((c) => {
     const requestId = c.get("requestId");

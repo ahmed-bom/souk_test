@@ -117,6 +117,59 @@ export function createKycUser(client: DbClient, overrides: Partial<NewUser> = {}
   return user;
 }
 
+export type KycSubmissionRow = typeof schema.kycSubmissions.$inferSelect;
+export type KycSubmissionStatus = KycSubmissionRow["status"];
+
+export type CreateKycSubmissionOptions = {
+  user: Ref<UserRow>;
+  fullName?: string;
+  idType?: "CIN" | "PASSPORT";
+  idNumber?: string;
+  documentPath?: string;
+  documentMime?: string;
+  status?: KycSubmissionStatus;
+  rejectionReason?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: number | null;
+  createdAt?: number;
+};
+
+/**
+ * Insert a KYC submission precondition directly. Used for admin list/detail tests where
+ * the submission flow itself is not the subject. File bytes, when needed, are submitted
+ * through the real service or HTTP route.
+ */
+export function createKycSubmission(
+  client: DbClient,
+  options: CreateKycSubmissionOptions,
+): KycSubmissionRow {
+  const value = nextSequence();
+  const user = typeof options.user === "string" ? options.user : options.user.id;
+  const createdAt = options.createdAt ?? Date.now();
+
+  return requireRow(
+    client.db
+      .insert(schema.kycSubmissions)
+      .values({
+        id: nextId("kyc", value),
+        userId: user,
+        fullName: options.fullName ?? `Titulaire ${value}`,
+        idType: options.idType ?? "CIN",
+        idNumber: options.idNumber ?? `CIN-${String(value).padStart(6, "0")}`,
+        documentPath: options.documentPath ?? `kyc/precondition-${value}.jpg`,
+        documentMime: options.documentMime ?? "image/jpeg",
+        status: options.status ?? "PENDING",
+        rejectionReason: options.rejectionReason ?? null,
+        reviewedBy: options.reviewedBy ?? null,
+        reviewedAt: options.reviewedAt ?? null,
+        createdAt,
+      })
+      .returning()
+      .get(),
+    "kyc submission",
+  );
+}
+
 export type CreatedSession = SessionRow & { token: string };
 
 export type CreateSessionOptions = {

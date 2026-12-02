@@ -163,10 +163,11 @@
   Test gate: Integration tests for submit, duplicate pending, rejected resubmit, admin approve/reject, owner forbidden from downloading the doc, admin allowed, fake MIME rejected, oversized rejected.
   Evidence: `src/services/kyc.service.ts`; 25 integration tests green covering magic-byte JPEG/PNG/PDF, 10 MiB cap, private random storage, PENDING/resubmit/APPROVED conflict, admin-only list/detail/document/review, owner forbidden, and reason validation.
 
-- [ ] **M2-07 — Auth and KYC API routes**
+- [x] **M2-07 — Auth and KYC API routes**
   Owner: Backend · Depends: M2-02 through M2-06
   Acceptance: Endpoints in `docs/API.md` for auth and KYC, with Effect Schema validation, error mapping, idempotency where required, and authz.
   Test gate: Integration tests for every endpoint success, validation, conflict, and authz case.
+  Evidence: complete `/api/v1` auth + KYC + admin KYC routes with session/CSRF/rate-limit/authz wiring, Effect Schema validation, cookie lifecycle, and wallet summary; 121 endpoint/authz tests green; M1-10 app tests still green.
 
 - [ ] **M2-08 — Auth and KYC SSR pages**
   Owner: Frontend · Depends: M2-02 through M2-06
