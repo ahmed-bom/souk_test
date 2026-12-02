@@ -157,10 +157,11 @@
   Test gate: Integration tests for valid, expired, reused, wrong-user tokens; outbox privacy; welcome bonus; password reset; demo link visibility.
   Evidence: `src/services/email-token.service.ts`; 22 integration tests green covering 24h/1h expiry, single use, hashed storage, French outbox links, welcome bonus once, reset password + session revocation, privacy, and trigger-forced rollback atomicity.
 
-- [ ] **M2-06 — KYC service and document storage**
+- [x] **M2-06 — KYC service and document storage**
   Owner: Backend · Depends: M2-02, M1-05
   Acceptance: Submit KYC with full name, ID type, ID number, and document. Magic-byte validation for JPEG/PNG/PDF, 10 MB limit, private storage, random filename. Status transitions and resubmission. Admin list, detail, approve, reject. Owner sees status/reason only.
   Test gate: Integration tests for submit, duplicate pending, rejected resubmit, admin approve/reject, owner forbidden from downloading the doc, admin allowed, fake MIME rejected, oversized rejected.
+  Evidence: `src/services/kyc.service.ts`; 25 integration tests green covering magic-byte JPEG/PNG/PDF, 10 MiB cap, private random storage, PENDING/resubmit/APPROVED conflict, admin-only list/detail/document/review, owner forbidden, and reason validation.
 
 - [ ] **M2-07 — Auth and KYC API routes**
   Owner: Backend · Depends: M2-02 through M2-06
