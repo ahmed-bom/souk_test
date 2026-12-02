@@ -127,10 +127,11 @@
 
 ## M2 — Auth, sessions, CSRF, rate limits, and KYC
 
-- [ ] **M2-01 — Password, token, and random utilities**
+- [x] **M2-01 — Password, token, and random utilities**
   Owner: Backend · Depends: M1-08
   Acceptance: scrypt hash/verify, timing-safe comparison, random session tokens, random CSRF tokens, hashed email tokens, and UUID generation. No plaintext token storage.
   Test gate: Unit tests for hash format, verify success/failure, token length, hash storage, and timing-safe path.
+  Evidence: `src/lib/crypto.ts` with scrypt N=32768/r=8/p=1, 16-byte salt, 64-byte key, exact `scrypt$N$r$p$salt$hash` format; 32-byte session/CSRF tokens; SHA-256 token hashes; UUIDs; 31 tests green.
 
 - [ ] **M2-02 — Sessions and auth service**
   Owner: Backend · Depends: M2-01, M1-06
