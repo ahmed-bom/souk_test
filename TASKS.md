@@ -69,10 +69,11 @@
   Test gate: Migration up/down tests; transaction rollback test; foreign-key enforcement test.
   Evidence: `src/db/client.ts` and `src/db/migrate.ts`; 9 integration tests green (WAL, FK, idempotent migrate, rollback, isolation, cleanup); `npm run db:migrate` verified on a temp DB.
 
-- [ ] **M1-04 — Seed and reset skeleton**
+- [x] **M1-04 — Seed and reset skeleton**
   Owner: Backend · Depends: M1-03
   Acceptance: `db:migrate`, `db:seed`, `db:reset` scripts exist. Reset deletes rows, reruns migrations, and seeds deterministic base data. No demo accounts yet; those arrive in M2/M7.
   Test gate: Seed twice is deterministic; reset restores a clean schema; no orphan rows.
+  Evidence: `src/db/seed.ts` seeds the eight fixed categories idempotently; `src/db/reset.ts` deletes and rebuilds the DB; 11 integration tests green; `make db`/`make db-reset` verified on a temp DB.
 
 - [x] **M1-05 — Money and fee rules**
   Owner: Backend · Depends: M1-01
