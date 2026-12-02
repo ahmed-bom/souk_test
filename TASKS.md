@@ -99,10 +99,11 @@
   Test gate: Unit tests that every error maps to the expected HTTP status and code; layer composition test.
   Evidence: `src/domain/errors.ts` with 19 codes; `src/http/middleware/error-handler.ts`; Effect 4.2 services/layers for config, database, clock, crypto, email, files, rate limiter, logger, and ledger repository; 19 tests green including full layer composition; no leaks on unknown errors.
 
-- [ ] **M1-09 — Test harness and factories**
+- [x] **M1-09 — Test harness and factories**
   Owner: Tester · Depends: M1-03, M1-07, M1-08
   Acceptance: Helpers for temporary SQLite, migrations, test app, fake clock, fake outbox, session factory, user/listing/offer/order factories, and cleanup. Integration tests can run in parallel without sharing a database.
   Test gate: Two parallel test files pass without interference; factories produce valid data; no test touches `data/`.
+  Evidence: `tests/helpers/db.ts`, `app.ts`, `factories.ts`, `index.ts`; 15 harness tests green; two parallel files reuse the same logical identity without collision; repo `data/` untouched.
 
 - [ ] **M1-10 — App skeleton and health endpoints**
   Owner: Backend · Depends: M1-08
