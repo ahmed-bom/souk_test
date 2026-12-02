@@ -93,10 +93,11 @@
   Test gate: Unit tests for offset, reset, business-day boundaries, Friday-to-Monday, and repeated sweep calls.
   Evidence: `src/lib/clock.ts`, `src/domain/business-days.ts`, `src/services/sweep.service.ts`; 48 tests green (offset persistence, Casablanca weekdays, Friday+1/+3, empty/idempotent sweep, task rollback).
 
-- [ ] **M1-08 — Error model and Effect layers**
+- [x] **M1-08 — Error model and Effect layers**
   Owner: Backend · Depends: M1-01, M1-03
   Acceptance: Tagged domain errors with stable codes. Effect services and layers for config, database, clock, crypto, email, files, rate limiter, logger, and repositories. A central HTTP error mapper. No thrown strings.
   Test gate: Unit tests that every error maps to the expected HTTP status and code; layer composition test.
+  Evidence: `src/domain/errors.ts` with 19 codes; `src/http/middleware/error-handler.ts`; Effect 4.2 services/layers for config, database, clock, crypto, email, files, rate limiter, logger, and ledger repository; 19 tests green including full layer composition; no leaks on unknown errors.
 
 - [ ] **M1-09 — Test harness and factories**
   Owner: Tester · Depends: M1-03, M1-07, M1-08
