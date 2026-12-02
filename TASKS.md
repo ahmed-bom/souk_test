@@ -151,10 +151,11 @@
   Test gate: Unit tests for window boundaries and cleanup; integration tests for login, register, forgot, offer, and upload limits.
   Evidence: `src/http/middleware/rate-limit.ts` with the exact §10.7 table; trust-proxy XFF handling; 429 envelope + Retry-After; 25 tests green (unit windows + login/register/forgot/offer/buy-now/conversion/upload/demo limits).
 
-- [ ] **M2-05 — Email tokens, verification, reset, and outbox**
+- [x] **M2-05 — Email tokens, verification, reset, and outbox**
   Owner: Backend · Depends: M2-02
   Acceptance: Verification token 24h, reset token 1h, single-use, hashed at rest. Outbox rows with French subject/body. Verification sets `email_verified_at` and grants the welcome bonus. Reset changes the password and revokes sessions. In demo mode, the registration success page may show the just-registered user's verification link; reset links remain admin-outbox-only.
   Test gate: Integration tests for valid, expired, reused, wrong-user tokens; outbox privacy; welcome bonus; password reset; demo link visibility.
+  Evidence: `src/services/email-token.service.ts`; 22 integration tests green covering 24h/1h expiry, single use, hashed storage, French outbox links, welcome bonus once, reset password + session revocation, privacy, and trigger-forced rollback atomicity.
 
 - [ ] **M2-06 — KYC service and document storage**
   Owner: Backend · Depends: M2-02, M1-05

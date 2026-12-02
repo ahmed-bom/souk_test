@@ -96,6 +96,23 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function validatePassword(password: string): void {
+  if (password.length < 8 || password.length > 200) {
+    throw appError(
+      "VALIDATION_ERROR",
+      undefined,
+      "Le mot de passe doit contenir entre 8 et 200 caractères.",
+    );
+  }
+  if (!PASSWORD_LETTER.test(password) || !PASSWORD_DIGIT.test(password)) {
+    throw appError(
+      "VALIDATION_ERROR",
+      undefined,
+      "Le mot de passe doit contenir au moins une lettre et un chiffre.",
+    );
+  }
+}
+
 function validateRegistration(input: RegisterInput): {
   name: string;
   email: string;
@@ -112,20 +129,7 @@ function validateRegistration(input: RegisterInput): {
   }
 
   const password = input.password;
-  if (password.length < 8 || password.length > 200) {
-    throw appError(
-      "VALIDATION_ERROR",
-      undefined,
-      "Le mot de passe doit contenir entre 8 et 200 caractères.",
-    );
-  }
-  if (!PASSWORD_LETTER.test(password) || !PASSWORD_DIGIT.test(password)) {
-    throw appError(
-      "VALIDATION_ERROR",
-      undefined,
-      "Le mot de passe doit contenir au moins une lettre et un chiffre.",
-    );
-  }
+  validatePassword(password);
 
   return { name, email, password };
 }
