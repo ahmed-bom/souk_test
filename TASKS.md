@@ -51,10 +51,11 @@
 
 ## M1 — Domain, database, ledger, and test harness
 
-- [ ] **M1-01 — Configuration and environment**
+- [x] **M1-01 — Configuration and environment**
   Owner: Backend · Depends: M0-02
   Acceptance: Typed config for `NODE_ENV`, `PORT`, `BASE_URL`, `DATABASE_PATH`, `UPLOAD_DIR`, `DEMO_MODE`, `SESSION_TTL_DAYS`, `LOG_LEVEL`, `COOKIE_SECURE`, `TRUST_PROXY`, `MAX_UPLOAD_MB`. Invalid values fail at startup with a clear message. `.env.example` matches.
   Test gate: Unit tests for defaults, invalid values, production guards, and demo-mode parsing.
+  Evidence: `src/config.ts` with pure `loadConfig(env)`; 55 tests green in `tests/unit/config.test.ts`; `.env.example` keys match; `make check` green.
 
 - [ ] **M1-02 — Drizzle schema and constraints**
   Owner: Backend · Depends: M1-01

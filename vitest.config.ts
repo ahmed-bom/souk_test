@@ -8,7 +8,6 @@ export default defineConfig({
       "tests/integration/**/*.test.ts",
       "tests/security/**/*.test.ts",
     ],
-    passWithNoTests: true,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
