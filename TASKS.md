@@ -139,10 +139,11 @@
   Test gate: Integration tests for every auth path, session fixation, expiry, suspension, duplicate registration, and welcome bonus idempotency.
   Evidence: `src/services/auth.service.ts`; 24 integration tests green covering register/login/logout/load/expiry/rotation/suspension/revoke/getMe; welcome bonus granted once atomically; only SHA-256 session hashes stored; generic login error.
 
-- [ ] **M2-03 — CSRF middleware**
+- [x] **M2-03 — CSRF middleware**
   Owner: Backend · Depends: M2-02
   Acceptance: CSRF cookie set on GET; hidden form field and `X-CSRF-Token` header supported; session and cookie tokens validated; Origin checked when present; auth POSTs protected too.
   Test gate: Security tests for missing token, wrong token, cross-origin request, valid form, and valid fetch.
+  Evidence: `src/http/middleware/session.ts` and `src/http/middleware/csrf.ts`; 10 security tests green (cookie flags, form/header tokens, session binding, Origin, auth POSTs, request ID, JSON body not parsed).
 
 - [ ] **M2-04 — Rate limiter middleware**
   Owner: Backend · Depends: M1-08
