@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Awaiting approval  
+**Status:** Approved 2026-12-02; M0 complete, M1 in progress  
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
 **Owners:** `Manager`, `Backend`, `Frontend`, `Deploy`, `Tester`
@@ -41,10 +41,11 @@
   Acceptance: `scripts/ci.sh` runs format check, lint, typecheck, unit/integration/security tests, and E2E. It exits non-zero on any failure. `make check` calls it. A GitHub Actions workflow is optional and must mirror the same commands.
   Test gate: A deliberately broken test makes `make check` fail; removing it makes it pass.
 
-- [ ] **M0-07 — M0 gate**
+- [x] **M0-07 — M0 gate**
   Owner: Tester · Depends: M0-01 through M0-06
   Acceptance: Skeleton is clean, tools work, docs are consistent, first commit exists.
   Test gate: Tester signs off M0 in this file.
+  Sign-off: Tester, 2026-12-02. `make check` and `make build` green; docs and skeleton re-verified after fixes. `src/index.ts` (`export {}`) accepted as a non-behavioral build placeholder.
 
 ---
 
@@ -670,8 +671,8 @@
 
 | Milestone | Status | Signed by |
 |---|---|---|
-| M0 Foundation | In progress — awaiting tester sign-off | — |
-| M1 Domain and ledger | Not started | — |
+| M0 Foundation | Done | Tester, 2026-12-02 |
+| M1 Domain and ledger | In progress | — |
 | M2 Auth and KYC | Not started | — |
 | M3 Wallet | Not started | — |
 | M4 Listings | Not started | — |

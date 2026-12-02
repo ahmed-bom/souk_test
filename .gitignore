@@ -1,12 +1,14 @@
 node_modules/
 dist/
-data/
+data/*
+!data/.gitkeep
 .env
 .env.*
 !.env.example
 coverage/
 test-results/
 playwright-report/
+screenshots/
 blob-report/
 .playwright/
 *.log

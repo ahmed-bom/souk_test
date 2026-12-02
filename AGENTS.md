@@ -33,7 +33,7 @@ The manager is the only agent that talks to the user. The other agents return re
 7. **No unauthorized access.** Every service checks ownership. Middleware alone is not enough.
 8. **No XSS.** No `dangerouslySetInnerHTML`. User content is rendered as text.
 9. **No inline scripts or styles.** The Content Security Policy is strict.
-10. **No secrets in the repository.** `.env` is never committed. Demo credentials exist only in seed code and `docs/DEMO.md`.
+10. **No secrets in the repository.** `.env` is never committed. Fake demo credentials exist only in seed code and the approved demo documentation (`PLAN.md` §12.2, `README.md`, `docs/DEMO.md`).
 11. **No commits by implementers.** The manager commits only after the gate passes.
 12. **No unfinished work in a commit.** No TODOs, placeholders, skipped tests, or dead code in shipped features.
 13. **Ponytail style.** The smallest correct change, readable code, no speculative abstraction. Delete more than you add when possible.

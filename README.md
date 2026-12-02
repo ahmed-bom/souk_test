@@ -4,7 +4,7 @@ Souk is a Moroccan paid-offer contract marketplace with escrow and the A-Money (
 
 The build is a **deployable local demo** with fake money, fake users, fake identity documents, and SQLite. It is not a production payment system.
 
-**Status:** M0 complete. The M1 implementation starts after the tester signs off the M0 gate.
+**Status:** M0 complete and signed off. M1 is in progress.
 
 ---
 
