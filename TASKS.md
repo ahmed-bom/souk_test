@@ -87,10 +87,11 @@
   Test gate: Unit tests for every transaction type; invariant tests; property test that every transaction sums to zero; no negative user balance under random sequences.
   Evidence: `src/domain/ledger.ts` and `src/services/ledger.service.ts`; all 17 types accepted; 76 ledger tests green including 100 fast-check sequences; invalid/unbalanced postings and guard failures roll back; system/platform negatives allowed.
 
-- [ ] **M1-07 — Clock, business days, and sweep skeleton**
+- [x] **M1-07 — Clock, business days, and sweep skeleton**
   Owner: Backend · Depends: M1-01
   Acceptance: One clock service returns `now()` with an optional demo offset stored in `app_settings`. Business-day math excludes Saturday and Sunday. A lazy sweep function is idempotent and transactional; it starts empty and is extended in later milestones.
   Test gate: Unit tests for offset, reset, business-day boundaries, Friday-to-Monday, and repeated sweep calls.
+  Evidence: `src/lib/clock.ts`, `src/domain/business-days.ts`, `src/services/sweep.service.ts`; 48 tests green (offset persistence, Casablanca weekdays, Friday+1/+3, empty/idempotent sweep, task rollback).
 
 - [ ] **M1-08 — Error model and Effect layers**
   Owner: Backend · Depends: M1-01, M1-03
