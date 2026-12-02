@@ -145,10 +145,11 @@
   Test gate: Security tests for missing token, wrong token, cross-origin request, valid form, and valid fetch.
   Evidence: `src/http/middleware/session.ts` and `src/http/middleware/csrf.ts`; 10 security tests green (cookie flags, form/header tokens, session binding, Origin, auth POSTs, request ID, JSON body not parsed).
 
-- [ ] **M2-04 — Rate limiter middleware**
+- [x] **M2-04 — Rate limiter middleware**
   Owner: Backend · Depends: M1-08
   Acceptance: In-memory sliding windows for the actions in `PLAN.md` §10.7. Configurable for tests. 429 response with `RATE_LIMITED` and a retry hint. Trust proxy setting respected.
   Test gate: Unit tests for window boundaries and cleanup; integration tests for login, register, forgot, offer, and upload limits.
+  Evidence: `src/http/middleware/rate-limit.ts` with the exact §10.7 table; trust-proxy XFF handling; 429 envelope + Retry-After; 25 tests green (unit windows + login/register/forgot/offer/buy-now/conversion/upload/demo limits).
 
 - [ ] **M2-05 — Email tokens, verification, reset, and outbox**
   Owner: Backend · Depends: M2-02
