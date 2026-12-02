@@ -57,10 +57,11 @@
   Test gate: Unit tests for defaults, invalid values, production guards, and demo-mode parsing.
   Evidence: `src/config.ts` with pure `loadConfig(env)`; 55 tests green in `tests/unit/config.test.ts`; `.env.example` keys match; `make check` green.
 
-- [ ] **M1-02 — Drizzle schema and constraints**
+- [x] **M1-02 — Drizzle schema and constraints**
   Owner: Backend · Depends: M1-01
   Acceptance: All tables from `PLAN.md` §8.1 are defined with keys, unique constraints, checks, indexes, and foreign keys. Money columns are integers. Timestamps are integer milliseconds.
   Test gate: Schema compiles; migration generation succeeds; tester reviews every constraint against the data model.
+  Evidence: 19 tables, 38 checks, 27 foreign keys, 25 indexes, 0 missing columns; `drizzle/0000_init.sql` applies cleanly; tester PASS.
 
 - [ ] **M1-03 — Database client, migrations, WAL, and transactions**
   Owner: Backend · Depends: M1-02
@@ -72,10 +73,11 @@
   Acceptance: `db:migrate`, `db:seed`, `db:reset` scripts exist. Reset deletes rows, reruns migrations, and seeds deterministic base data. No demo accounts yet; those arrive in M2/M7.
   Test gate: Seed twice is deterministic; reset restores a clean schema; no orphan rows.
 
-- [ ] **M1-05 — Money and fee rules**
+- [x] **M1-05 — Money and fee rules**
   Owner: Backend · Depends: M1-01
   Acceptance: Integer AM/MAD value object, parsing, formatting, bounds, and the flat fee table. Listing, edit, removal, offer, Buy Now, top-up, and redemption fees are centralized. Fee credits follow D-11.
   Test gate: Unit tests for every fee, minimum, maximum, rounding, and invalid input; fast-check properties for non-negative amounts.
+  Evidence: `src/domain/money.ts` and `src/domain/fees.ts`; 99 tests green, 100% line/branch/function coverage; tester PASS.
 
 - [ ] **M1-06 — Double-entry ledger**
   Owner: Backend · Depends: M1-03, M1-05
