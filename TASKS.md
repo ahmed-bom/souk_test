@@ -63,10 +63,11 @@
   Test gate: Schema compiles; migration generation succeeds; tester reviews every constraint against the data model.
   Evidence: 19 tables, 38 checks, 27 foreign keys, 25 indexes, 0 missing columns; `drizzle/0000_init.sql` applies cleanly; tester PASS.
 
-- [ ] **M1-03 — Database client, migrations, WAL, and transactions**
+- [x] **M1-03 — Database client, migrations, WAL, and transactions**
   Owner: Backend · Depends: M1-02
   Acceptance: `better-sqlite3` client enables WAL, foreign keys, and busy timeout. Migration runner applies `drizzle/0000_init.sql`. A transaction helper rolls back on error. Tests use a temporary database file.
   Test gate: Migration up/down tests; transaction rollback test; foreign-key enforcement test.
+  Evidence: `src/db/client.ts` and `src/db/migrate.ts`; 9 integration tests green (WAL, FK, idempotent migrate, rollback, isolation, cleanup); `npm run db:migrate` verified on a temp DB.
 
 - [ ] **M1-04 — Seed and reset skeleton**
   Owner: Backend · Depends: M1-03
