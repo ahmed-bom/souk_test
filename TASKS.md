@@ -1,0 +1,685 @@
+# Souk — Ordered Task Board
+
+**Status:** Awaiting approval  
+**Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
+
+**Owners:** `Manager`, `Backend`, `Frontend`, `Deploy`, `Tester`
+
+**Legend:** `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked
+
+---
+
+## M0 — Foundation and plan
+
+- [x] **M0-01 — Create the clean repository skeleton**
+  Owner: Manager · Depends: plan approval
+  Acceptance: Fresh `souk/` directory contains the structure from `PLAN.md` §7.3, empty directories with `.gitkeep`, `.gitignore` excludes `node_modules/`, `data/`, `.env`, `dist/`, `test-results/`, `playwright-report/`, and generated screenshots. A-Shop and SMCshop are untouched.
+  Test gate: `git status` shows only intended files; no secrets; structure matches the plan.
+
+- [x] **M0-02 — Initialize package, TypeScript, Biome, and scripts**
+  Owner: Manager · Depends: M0-01
+  Acceptance: `package.json` with the runtime and dev dependencies listed in the plan; `tsconfig.json` strict with `jsxImportSource: hono/jsx`; `biome.json`; scripts for dev, build, start, typecheck, lint, format, test, test:e2e, coverage, db:migrate, db:seed, db:reset. `npm install` succeeds.
+  Test gate: `npm run typecheck` and `npm run lint` pass on the empty skeleton; lockfile committed.
+
+- [x] **M0-03 — Create the manager and sub-agent configurations**
+  Owner: Manager · Depends: M0-01
+  Acceptance: `.opencode/agent/manager.md`, `backend.md`, `frontend.md`, `deploy.md`, `tester.md` exist with the roles, ownership, permissions, and stop conditions from `AGENTS.md`. The manager is primary; the other four are subagents.
+  Test gate: The agents are discoverable; ownership does not overlap; the tester cannot edit production code by permission.
+
+- [x] **M0-04 — Finalize the documentation set and first commit**
+  Owner: Manager · Depends: M0-02, M0-03
+  Acceptance: `PLAN.md`, `TASKS.md`, `AGENTS.md`, `docs/API.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`, `docs/DEMO.md`, `README.md`, `CREDITS.md` are present and internally consistent. First commit is `chore: initialize Souk plan and repository`, tag `v0.0.1`.
+  Test gate: Manager reads all docs; no placeholders except image credits; no product code.
+
+- [x] **M0-05 — Create the Makefile skeleton**
+  Owner: Deploy · Depends: M0-02
+  Acceptance: `make help`, `make install`, `make run`, `make test`, `make build`, `make check`, `make db`, `make db-reset`, `make db-shell`, `make run-backend`, `make run-frontend`, `make run_DB`, `make run_frontend`, and `make audit` are defined. `make help` lists them with one-line descriptions.
+  Test gate: Every target resolves; missing scripts fail with a clear message, not a stack trace.
+
+- [x] **M0-06 — Create the local CI script**
+  Owner: Deploy · Depends: M0-02, M0-05
+  Acceptance: `scripts/ci.sh` runs format check, lint, typecheck, unit/integration/security tests, and E2E. It exits non-zero on any failure. `make check` calls it. A GitHub Actions workflow is optional and must mirror the same commands.
+  Test gate: A deliberately broken test makes `make check` fail; removing it makes it pass.
+
+- [ ] **M0-07 — M0 gate**
+  Owner: Tester · Depends: M0-01 through M0-06
+  Acceptance: Skeleton is clean, tools work, docs are consistent, first commit exists.
+  Test gate: Tester signs off M0 in this file.
+
+---
+
+## M1 — Domain, database, ledger, and test harness
+
+- [ ] **M1-01 — Configuration and environment**
+  Owner: Backend · Depends: M0-02
+  Acceptance: Typed config for `NODE_ENV`, `PORT`, `BASE_URL`, `DATABASE_PATH`, `UPLOAD_DIR`, `DEMO_MODE`, `SESSION_TTL_DAYS`, `LOG_LEVEL`, `COOKIE_SECURE`, `TRUST_PROXY`, `MAX_UPLOAD_MB`. Invalid values fail at startup with a clear message. `.env.example` matches.
+  Test gate: Unit tests for defaults, invalid values, production guards, and demo-mode parsing.
+
+- [ ] **M1-02 — Drizzle schema and constraints**
+  Owner: Backend · Depends: M1-01
+  Acceptance: All tables from `PLAN.md` §8.1 are defined with keys, unique constraints, checks, indexes, and foreign keys. Money columns are integers. Timestamps are integer milliseconds.
+  Test gate: Schema compiles; migration generation succeeds; tester reviews every constraint against the data model.
+
+- [ ] **M1-03 — Database client, migrations, WAL, and transactions**
+  Owner: Backend · Depends: M1-02
+  Acceptance: `better-sqlite3` client enables WAL, foreign keys, and busy timeout. Migration runner applies `drizzle/0000_init.sql`. A transaction helper rolls back on error. Tests use a temporary database file.
+  Test gate: Migration up/down tests; transaction rollback test; foreign-key enforcement test.
+
+- [ ] **M1-04 — Seed and reset skeleton**
+  Owner: Backend · Depends: M1-03
+  Acceptance: `db:migrate`, `db:seed`, `db:reset` scripts exist. Reset deletes rows, reruns migrations, and seeds deterministic base data. No demo accounts yet; those arrive in M2/M7.
+  Test gate: Seed twice is deterministic; reset restores a clean schema; no orphan rows.
+
+- [ ] **M1-05 — Money and fee rules**
+  Owner: Backend · Depends: M1-01
+  Acceptance: Integer AM/MAD value object, parsing, formatting, bounds, and the flat fee table. Listing, edit, removal, offer, Buy Now, top-up, and redemption fees are centralized. Fee credits follow D-11.
+  Test gate: Unit tests for every fee, minimum, maximum, rounding, and invalid input; fast-check properties for non-negative amounts.
+
+- [ ] **M1-06 — Double-entry ledger**
+  Owner: Backend · Depends: M1-03, M1-05
+  Acceptance: Accounts, transactions, and entries as defined. Every operation creates balanced entries. User balances are derived. A guard prevents negative user balances. System and platform accounts may be negative. The transaction types from the plan are supported.
+  Test gate: Unit tests for every transaction type; invariant tests; property test that every transaction sums to zero; no negative user balance under random sequences.
+
+- [ ] **M1-07 — Clock, business days, and sweep skeleton**
+  Owner: Backend · Depends: M1-01
+  Acceptance: One clock service returns `now()` with an optional demo offset stored in `app_settings`. Business-day math excludes Saturday and Sunday. A lazy sweep function is idempotent and transactional; it starts empty and is extended in later milestones.
+  Test gate: Unit tests for offset, reset, business-day boundaries, Friday-to-Monday, and repeated sweep calls.
+
+- [ ] **M1-08 — Error model and Effect layers**
+  Owner: Backend · Depends: M1-01, M1-03
+  Acceptance: Tagged domain errors with stable codes. Effect services and layers for config, database, clock, crypto, email, files, rate limiter, logger, and repositories. A central HTTP error mapper. No thrown strings.
+  Test gate: Unit tests that every error maps to the expected HTTP status and code; layer composition test.
+
+- [ ] **M1-09 — Test harness and factories**
+  Owner: Tester · Depends: M1-03, M1-07, M1-08
+  Acceptance: Helpers for temporary SQLite, migrations, test app, fake clock, fake outbox, session factory, user/listing/offer/order factories, and cleanup. Integration tests can run in parallel without sharing a database.
+  Test gate: Two parallel test files pass without interference; factories produce valid data; no test touches `data/`.
+
+- [ ] **M1-10 — App skeleton and health endpoints**
+  Owner: Backend · Depends: M1-08
+  Acceptance: `src/app.ts` builds the Hono app with request ID, security headers, logger, and error handler. `GET /healthz` returns 200. `GET /readyz` checks the database. `src/index.ts` starts the server. No business routes yet.
+  Test gate: Integration tests for health, readiness failure, request ID, and error shape.
+
+- [ ] **M1-11 — M1 domain test suite**
+  Owner: Tester · Depends: M1-05 through M1-10
+  Acceptance: Unit and property tests cover money, fees, ledger, clock, state-machine foundations, and error mapping. Coverage thresholds for domain and services are met.
+  Test gate: 95% coverage in `src/domain` and `src/services`; no skipped tests; tester sign-off.
+
+- [ ] **M1-12 — M1 gate**
+  Owner: Manager · Depends: M1-01 through M1-11
+  Acceptance: `make check` passes; migration and seed work from a clean database; ledger invariants hold; manager reviews the diff.
+  Test gate: Tester signs off M1; commit `feat: add domain, database, ledger, and test foundation`; tag `v0.1.0`.
+
+---
+
+## M2 — Auth, sessions, CSRF, rate limits, and KYC
+
+- [ ] **M2-01 — Password, token, and random utilities**
+  Owner: Backend · Depends: M1-08
+  Acceptance: scrypt hash/verify, timing-safe comparison, random session tokens, random CSRF tokens, hashed email tokens, and UUID generation. No plaintext token storage.
+  Test gate: Unit tests for hash format, verify success/failure, token length, hash storage, and timing-safe path.
+
+- [ ] **M2-02 — Sessions and auth service**
+  Owner: Backend · Depends: M2-01, M1-06
+  Acceptance: Register, login, logout, session load, session expiry, session rotation on login, suspension revocation, and `GET /me`. Registration grants 1,000 fake MAD only after email verification. Invalid login messages do not reveal whether the email exists.
+  Test gate: Integration tests for every auth path, session fixation, expiry, suspension, duplicate registration, and welcome bonus idempotency.
+
+- [ ] **M2-03 — CSRF middleware**
+  Owner: Backend · Depends: M2-02
+  Acceptance: CSRF cookie set on GET; hidden form field and `X-CSRF-Token` header supported; session and cookie tokens validated; Origin checked when present; auth POSTs protected too.
+  Test gate: Security tests for missing token, wrong token, cross-origin request, valid form, and valid fetch.
+
+- [ ] **M2-04 — Rate limiter middleware**
+  Owner: Backend · Depends: M1-08
+  Acceptance: In-memory sliding windows for the actions in `PLAN.md` §10.7. Configurable for tests. 429 response with `RATE_LIMITED` and a retry hint. Trust proxy setting respected.
+  Test gate: Unit tests for window boundaries and cleanup; integration tests for login, register, forgot, offer, and upload limits.
+
+- [ ] **M2-05 — Email tokens, verification, reset, and outbox**
+  Owner: Backend · Depends: M2-02
+  Acceptance: Verification token 24h, reset token 1h, single-use, hashed at rest. Outbox rows with French subject/body. Verification sets `email_verified_at` and grants the welcome bonus. Reset changes the password and revokes sessions. In demo mode, the registration success page may show the just-registered user's verification link; reset links remain admin-outbox-only.
+  Test gate: Integration tests for valid, expired, reused, wrong-user tokens; outbox privacy; welcome bonus; password reset; demo link visibility.
+
+- [ ] **M2-06 — KYC service and document storage**
+  Owner: Backend · Depends: M2-02, M1-05
+  Acceptance: Submit KYC with full name, ID type, ID number, and document. Magic-byte validation for JPEG/PNG/PDF, 10 MB limit, private storage, random filename. Status transitions and resubmission. Admin list, detail, approve, reject. Owner sees status/reason only.
+  Test gate: Integration tests for submit, duplicate pending, rejected resubmit, admin approve/reject, owner forbidden from downloading the doc, admin allowed, fake MIME rejected, oversized rejected.
+
+- [ ] **M2-07 — Auth and KYC API routes**
+  Owner: Backend · Depends: M2-02 through M2-06
+  Acceptance: Endpoints in `docs/API.md` for auth and KYC, with Effect Schema validation, error mapping, idempotency where required, and authz.
+  Test gate: Integration tests for every endpoint success, validation, conflict, and authz case.
+
+- [ ] **M2-08 — Auth and KYC SSR pages**
+  Owner: Frontend · Depends: M2-02 through M2-06
+  Acceptance: Login, register, verify, forgot, reset, KYC form, KYC status, and admin KYC queue/detail pages. French copy. Forms work without JavaScript. CSRF hidden fields. Demo account panel placeholder for M7.
+  Test gate: Playwright tests for register → verify → KYC → admin approve; form validation; keyboard use; no console errors.
+
+- [ ] **M2-09 — M2 test suite and gate**
+  Owner: Tester · Depends: M2-01 through M2-08
+  Acceptance: Auth, session, CSRF, rate-limit, email, and KYC tests pass. Authz matrix for these endpoints. No user can access another user's KYC document.
+  Test gate: `make check`; security tests green; manager review; commit `feat: add auth, sessions, and KYC`; tag `v0.2.0`.
+
+---
+
+## M3 — Wallet, token, idempotency, and admin ledger
+
+- [ ] **M3-01 — Wallet balances and transaction history**
+  Owner: Backend · Depends: M1-06, M2-02
+  Acceptance: `GET /wallet` returns MAD, AM available, AM held, and AM escrow. `GET /wallet/transactions` returns paginated user entries with type, description, amount, and timestamp.
+  Test gate: Integration tests for balances after seed, after holds, after escrow, and after release; pagination; authz.
+
+- [ ] **M3-02 — Fake MAD top-up**
+  Owner: Backend · Depends: M3-01
+  Acceptance: `POST /wallet/topup` credits fake MAD. Presets and free amount within bounds. Ledger transaction. Demo-only label. No fee.
+  Test gate: Integration tests for positive, zero, negative, oversized, idempotent, and authz.
+
+- [ ] **M3-03 — Buy and sell AM**
+  Owner: Backend · Depends: M3-01
+  Acceptance: Buy AM with MAD at 1:1, flat 1 AM fee, minimum 2 MAD. Sell AM for MAD at 1:1, flat 1 AM fee, minimum 2 AM. Insufficient balances rejected. Ledger balanced.
+  Test gate: Integration tests for exact math, minimums, insufficient funds, idempotency, user negative-balance guard, and authz.
+
+- [ ] **M3-04 — Idempotency middleware and storage**
+  Owner: Backend · Depends: M1-03
+  Acceptance: `Idempotency-Key` support with request hash, stored response, 24h expiry, conflict on different payload, and cleanup. Applied to all money actions.
+  Test gate: Integration tests for replay same payload, replay different payload, expired key, missing key on required endpoints, and concurrent duplicate requests.
+
+- [ ] **M3-05 — Wallet SSR page**
+  Owner: Frontend · Depends: M3-01 through M3-04
+  Acceptance: Wallet page with balances, top-up, buy AM, sell AM, fee previews, and transaction table. French copy. Forms work without JavaScript. Clear demo-money notice.
+  Test gate: Playwright tests for top-up, buy, sell, fee display, insufficient-funds message, and mobile layout.
+
+- [ ] **M3-06 — Admin ledger view**
+  Owner: Backend · Depends: M1-06
+  Acceptance: Admin endpoints and page for accounts, transactions, entries, filters, and an invariant status. Read-only.
+  Test gate: Integration tests for admin-only access; ledger entry detail; pagination; no mutation endpoint.
+
+- [ ] **M3-07 — M3 test suite and gate**
+  Owner: Tester · Depends: M3-01 through M3-06
+  Acceptance: Wallet, conversion, fee, idempotency, and ledger tests pass. No negative user balances under random sequences.
+  Test gate: `make check`; coverage; manager review; commit `feat: add wallet, AM token, and idempotency`; tag `v0.3.0`.
+
+---
+
+## M4 — Categories, listings, images, and price drops
+
+- [ ] **M4-01 — Categories**
+  Owner: Backend · Depends: M1-04
+  Acceptance: Seeded categories in French; public list; admin create, rename, reorder, and delete only when unused. Validation and authz.
+  Test gate: Integration tests for public list, admin CRUD, duplicate slug, delete-in-use conflict, and authz.
+
+- [ ] **M4-02 — Listing domain rules**
+  Owner: Backend · Depends: M1-05, M1-06
+  Acceptance: Validation for title, description, category, condition, city, ask, minimum offer, shipping, duration, and images. Minimum offer between `ceil(ask / 2)` and ask, including odd asks. Price-drop rules with an integer-Am floor. Listing fee. Expiry. State guards.
+  Test gate: Unit tests for every boundary and forbidden transition; property tests for ask/minimum/price-drop invariants.
+
+- [ ] **M4-03 — Listing create and read API**
+  Owner: Backend · Depends: M4-01, M4-02
+  Acceptance: `POST /listings` charges 2 AM, publishes, and sets expiry. `GET /listings` supports search, category, condition, city, price range, sort, and pagination. `GET /listings/:id` is public and omits private offers. Sellers see their own active, paused, sold, expired, and removed listings.
+  Test gate: Integration tests for create fee, insufficient funds, validation, search/filter/sort, pagination, public privacy, and authz.
+
+- [ ] **M4-04 — Listing images**
+  Owner: Backend · Depends: M4-03
+  Acceptance: Upload 1–3 images per listing, JPEG/PNG/WebP, 5 MB, magic-byte detection, random filenames, public media route, delete image. No SVG. No path traversal.
+  Test gate: Security tests for fake MIME, oversized file, SVG, path traversal, too many images, deletion, and authz.
+
+- [ ] **M4-05 — Listing edit, pause, resume, remove, and admin remove**
+  Owner: Backend · Depends: M4-03
+  Acceptance: Material edit fee 2 AM; free edits; pause/resume; seller removal fee 2/10 AM; pending buyer offers and pending seller counters cancelled with 50% credit; admin removal with reason and no seller fee; no removal with a funded order.
+  Test gate: Integration tests for each action, fee, pending-offer cancellation, holds, forbidden states, and authz.
+
+- [ ] **M4-06 — Price drop**
+  Owner: Backend · Depends: M4-02
+  Acceptance: One AM drop per paid offer when enabled; floor at minimum offer; cap at 50% of initial ask; public current ask and offer count; price-drop history fields.
+  Test gate: Unit tests for 0, 1, many offers, floor, cap, disabled rule, and withdrawn offers still counting as paid.
+
+- [ ] **M4-07 — Listing expiry and grace**
+  Owner: Backend · Depends: M1-07, M4-02
+  Acceptance: Sweep expires listings; no new offers; pending buyer offer expiry clamped to `min(offer expiry, listing expiry + 24h)`; seller counters keep their own 24h expiry; expired buyer offer gets 100% credit; the seller may accept or reject a pending buyer offer inside the grace and the listing moves to `SOLD` on acceptance; no new counters inside the grace.
+  Test gate: Time-travel tests for expiry, grace acceptance, grace rejection, offer expiry inside grace, counter survival past listing expiry, and double sweep.
+
+- [ ] **M4-08 — Public listing pages**
+  Owner: Frontend · Depends: M4-03, M4-04
+  Acceptance: Home listing grid, browse page with filters, listing detail with gallery, seller card, price block, minimum, shipping, offer count, price-drop indicator, and Buy Now/offer entry points. French copy. Responsive.
+  Test gate: Playwright tests for browse, filters, detail, image gallery, empty state, and mobile layout.
+
+- [ ] **M4-09 — Seller listing pages**
+  Owner: Frontend · Depends: M4-05
+  Acceptance: Seller dashboard listing table, create form, edit form, image upload with preview, pause/resume, remove confirmation, fee previews, and KYC gate messaging.
+  Test gate: Playwright tests for create, edit fee, pause/resume, remove, and validation.
+
+- [ ] **M4-10 — M4 test suite and gate**
+  Owner: Tester · Depends: M4-01 through M4-09
+  Acceptance: Listing lifecycle, upload, search, price-drop, expiry, and authz tests pass.
+  Test gate: `make check`; manager review; commit `feat: add listings, images, categories, and price drops`; tag `v0.4.0`.
+
+---
+
+## M5 — Offers, counters, holds, and Buy Now
+
+- [ ] **M5-01 — Offer creation with fee and hold**
+  Owner: Backend · Depends: M4-02, M3-03, M3-04
+  Acceptance: Buyer must be KYC-approved, verified, not the seller, and have available AM for offer + shipping + 2 AM fee. Offer is at least minimum and below ask. Fee charged, hold created, offer 48h expiry, offer count increments, price drop applies. One pending offer per buyer per listing.
+  Test gate: Integration tests for every guard, exact ledger entries, hold, fee, price drop, duplicate pending offer, and insufficient funds.
+
+- [ ] **M5-02 — Offer list and detail**
+  Owner: Backend · Depends: M5-01
+  Acceptance: Buyers see their offers; sellers see offers on their listings; admins see all. Detail includes amount, fee, shipping, hold, status, expiry, counter link, and listing snapshot. No cross-user access.
+  Test gate: Integration tests for roles, pagination, filters, and IDOR.
+
+- [ ] **M5-03 — Offer withdraw, reject, and expire**
+  Owner: Backend · Depends: M5-01
+  Acceptance: Buyer withdraw: hold released, 1 AM credit. Seller reject: hold released, 1 AM credit. Expiry: hold released, 2 AM credit. Notifications.
+  Test gate: Integration tests for each path, exact ledger, forbidden actors, and double action.
+
+- [ ] **M5-04 — Counters**
+  Owner: Backend · Depends: M5-03
+  Acceptance: Seller counter greater than offer and at most ask; 24h expiry; supersedes original; no new fee; buyer acceptance uses contract price `min(counter, current ask)`, adds only the positive difference to the hold, and releases any excess; buyer reject or expiry releases hold and credits 1 AM; original becomes `COUNTERED`.
+  Test gate: Integration tests for counter bounds, price match on acceptance, additional hold, excess release, insufficient funds for the difference, accept/reject/expire, and authz.
+
+- [ ] **M5-05 — Accept offer, price match, and auto-reject others**
+  Owner: Backend · Depends: M5-04, M4-06
+  Acceptance: Accept creates a funded order at `min(offer, current ask)`. Difference released. Held amount moves to escrow. Listing becomes `SOLD` from `ACTIVE`, `PAUSED`, or `EXPIRED` inside the grace. Every other pending buyer offer and pending seller counter is cancelled with 1 AM credit and released hold; original `COUNTERED` rows stay terminal. Notifications.
+  Test gate: Integration tests for price match, no price match, escrow, acceptance from paused and expired-within-grace listings, other offers, ledger invariants, and idempotency.
+
+- [ ] **M5-06 — Buy Now**
+  Owner: Backend · Depends: M4-03, M3-03
+  Acceptance: Buyer KYC, verified, not seller, enough AM for ask + shipping + 1 AM fee. Fee charged, escrow funded, order created, listing sold, other offers cancelled. Notifications.
+  Test gate: Integration tests for fee, escrow, guards, other offers, and idempotency.
+
+- [ ] **M5-07 — Offer and Buy Now UI**
+  Owner: Frontend · Depends: M5-01 through M5-06
+  Acceptance: Offer form with live fee/hold/total preview, savings vs ask, minimum and shipping; Buy Now confirmation; buyer offers page; seller received offers page with accept/reject/counter; counter response page; status badges and empty states. French copy.
+  Test gate: Playwright tests for offer, counter, accept, reject, withdraw, Buy Now, validation, and mobile layout.
+
+- [ ] **M5-08 — M5 test suite and gate**
+  Owner: Tester · Depends: M5-01 through M5-07
+  Acceptance: Offer state machine, ledger, price match, counters, multiple offers, Buy Now, and authz tests pass.
+  Test gate: `make check`; manager review; commit `feat: add offers, counters, holds, and Buy Now`; tag `v0.5.0`.
+
+---
+
+## M6 — Orders, shipping, disputes, reviews, and escrow release
+
+- [ ] **M6-01 — Order creation, list, and detail**
+  Owner: Backend · Depends: M5-05, M5-06
+  Acceptance: Orders created only from accepted offers, counters, or Buy Now. `FUNDED` status, escrow, shipping address snapshot, ship-by date. Buyer/seller/admin lists and detail with audit timeline.
+  Test gate: Integration tests for creation, address snapshot, totals, roles, pagination, and IDOR.
+
+- [ ] **M6-02 — Ship, confirm, and auto-confirm**
+  Owner: Backend · Depends: M6-01
+  Acceptance: Seller ships with carrier and tracking before the deadline; buyer confirms; auto-confirm after 14 days; delivery starts the seven-day dispute window. Invalid states rejected.
+  Test gate: Time-travel integration tests for ship, confirm, auto-confirm, late ship, and invalid transitions.
+
+- [ ] **M6-03 — Cancellation and no-ship**
+  Owner: Backend · Depends: M6-01
+  Acceptance: Buyer can cancel before shipment; escrow refunded; fee kept. Sweep auto-cancels if the seller misses the three-business-day deadline; escrow refunded; fee kept. Admin can cancel a `FUNDED` order with a reason.
+  Test gate: Integration tests for each path, exact ledger, notifications, and forbidden states.
+
+- [ ] **M6-04 — Escrow release**
+  Owner: Backend · Depends: M6-02
+  Acceptance: Sweep releases escrow after the seven-day dispute window if no open dispute. Order becomes `COMPLETED`. Seller AM available increases. No release while disputed.
+  Test gate: Time-travel tests for release, no early release, disputed order, and double sweep.
+
+- [ ] **M6-05 — Disputes**
+  Owner: Backend · Depends: M6-02, M6-04
+  Acceptance: Buyer opens one dispute within seven days of delivery with reason and description. Escrow freezes. Admin resolves refund, release, or 50/50 split with a note. Fee kept. Order and dispute statuses update. Notifications.
+  Test gate: Integration tests for the window, duplicate dispute, each resolution, split remainder, fee kept, authz, and ledger invariants.
+
+- [ ] **M6-06 — Reviews**
+  Owner: Backend · Depends: M6-04
+  Acceptance: Buyer reviews once after `COMPLETED` or `SPLIT`; rating 1–5; comment up to 500; seller average updates; refunded/cancelled orders cannot be reviewed. Notifications.
+  Test gate: Integration tests for allowed/forbidden orders, duplicate review, rating bounds, average, and authz.
+
+- [ ] **M6-07 — Order pages**
+  Owner: Frontend · Depends: M6-01 through M6-04
+  Acceptance: Buyer and seller order lists, order detail, timeline, ship form, confirm button, cancel confirmation, and escrow status. French copy. Responsive.
+  Test gate: Playwright tests for ship, confirm, cancel, timeline, and mobile layout.
+
+- [ ] **M6-08 — Dispute and review pages**
+  Owner: Frontend · Depends: M6-05, M6-06
+  Acceptance: Dispute form with reason, description, and window guidance; dispute status page; admin resolution form; review form with star rating and comment; seller rating display.
+  Test gate: Playwright tests for open dispute, admin resolve refund/release/split, review submit, and validation.
+
+- [ ] **M6-09 — M6 test suite and gate**
+  Owner: Tester · Depends: M6-01 through M6-08
+  Acceptance: Order lifecycle, deadlines, escrow, cancellation, disputes, reviews, and authz tests pass.
+  Test gate: `make check`; manager review; commit `feat: add orders, shipping, disputes, and reviews`; tag `v0.6.0`.
+
+---
+
+## M7 — Notifications, admin, and demo controls
+
+- [ ] **M7-00 — Source and optimize product photos**
+  Owner: Frontend · Depends: M4-04
+  Acceptance: Download a curated set of free-license product photos (Unsplash) into `public/img/products/`, convert to WebP and reasonable dimensions, use local files only, and complete `CREDITS.md` with every file, photographer, and source URL. No hotlinks, no unlicensed assets, no SVG placeholders in the final seed.
+  Test gate: All image files exist; the app makes no external image requests; credits table has no `TBD` rows; visual review of the seeded listings.
+
+- [ ] **M7-01 — Notifications and outbox**
+  Owner: Backend · Depends: M2-05, M6-05
+  Acceptance: In-app notifications for the events in `PLAN.md` §5.8. Outbox emails with French templates. Read/unread endpoints. No secrets in notifications or logs.
+  Test gate: Integration tests for each event, read state, pagination, authz, and outbox privacy.
+
+- [ ] **M7-02 — Admin dashboard stats**
+  Owner: Backend · Depends: M6-09
+  Acceptance: Counts and totals for users, sellers, listings, offers, orders, GMV, fees, open disputes, and pending KYC. Read-only.
+  Test gate: Integration tests for correct totals after seeded actions and admin-only access.
+
+- [ ] **M7-03 — Admin users, categories, listings, and orders**
+  Owner: Backend · Depends: M4-05, M6-03
+  Acceptance: User list/detail, suspend/unsuspend with session revocation; suspension pauses a seller's active listings and cancels pending buyer offers and pending seller counters with 50% credits (original `COUNTERED` rows stay terminal), and cancels a buyer's pending offers with 0% credits; funded orders and open disputes remain; category management; listing list/remove; order list/cancel with refund. Authz and audit entries.
+  Test gate: Integration tests for each action, suspension effects on listings/offers/orders, audit log, and authz.
+
+- [ ] **M7-04 — Admin ledger, audit, and outbox APIs**
+  Owner: Backend · Depends: M3-06
+  Acceptance: Paginated ledger accounts, transactions, entries, audit log, and outbox. Read-only. Filters.
+  Test gate: Integration tests for pagination, filters, and admin-only access.
+
+- [ ] **M7-05 — Demo reset and seed**
+  Owner: Backend · Depends: M1-04, M6-09, M7-00
+  Acceptance: Admin-only reset wipes data, reruns migrations, and reseeds the full demo dataset from `docs/DEMO.md`, using the local photos from M7-00. Demo mode only. Audit entry.
+  Test gate: Integration tests for reset, idempotent reseed, demo-mode guard, and authz.
+
+- [ ] **M7-06 — Time travel and sweep**
+  Owner: Backend · Depends: M1-07, M6-04
+  Acceptance: Admin-only advance by 1 hour, 1 day, or 7 days; reset offset; run sweep; return simulated date. Demo mode only. Audit entry. All deadlines use the offset.
+  Test gate: Integration tests for each advance, reset, sweep effects, and demo-mode guard.
+
+- [ ] **M7-07 — One-click demo login**
+  Owner: Backend · Depends: M2-02
+  Acceptance: Demo-mode-only endpoint logs in a seeded account from a fixed list. Rate-limited. Disabled with 404 when `DEMO_MODE=false`. Audit entry.
+  Test gate: Security tests for enabled/disabled behavior, unknown account, rate limit, and session creation.
+
+- [ ] **M7-08 — Admin and demo pages**
+  Owner: Frontend · Depends: M7-00 through M7-07
+  Acceptance: Admin dashboard, users, categories, listings, orders, ledger, audit, outbox, and demo controls pages. Demo banner and clock. One-click demo panel on the home/login page. French copy.
+  Test gate: Playwright tests for each admin page, reset, time travel, one-click login, and mobile layout.
+
+- [ ] **M7-09 — M7 test suite and gate**
+  Owner: Tester · Depends: M7-01 through M7-08
+  Acceptance: Notifications, admin, demo controls, reset, time travel, and demo-mode security tests pass.
+  Test gate: `make check`; manager review; commit `feat: add notifications, admin, and demo controls`; tag `v0.7.0`.
+
+---
+
+## M8 — Design system and public UI
+
+- [ ] **M8-01 — Design tokens and base CSS**
+  Owner: Frontend · Depends: M0-02
+  Acceptance: `tokens.css` and `base.css` implement the palette, type scale, spacing, radius, shadows, focus ring, reset, and responsive grid from `PLAN.md` §11. No external fonts.
+  Test gate: Visual review at 390/768/1440; contrast check; no horizontal scroll.
+
+- [ ] **M8-02 — Component library**
+  Owner: Frontend · Depends: M8-01
+  Acceptance: Buttons, fields, selects, text areas, file inputs, cards, listing cards, price blocks, badges, avatars, tabs, tables, pagination, modals, toasts, alerts, empty states, stat cards, order timelines, and KYC status panels. One implementation each.
+  Test gate: Component page or seeded pages render all states; keyboard and focus tests; axe checks.
+
+- [ ] **M8-03 — Layout, header, footer, and demo banner**
+  Owner: Frontend · Depends: M8-02
+  Acceptance: Responsive header with search, navigation, user menu, mobile menu; footer with legal links; persistent demo banner when `DEMO_MODE=true`; flash messages; skip link.
+  Test gate: Playwright tests for navigation, mobile menu, demo banner visibility, and flash messages.
+
+- [ ] **M8-04 — Home page**
+  Owner: Frontend · Depends: M8-03, M4-03
+  Acceptance: Hero with search, category tiles, featured listings, how-it-works, trust band, and demo account panel in demo mode. French copy. Strong product photography.
+  Test gate: Playwright tests for search, category links, featured cards, demo panel, and mobile layout.
+
+- [ ] **M8-05 — Browse and search page**
+  Owner: Frontend · Depends: M8-03, M4-03
+  Acceptance: Filter sidebar, listing grid, sort, pagination, result count, empty state, and mobile filter drawer. URL reflects filters.
+  Test gate: Playwright tests for filters, sort, pagination, empty state, and back/forward navigation.
+
+- [ ] **M8-06 — Listing detail page**
+  Owner: Frontend · Depends: M8-03, M4-03, M4-04
+  Acceptance: Gallery, title, price, minimum, shipping, condition, city, seller card, rating, offer count, price-drop history, offer form entry, Buy Now entry, and KYC/auth gates.
+  Test gate: Playwright tests for gallery, offer and Buy Now entry, gates, and mobile layout.
+
+- [ ] **M8-07 — Seller public profile**
+  Owner: Frontend · Depends: M8-03, M4-03
+  Acceptance: Seller name, member since, rating, review count, active listings, sold count, and listings grid. No private data.
+  Test gate: Playwright tests for public data, listings, rating, and empty state.
+
+- [ ] **M8-08 — Auth and KYC pages**
+  Owner: Frontend · Depends: M2-08, M8-03
+  Acceptance: Polished login, register, verify, forgot, reset, KYC form, KYC status, and admin KYC queue/detail pages consistent with the design system. French copy.
+  Test gate: Playwright tests for each page, validation, success, error, and mobile layout.
+
+- [ ] **M8-09 — Legal pages**
+  Owner: Frontend · Depends: M8-03
+  Acceptance: Terms, privacy, cookies, returns, seller agreement, and shipping pages in French with a clear demo disclaimer.
+  Test gate: Content exists; links work; no placeholder text other than the legal demo disclaimer.
+
+- [ ] **M8-10 — Client JavaScript enhancements**
+  Owner: Frontend · Depends: M8-02
+  Acceptance: External ES modules for fee calculator, image preview, modal focus trap, toast dismissal, countdown labels, confirmation dialogs, and demo clock display. Forms work without JS. No inline scripts.
+  Test gate: Playwright tests with JavaScript enabled and disabled; CSP has no violations; no console errors.
+
+- [ ] **M8-11 — Visual, responsive, and accessibility checks**
+  Owner: Tester · Depends: M8-01 through M8-10
+  Acceptance: Screenshots at 390, 768, and 1440 for home, browse, listing, auth, wallet, offers, orders, admin. Axe checks on key pages. No layout overflow. No console errors.
+  Test gate: Tester signs off the visual matrix; accessibility violations are fixed or documented with a concrete fix task.
+
+- [ ] **M8-12 — M8 gate**
+  Owner: Manager · Depends: M8-01 through M8-11
+  Acceptance: Public UI is complete, French, responsive, accessible, and consistent.
+  Test gate: `make check`; manager review; commit `feat: add design system and public UI`; tag `v0.8.0`.
+
+---
+
+## M9 — Buyer and seller application pages
+
+- [ ] **M9-01 — Wallet page**
+  Owner: Frontend · Depends: M3-05, M8-02
+  Acceptance: Balances, top-up, buy AM, sell AM, fee previews, transaction table, empty state, and demo notices. Consistent with the design system.
+  Test gate: Playwright tests for each action, error states, and mobile layout.
+
+- [ ] **M9-02 — Offers pages**
+  Owner: Frontend · Depends: M5-07, M8-02
+  Acceptance: Buyer offers list/detail, seller received offers list/detail, accept/reject/counter, counter response, withdraw, status filters, and empty states.
+  Test gate: Playwright tests for each action, status transitions, and mobile layout.
+
+- [ ] **M9-03 — Orders pages**
+  Owner: Frontend · Depends: M6-07, M8-02
+  Acceptance: Buyer and seller order lists, detail, timeline, ship form, confirm, cancel, escrow status, and review entry.
+  Test gate: Playwright tests for each action, timeline, and mobile layout.
+
+- [ ] **M9-04 — Dispute page**
+  Owner: Frontend · Depends: M6-08, M8-02
+  Acceptance: Open dispute form, dispute detail, status, admin resolution entry, and guidance.
+  Test gate: Playwright tests for open, validation, resolve, and mobile layout.
+
+- [ ] **M9-05 — Review page and seller rating**
+  Owner: Frontend · Depends: M6-08, M8-02
+  Acceptance: Star rating input, comment, submit, success, and rating display on listing and seller profile.
+  Test gate: Playwright tests for rating, comment, duplicate prevention, and mobile layout.
+
+- [ ] **M9-06 — Seller dashboard and listing management**
+  Owner: Frontend · Depends: M4-09, M8-02
+  Acceptance: Seller stats, listing table, create/edit forms, image upload, fee previews, pause/resume, remove, offers, orders, and KYC status.
+  Test gate: Playwright tests for each seller flow and mobile layout.
+
+- [ ] **M9-07 — Full-loop E2E**
+  Owner: Tester · Depends: M9-01 through M9-06
+  Acceptance: Playwright test runs browse → top-up → buy AM → offer → counter → accept → ship → confirm → time travel → release → review. A second test runs Buy Now. A third runs buyer cancellation and no-ship. A fourth runs dispute refund/release/split.
+  Test gate: Tests pass on desktop and mobile viewport; no console errors.
+
+- [ ] **M9-08 — M9 gate**
+  Owner: Manager · Depends: M9-01 through M9-07
+  Acceptance: Buyer and seller flows are complete in the browser.
+  Test gate: `make check`; manager review; commit `feat: add buyer and seller application pages`; tag `v0.9.0`.
+
+---
+
+## M10 — Admin pages
+
+- [ ] **M10-01 — Admin dashboard page**
+  Owner: Frontend · Depends: M7-02, M8-02
+  Acceptance: Stats, recent orders, pending KYC, open disputes, demo clock, and quick links.
+  Test gate: Playwright tests for data, links, and mobile layout.
+
+- [ ] **M10-02 — Admin KYC pages**
+  Owner: Frontend · Depends: M7-03, M8-02
+  Acceptance: Queue, filters, detail, document viewer (authorized), approve, reject with reason, and status.
+  Test gate: Playwright tests for approve/reject, document access, and mobile layout.
+
+- [ ] **M10-03 — Admin users pages**
+  Owner: Frontend · Depends: M7-03, M8-02
+  Acceptance: User list, filters, detail, suspend/unsuspend, KYC status, and activity.
+  Test gate: Playwright tests for search, suspend/unsuspend, and mobile layout.
+
+- [ ] **M10-04 — Admin listings and categories pages**
+  Owner: Frontend · Depends: M7-03, M8-02
+  Acceptance: Listing list/filter/remove, category CRUD, and validation.
+  Test gate: Playwright tests for remove, category create/rename/delete, and mobile layout.
+
+- [ ] **M10-05 — Admin orders and disputes pages**
+  Owner: Frontend · Depends: M7-03, M8-02
+  Acceptance: Order list/filter/detail/cancel, dispute list/detail/resolve, and confirmation dialogs.
+  Test gate: Playwright tests for cancel, resolve refund/release/split, and mobile layout.
+
+- [ ] **M10-06 — Admin ledger, audit, and outbox pages**
+  Owner: Frontend · Depends: M7-04, M8-02
+  Acceptance: Ledger accounts, transactions, entries, invariant indicator, audit log, outbox viewer with demo links, and empty states.
+  Test gate: Playwright tests for filters, entry detail, outbox link, and mobile layout.
+
+- [ ] **M10-07 — Demo controls page**
+  Owner: Frontend · Depends: M7-08, M8-02
+  Acceptance: Reset, seed, advance 1h/1d/7d, reset clock, simulated date, and confirmation dialogs. Hidden when demo mode is off.
+  Test gate: Playwright tests for each control, reset confirmation, and hidden state.
+
+- [ ] **M10-08 — Admin E2E and authz**
+  Owner: Tester · Depends: M10-01 through M10-07
+  Acceptance: Admin flows pass; buyer/seller cannot access admin pages; demo controls are hidden and blocked when `DEMO_MODE=false`.
+  Test gate: Playwright and integration security tests.
+
+- [ ] **M10-09 — M10 gate**
+  Owner: Manager · Depends: M10-01 through M10-08
+  Acceptance: Admin can operate the demo end to end.
+  Test gate: `make check`; manager review; commit `feat: add admin pages`; tag `v0.10.0`.
+
+---
+
+## M11 — Security hardening and full coverage
+
+- [ ] **M11-01 — Threat model review**
+  Owner: Tester · Depends: M10-09
+  Acceptance: Written review of auth, session, CSRF, authz, uploads, money, demo mode, and deployment. Every finding becomes a task or is explicitly accepted.
+  Test gate: Manager reviews the findings; no high-severity item remains open.
+
+- [ ] **M11-02 — Authz matrix across every endpoint**
+  Owner: Tester · Depends: M11-01
+  Acceptance: For every API endpoint, tests cover anonymous, buyer, seller, other seller, admin, suspended, unverified, and unapproved-KYC actors. IDOR tests for offers, orders, listings, disputes, KYC docs, notifications, and wallet.
+  Test gate: Matrix is complete; every unauthorized request returns 401/403/404 without leaking data.
+
+- [ ] **M11-03 — CSRF, session, rate-limit, and header tests**
+  Owner: Tester · Depends: M11-01
+  Acceptance: Missing/wrong CSRF, cross-origin, session fixation, expiry, logout invalidation, suspension revocation, rate-limit boundaries, CSP, and security headers.
+  Test gate: All security tests pass.
+
+- [ ] **M11-04 — Upload, XSS, SQL injection, redirect, and enumeration tests**
+  Owner: Tester · Depends: M11-01
+  Acceptance: Fake MIME, SVG, oversized, path traversal, stored XSS in names/titles/descriptions/reviews, SQL injection in search/filters, open redirect on `next`, and account enumeration.
+  Test gate: All attacks are blocked or safely escaped; findings fixed.
+
+- [ ] **M11-05 — Demo-mode leakage tests**
+  Owner: Tester · Depends: M7-07, M7-09
+  Acceptance: With `DEMO_MODE=false`, one-click login, reset, time travel, demo banner, seeded credentials, and on-screen email links are all unavailable.
+  Test gate: Tests pass in both modes; production mode is the default for the container documentation.
+
+- [ ] **M11-06 — Ledger property and reconciliation tests**
+  Owner: Tester · Depends: M6-09
+  Acceptance: Random sequences of top-ups, conversions, offers, counters, orders, cancels, disputes, and releases maintain sum-zero transactions and no negative user balances. Every order's escrow reconciles to zero at terminal state.
+  Test gate: fast-check suite passes; reconciliation report is clean on seeded data.
+
+- [ ] **M11-07 — Coverage and no-cheating audit**
+  Owner: Tester · Depends: M11-02 through M11-06
+  Acceptance: Coverage thresholds met; no `.skip`, `.only`, `test.todo`; no domain mocks in integration tests; no assertions removed to make tests pass. The tester signs a short audit note.
+  Test gate: Coverage report committed; audit note in this file.
+
+- [ ] **M11-08 — Dependency and container audit**
+  Owner: Deploy · Depends: M11-01
+  Acceptance: `npm audit` has no high or critical issues; lockfile is committed; image uses pinned major versions; no unnecessary runtime dependencies.
+  Test gate: Audit report; manager review.
+
+- [ ] **M11-09 — Fix all findings**
+  Owner: Backend/Frontend/Deploy · Depends: M11-02 through M11-08
+  Acceptance: Every high or medium finding is fixed and retested. Accepted risks are documented with a reason.
+  Test gate: Re-run the full security suite; tester sign-off.
+
+- [ ] **M11-10 — M11 gate**
+  Owner: Manager · Depends: M11-01 through M11-09
+  Acceptance: Security checklist green; coverage gates met; no high/critical audit issues.
+  Test gate: `make check`; manager review; commit `security: harden auth, uploads, and money paths`; tag `v0.11.0`.
+
+---
+
+## M12 — Deployment and final acceptance
+
+- [ ] **M12-01 — Containerfile**
+  Owner: Deploy · Depends: M11-10
+  Acceptance: Multi-stage Node 22 bookworm slim build; production dependencies; non-root `souk` user; `/app/data` owned by `souk`; startup runs migrations and, only when `DEMO_MODE=true`, seeds an empty database; health check; `PORT=3000`; `DEMO_MODE=true` for the local demo; no secrets baked in.
+  Test gate: Image builds; container starts; migrations run; an empty demo database seeds once; a non-empty database is not reseeded; health check passes; `podman inspect` shows non-root.
+
+- [ ] **M12-02 — Container ignore and Make deploy targets**
+  Owner: Deploy · Depends: M12-01
+  Acceptance: `.containerignore` excludes node_modules, data, tests, docs, .git, and screenshots. `make podman-build`, `make deploy`, `make deploy-down`, `make deploy-logs`, `make deploy-reset`, `make backup`, and `make restore` work with plain Podman.
+  Test gate: Each target runs; missing Podman gives a clear error; no compose dependency.
+
+- [ ] **M12-03 — Podman runtime and volume**
+  Owner: Deploy · Depends: M12-02
+  Acceptance: Named volume `souk-data` at `/app/data`; read-only root filesystem; `/tmp` tmpfs; `--cap-drop=ALL`; `--security-opt no-new-privileges`; port 3000; data persists across container restarts.
+  Test gate: Create data, remove container, recreate with the same volume, data persists; reset works.
+
+- [ ] **M12-04 — Health and readiness**
+  Owner: Deploy · Depends: M12-01
+  Acceptance: `/healthz` liveness and `/readyz` database readiness; container health check uses `/healthz`; failure logs are clear.
+  Test gate: Healthy and unhealthy scenarios tested.
+
+- [ ] **M12-05 — Backup and restore**
+  Owner: Deploy · Depends: M12-03
+  Acceptance: `make backup` creates a consistent SQLite backup; `make restore FILE=...` restores it; documented in `docs/DEPLOYMENT.md`.
+  Test gate: Backup, modify, restore, verify original data.
+
+- [ ] **M12-06 — Container smoke and E2E**
+  Owner: Tester · Depends: M12-03 through M12-05
+  Acceptance: Full E2E suite runs against the container, not the dev server. Demo reset, time travel, and the five-minute script pass.
+  Test gate: Container E2E report; no console errors; no failed requests.
+
+- [ ] **M12-07 — Final documentation**
+  Owner: Manager/Deploy · Depends: M12-06
+  Acceptance: `README.md` has quick start, demo accounts, make targets, architecture summary, security notes, and deployment. `docs/DEPLOYMENT.md` has Podman, SELinux, backup, restore, and production caveats. `docs/DEMO.md` is accurate. `CREDITS.md` lists every image source.
+  Test gate: A new reader can run the demo from the README alone.
+
+- [ ] **M12-08 — Five-minute demo run-through**
+  Owner: Manager · Depends: M12-07
+  Acceptance: The script in `docs/DEMO.md` runs in under five minutes using the container, including one dispute resolution and a reset.
+  Test gate: Timed run; no dead ends; no hidden setup steps.
+
+- [ ] **M12-09 — Final check and release tag**
+  Owner: Manager · Depends: M12-01 through M12-08
+  Acceptance: `make check` passes; container E2E passes; docs are final; no open high/medium security findings; `v1.0.0` tag created.
+  Test gate: Tester final sign-off; manager final review.
+
+- [ ] **M12-10 — M12 gate**
+  Owner: Manager · Depends: M12-01 through M12-09
+  Acceptance: The demo is deployable on Fedora Podman, data persists, reset and time travel work, and the full loop is demonstrated.
+  Test gate: Final acceptance signed in this file.
+
+---
+
+## Task board status
+
+| Milestone | Status | Signed by |
+|---|---|---|
+| M0 Foundation | In progress — awaiting tester sign-off | — |
+| M1 Domain and ledger | Not started | — |
+| M2 Auth and KYC | Not started | — |
+| M3 Wallet | Not started | — |
+| M4 Listings | Not started | — |
+| M5 Offers | Not started | — |
+| M6 Orders | Not started | — |
+| M7 Admin and demo | Not started | — |
+| M8 Public UI | Not started | — |
+| M9 Buyer/seller UI | Not started | — |
+| M10 Admin UI | Not started | — |
+| M11 Security | Not started | — |
+| M12 Deployment | Not started | — |

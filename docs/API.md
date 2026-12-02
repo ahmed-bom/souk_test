@@ -1,0 +1,836 @@
+# Souk — API Contract
+
+Base path: `/api/v1`  
+Transport: JSON, except multipart uploads  
+Auth: opaque session cookie `souk_session`  
+CSRF: required on every non-GET request  
+Idempotency: required on every money-moving or state-changing POST
+
+This document is binding. The SSR pages use the same services, but the API is the contract that tests and client JavaScript rely on.
+
+---
+
+## 1. Conventions
+
+### 1.1 Request headers
+
+| Header | Required | Purpose |
+|---|---|---|
+| `Cookie: souk_session=...` | Authenticated endpoints | Session |
+| `X-CSRF-Token` | Every POST, PATCH, PUT, DELETE | CSRF token |
+| `Idempotency-Key` | Money-moving and state-changing POSTs | Duplicate protection |
+
+Browser forms may send the CSRF token as a form field named `csrf_token` and the idempotency key as `idempotency_key`. API clients use the headers. The server accepts either form.
+| `Content-Type: application/json` | JSON requests | Body format |
+| `Content-Type: multipart/form-data` | Uploads | Body format |
+
+### 1.2 Success envelopes
+
+Single resource:
+
+```json
+{ "data": { "id": "..." } }
+```
+
+List:
+
+```json
+{
+  "data": [ { "id": "..." } ],
+  "page": 1,
+  "limit": 20,
+  "total": 42
+}
+```
+
+Delete:
+
+```text
+204 No Content
+```
+
+### 1.3 Error envelope
+
+```json
+{
+  "error": {
+    "code": "INSUFFICIENT_FUNDS",
+    "message": "Solde insuffisant.",
+    "details": {},
+    "request_id": "0f5c..."
+  }
+}
+```
+
+Messages are French for user-facing errors. Codes are stable and English.  
+`429` responses include `Retry-After` in seconds.
+
+### 1.4 Error codes
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `VALIDATION_ERROR` | 422 | Invalid input |
+| `MALFORMED_REQUEST` | 400 | Unreadable body |
+| `UNAUTHENTICATED` | 401 | No valid session |
+| `FORBIDDEN` | 403 | Wrong role or ownership |
+| `CSRF_INVALID` | 403 | Missing or invalid CSRF token |
+| `EMAIL_NOT_VERIFIED` | 403 | Verification required |
+| `KYC_REQUIRED` | 403 | KYC approval required |
+| `ACCOUNT_SUSPENDED` | 403 | Account suspended |
+| `NOT_FOUND` | 404 | Missing or hidden resource |
+| `DEMO_DISABLED` | 404 | Demo-only endpoint disabled |
+| `CONFLICT` | 409 | Invalid state transition |
+| `EMAIL_TAKEN` | 409 | Email already registered |
+| `INSUFFICIENT_FUNDS` | 409 | Not enough AM |
+| `OFFER_EXPIRED` | 409 | Offer is no longer valid |
+| `COUNTER_EXPIRED` | 409 | Counter is no longer valid |
+| `DUPLICATE_OFFER` | 409 | Buyer already has a pending offer on this listing |
+| `IDEMPOTENCY_CONFLICT` | 409 | Key reused with a different payload |
+| `RATE_LIMITED` | 429 | Too many requests |
+| `INTERNAL_ERROR` | 500 | Unexpected failure |
+
+### 1.5 Pagination
+
+Query: `page` (default 1), `limit` (default 20, maximum 50).  
+Response includes `page`, `limit`, `total`.
+
+### 1.6 Idempotency
+
+Required `Idempotency-Key` on:
+
+- Wallet top-up, buy AM, sell AM.
+- Listing create, edit, remove.
+- Offer create, withdraw, accept, reject, counter, counter accept, counter reject.
+- Buy Now.
+- Order ship, confirm, cancel, dispute, review.
+- Admin order cancel, admin dispute resolve.
+- Admin demo reset and time travel.
+
+Behavior:
+
+- Same key + same request hash: return the stored status and response.
+- Same key + different request hash: `409 IDEMPOTENCY_CONFLICT`.
+- Keys expire after 24 hours.
+- The key must be a UUID.
+
+### 1.7 CSRF
+
+1. `GET /api/v1/csrf` sets a CSRF cookie and returns the token.
+2. Send the token in `X-CSRF-Token` on every mutation.
+3. Send the cookie with the request.
+4. The `Origin` header must match `BASE_URL` when present.
+
+### 1.8 Auth gates
+
+- **Anon:** no session required.
+- **Auth:** valid session.
+- **Verified:** valid session and verified email.
+- **KYC:** valid session, verified email, and approved KYC.
+- **Admin:** valid session and admin role.
+
+---
+
+## 2. Auth
+
+### `GET /api/v1/csrf` — Anon
+
+Returns `{ "data": { "csrf_token": "..." } }` and sets the CSRF cookie.
+
+### `POST /api/v1/auth/register` — Anon
+
+Body:
+
+```json
+{
+  "name": "Karim Haddad",
+  "email": "karim@example.com",
+  "password": "Secret123"
+}
+```
+
+Rules: name 2–80 characters; valid email; password at least 8 characters with at least one letter and one digit.  
+Creates the user, signs them in, sends a verification email, and returns the user.  
+The 1,000 MAD welcome bonus is granted on email verification.  
+A duplicate email returns `409 EMAIL_TAKEN`.
+
+Response `201`:
+
+```json
+{
+  "data": {
+    "id": "...",
+    "name": "Karim Haddad",
+    "email": "karim@example.com",
+    "role": "user",
+    "email_verified": false,
+    "kyc_status": "not_submitted"
+  }
+}
+```
+
+### `POST /api/v1/auth/login` — Anon
+
+Body: `{ "email": "...", "password": "..." }`  
+Response `200` with the user. Sets a new session. Generic error on failure.
+
+### `POST /api/v1/auth/logout` — Auth
+
+Response `204`. Deletes the session.
+
+### `GET /api/v1/me` — Auth
+
+Returns the current user, KYC status, email verification, and wallet summary.
+
+### `PATCH /api/v1/me` — Auth
+
+Body: `{ "name": "...", "default_address": { ... } | null }`  
+Response `200` with the updated user.
+
+Address object:
+
+```json
+{
+  "full_name": "Karim Haddad",
+  "phone": "+212600000000",
+  "line1": "12 Rue ...",
+  "line2": "",
+  "city": "Casablanca",
+  "postal_code": "20000",
+  "country": "MA"
+}
+```
+
+### `POST /api/v1/me/password` — Auth
+
+Body: `{ "current_password": "...", "new_password": "..." }`  
+Response `200`. Revokes all other sessions.
+
+### `POST /api/v1/auth/verify-email` — Anon
+
+Body: `{ "token": "..." }`  
+Response `200`. Grants the welcome bonus once. Single use.
+
+### `POST /api/v1/auth/resend-verification` — Auth
+
+Response `202` with a generic message.
+
+### `POST /api/v1/auth/forgot-password` — Anon
+
+Body: `{ "email": "..." }`  
+Response `202` with a generic message whether or not the account exists.
+
+### `POST /api/v1/auth/reset-password` — Anon
+
+Body: `{ "token": "...", "password": "..." }`  
+Response `200`. Revokes all sessions.
+
+---
+
+## 3. KYC
+
+### `POST /api/v1/kyc` — Verified, multipart
+
+Fields:
+
+- `full_name` string
+- `id_type` — `CIN` or `PASSPORT`
+- `id_number` string
+- `document` — JPEG, PNG, or PDF, maximum 10 MB
+
+Response `201`:
+
+```json
+{
+  "data": {
+    "id": "...",
+    "status": "pending",
+    "submitted_at": 1760000000000
+  }
+}
+```
+
+Rules: one pending submission at a time; rejected users may resubmit; approved users cannot resubmit.
+
+### `GET /api/v1/kyc` — Auth
+
+Returns the current status, the latest submission summary, and the rejection reason if any. Owners cannot download the document.
+
+---
+
+## 4. Wallet
+
+### `GET /api/v1/wallet` — KYC
+
+```json
+{
+  "data": {
+    "mad_available": 100000,
+    "am_available": 49900,
+    "am_held": 0,
+    "am_escrow": 0,
+    "currency": "MAD",
+    "am_rate": "1 AM = 1 MAD"
+  }
+}
+```
+
+All amounts are integer minor units. `100000` means 1,000.00 MAD.
+
+### `POST /api/v1/wallet/topup` — KYC
+
+Body: `{ "amount_mad": 100000 }`  
+Credits fake MAD. No fee. Response `201` with the new balance and the ledger transaction ID.
+
+### `POST /api/v1/wallet/buy-am` — KYC
+
+Body: `{ "amount_mad": 50000 }`  
+1:1 conversion, flat 1 AM fee. Minimum 2 MAD. `amount_mad` must be at least 2.00 MAD.  
+Response `201` with `am_credited`, `fee_am`, and the new balances.
+
+### `POST /api/v1/wallet/sell-am` — KYC
+
+Body: `{ "amount_am": 10000 }`  
+1:1 conversion, flat 1 AM fee. Minimum 2 AM.  
+Response `201` with `mad_credited`, `fee_am`, and the new balances.
+
+### `GET /api/v1/wallet/transactions` — Auth
+
+Query: `page`, `limit`, `type`.  
+Returns the user's wallet transactions only.
+
+---
+
+## 5. Categories
+
+### `GET /api/v1/categories` — Anon
+
+Returns the public category list ordered by `sort_order`.
+
+### `POST /api/v1/admin/categories` — Admin
+
+Body: `{ "name_fr": "Électronique", "slug": "electronique", "sort_order": 10 }`  
+Response `201`.
+
+### `PATCH /api/v1/admin/categories/:id` — Admin
+
+Body: any of `name_fr`, `slug`, `sort_order`.  
+Response `200`.
+
+### `DELETE /api/v1/admin/categories/:id` — Admin
+
+Response `204`. Rejected with `CONFLICT` if the category has listings.
+
+---
+
+## 6. Listings
+
+### `GET /api/v1/listings` — Anon
+
+Query:
+
+- `q` — text search in title and description
+- `category` — category slug
+- `condition` — `NEUF`, `COMME_NEUF`, `BON_ETAT`, `USAGE`
+- `city` — city name
+- `min` — minimum current ask in minor units
+- `max` — maximum current ask in minor units
+- `sort` — `newest`, `price_asc`, `price_desc`
+- `page`, `limit`
+
+Only `ACTIVE` listings are public. Response includes current ask, minimum offer, shipping, offer count, image, category, city, seller summary, and price-drop state.
+
+### `GET /api/v1/listings/:id` — Anon
+
+Returns the public listing detail. Private offer amounts are never included. Includes seller public profile, rating, images, and price-drop history.
+
+### `GET /api/v1/sellers/:id` — Anon
+
+Returns the public seller profile: name, member since, rating, review count, active listing count, sold count, and a paginated list of active listings. No private data.
+
+### `POST /api/v1/listings` — KYC, multipart
+
+Fields:
+
+- `title` — 5–120 characters
+- `description` — 20–5,000 characters
+- `category_id`
+- `condition` — `NEUF`, `COMME_NEUF`, `BON_ETAT`, `USAGE`
+- `city`
+- `ask_am` — integer, 10–500,000 AM
+- `min_offer_am` — integer, `ceil(ask / 2)`–ask
+- `shipping_am` — integer, 0–500 AM
+- `price_drop_enabled` — boolean
+- `duration_days` — 7, 14, or 30
+- `images` — 1–3 files, JPEG/PNG/WebP, 5 MB each
+
+Charges 2 AM. Publishes immediately. Response `201` with the listing.
+
+### `PATCH /api/v1/listings/:id` — KYC owner
+
+JSON body for fields. Material changes (ask, minimum, shipping, category, condition, price-drop toggle) cost 2 AM. Free changes: title, description, city. Image changes use the image endpoints.
+
+Response `200` with the updated listing and the fee charged.
+
+### `POST /api/v1/listings/:id/pause` — KYC owner
+
+Response `200`. No new offers. Pending offers remain.
+
+### `POST /api/v1/listings/:id/resume` — KYC owner
+
+Response `200`. Only from `PAUSED` and not expired.
+
+### `DELETE /api/v1/listings/:id` — KYC owner
+
+Response `200` with the removal fee and cancelled offer count. Fee 2 AM with no pending offers, 10 AM with pending offers. Rejected with `CONFLICT` if a funded order exists.
+
+### `POST /api/v1/listings/:id/images` — KYC owner, multipart
+
+Field `image`. Maximum three images total. Response `201` with the image.
+
+### `DELETE /api/v1/listings/:id/images/:imageId` — KYC owner
+
+Response `204`. Cannot remove the last image.
+
+### `GET /api/v1/admin/listings` — Admin
+
+Query: `q`, `status`, `page`, `limit`.
+
+### `POST /api/v1/admin/listings/:id/remove` — Admin
+
+Body: `{ "reason": "..." }`  
+Cancels pending buyer offers and pending seller counters with 50% credits, releases holds, and removes the listing. No seller removal fee is charged. Rejected if a funded order exists.
+
+---
+
+## 7. Offers
+
+### `POST /api/v1/listings/:id/offers` — KYC
+
+Body:
+
+```json
+{
+  "amount_am": 40000,
+  "shipping_address": {
+    "full_name": "Karim Haddad",
+    "phone": "+212600000000",
+    "line1": "12 Rue ...",
+    "line2": "",
+    "city": "Casablanca",
+    "postal_code": "20000",
+    "country": "MA"
+  }
+}
+```
+
+Rules:
+
+- Buyer is verified, KYC-approved, and not the seller.
+- Buyer has no other pending offer on this listing.
+- `amount_am` is at least the minimum and strictly below the current ask.
+- Buyer's AM available covers `amount + shipping + 2 AM`.
+- The fee is charged and the hold is created in one transaction.
+
+Response `201`:
+
+```json
+{
+  "data": {
+    "offer": {
+      "id": "...",
+      "amount_am": 40000,
+      "shipping_am": 3000,
+      "fee_am": 2000,
+      "status": "pending",
+      "expires_at": 1760172800000
+    },
+    "hold_am": 43000,
+    "total_if_accepted_am": 45000,
+    "savings_vs_ask_am": 8000
+  }
+}
+```
+
+`hold_am = amount_am + shipping_am`. `total_if_accepted_am = amount_am + shipping_am + fee_am`.  
+`savings_vs_ask_am = (current_ask_am + shipping_am + buy_now_fee_am) - total_if_accepted_am`.
+
+### `GET /api/v1/offers` — Auth
+
+Query: `role` (`buyer` or `seller`), `status`, `page`, `limit`.  
+Buyers see their offers; sellers see offers on their listings. Admins may pass `role=admin` or omit `role` to see all.
+
+### `GET /api/v1/offers/:id` — Auth
+
+Buyer, seller, or admin only. Includes status, amounts, expiry, counter link, and listing snapshot.
+
+### `POST /api/v1/offers/:id/withdraw` — Buyer
+
+Only the buyer's original buyer offer in `PENDING`. Releases the hold and credits 1 AM. Response `200`.
+
+### `POST /api/v1/offers/:id/reject` — Seller
+
+Only the buyer's original buyer offer in `PENDING`. The listing may be `ACTIVE`, `PAUSED`, or `EXPIRED` inside the grace window. Releases the hold and credits 1 AM. A seller counter is rejected by the buyer with `counter-reject`. Response `200`.
+
+### `POST /api/v1/offers/:id/accept` — Seller
+
+Only the buyer's original buyer offer in `PENDING`. The listing may be `ACTIVE`, `PAUSED`, or `EXPIRED` inside the grace window. The seller cannot accept their own counter; the buyer uses `counter-accept`. Contract price is `min(offer, current ask)`. Releases the price-match difference, moves the rest to escrow, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every other pending buyer offer and pending seller counter with a 50% credit each.
+
+Response `201` with the order.
+
+### `POST /api/v1/offers/:id/counter` — Seller
+
+Only the buyer's original buyer offer in `PENDING`, and only while the listing is `ACTIVE` or `PAUSED`. Body: `{ "amount_am": 45000 }`  
+The counter must be greater than the original offer and at most the current ask. Creates a counter offer valid for 24 hours. No new fee. The original becomes `COUNTERED`.
+
+Response `201` with the counter offer.
+
+### `POST /api/v1/offers/:id/counter-accept` — Buyer
+
+`:id` is the seller counter ID. Only a `PENDING` seller counter, including when the listing has expired. Contract price is `min(counter, current ask)`. Add only the positive difference between the contract price and the original offer to the hold; release any excess. If the buyer lacks available AM for the difference, returns `INSUFFICIENT_FUNDS` and keeps the counter pending. Creates a `FUNDED` order and closes the listing.
+
+Response `201` with the order.
+
+### `POST /api/v1/offers/:id/counter-reject` — Buyer
+
+`:id` is the seller counter ID. Only a `PENDING` seller counter. Releases the hold and credits 1 AM. The original remains `COUNTERED` and is terminal.
+
+Response `200`.
+
+### `POST /api/v1/listings/:id/buy-now` — KYC
+
+Body: `{ "shipping_address": { ... } }`
+
+Only while the listing is `ACTIVE`. Charges 1 AM, escrows ask + shipping, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every pending buyer offer and pending seller counter with a 50% credit each.
+
+Response `201` with the order.
+
+---
+
+## 8. Orders
+
+### `GET /api/v1/orders` — Auth
+
+Query: `role` (`buyer` or `seller`), `status`, `page`, `limit`.
+
+### `GET /api/v1/orders/:id` — Auth
+
+Buyer, seller, or admin only. Includes amounts, status, escrow, shipping address snapshot, carrier, tracking, deadlines, dispute, review, and timeline.
+
+### `POST /api/v1/orders/:id/ship` — Seller
+
+Body: `{ "carrier": "Amana", "tracking_number": "..." }`  
+Only `FUNDED` and before the ship-by deadline. Sets `SHIPPED`, `shipped_at`, and `auto_confirm_at = shipped_at + 14 days`.
+
+Response `200`.
+
+### `POST /api/v1/orders/:id/confirm-delivery` — Buyer
+
+Only `SHIPPED`. Sets `DELIVERED`, `delivered_at`, and `dispute_window_ends_at = delivered_at + 7 days`.
+
+Response `200`.
+
+### `POST /api/v1/orders/:id/cancel` — Buyer
+
+Only `FUNDED` and before shipment. Refunds escrow to the buyer; the fee is kept. Response `200`.
+
+### `POST /api/v1/orders/:id/dispute` — Buyer
+
+Only `DELIVERED` and within the seven-day window. Body:
+
+```json
+{
+  "reason": "NOT_AS_DESCRIBED",
+  "description": "..."
+}
+```
+
+Reasons: `NOT_AS_DESCRIBED`, `DAMAGED`, `NOT_RECEIVED`, `OTHER`.  
+Creates one open dispute, freezes escrow, sets the order `DISPUTED`.
+
+Response `201` with the dispute.
+
+### `POST /api/v1/orders/:id/review` — Buyer
+
+Only `COMPLETED` or `SPLIT`, once. Body:
+
+```json
+{ "rating": 5, "comment": "..." }
+```
+
+Rating 1–5; comment up to 500 characters.
+
+Response `201` with the review.
+
+### `GET /api/v1/admin/orders` — Admin
+
+Query: `status`, `q`, `page`, `limit`.
+
+### `POST /api/v1/admin/orders/:id/cancel` — Admin
+
+Body: `{ "reason": "..." }`  
+Only `FUNDED`. Refunds escrow; the fee is kept.
+
+---
+
+## 9. Disputes
+
+### `GET /api/v1/disputes` — Auth
+
+Buyers and sellers see their own disputes; admins see all.
+
+### `GET /api/v1/disputes/:id` — Auth
+
+Owner or admin only.
+
+### `POST /api/v1/admin/disputes/:id/resolve` — Admin
+
+Body:
+
+```json
+{
+  "resolution": "refund",
+  "note": "Article non conforme."
+}
+```
+
+Resolutions:
+
+- `refund` — escrow to buyer; order `REFUNDED`; dispute `RESOLVED_REFUND`.
+- `release` — escrow to seller; order `COMPLETED`; dispute `RESOLVED_RELEASE`.
+- `split` — 50/50; buyer gets the floor half, seller the remainder; order `SPLIT`; dispute `RESOLVED_SPLIT`.
+
+The offer fee is never returned.
+
+Response `200` with the updated dispute and order.
+
+---
+
+## 10. Notifications
+
+### `GET /api/v1/notifications` — Auth
+
+Query: `page`, `limit`, `unread=true|false`.  
+Returns the current user's notifications only.
+
+### `POST /api/v1/notifications/:id/read` — Auth
+
+Owner only. Response `200`.
+
+### `POST /api/v1/notifications/read-all` — Auth
+
+Response `200`.
+
+---
+
+## 11. Admin
+
+### `GET /api/v1/admin/dashboard` — Admin
+
+Returns counts and totals: users, sellers, active listings, offers, orders, GMV, fees, open disputes, pending KYC.
+
+- Users: all registered users.
+- Sellers: users with at least one listing.
+- Active listings: status `ACTIVE`.
+- GMV: sum of `item_price_am + shipping_am` for orders in `COMPLETED` or `SPLIT`.
+- Fees: the platform AM revenue balance.
+- Open disputes: status `OPEN`.
+- Pending KYC: status `PENDING`.
+
+### `GET /api/v1/admin/users` — Admin
+
+Query: `q`, `status`, `kyc_status`, `page`, `limit`.
+
+### `GET /api/v1/admin/users/:id` — Admin
+
+Returns the user, KYC history, listings, offers, orders, wallet summary, and audit summary. Never returns password hashes or session tokens.
+
+### `POST /api/v1/admin/users/:id/suspend` — Admin
+
+Body: `{ "reason": "..." }`  
+Sets `SUSPENDED` and revokes all sessions. If the user is a seller, active listings become `PAUSED`, pending buyer offers and pending seller counters are cancelled with a 50% credit each, and original `COUNTERED` rows stay terminal. If the user is a buyer, pending offers are cancelled with a 0% credit. Funded orders and open disputes remain for the normal deadlines and admin handling.
+
+### `POST /api/v1/admin/users/:id/unsuspend` — Admin
+
+Sets `ACTIVE`.
+
+### `GET /api/v1/admin/kyc` — Admin
+
+Query: `status`, `page`, `limit`.
+
+### `GET /api/v1/admin/kyc/:id` — Admin
+
+Returns the submission and a short-lived authorized document URL.
+
+### `GET /api/v1/admin/kyc/:id/document` — Admin
+
+Streams the document with `Content-Disposition: attachment`. Never public.
+
+### `POST /api/v1/admin/kyc/:id/approve` — Admin
+
+Approves the pending submission and the user's KYC status.
+
+### `POST /api/v1/admin/kyc/:id/reject` — Admin
+
+Body: `{ "reason": "..." }`  
+Rejects the pending submission and sets the user's KYC status to `REJECTED`.
+
+### `GET /api/v1/admin/ledger/accounts` — Admin
+
+Returns account balances with owner, kind, and currency.
+
+### `GET /api/v1/admin/ledger/transactions` — Admin
+
+Query: `type`, `reference_type`, `page`, `limit`.
+
+### `GET /api/v1/admin/ledger/transactions/:id` — Admin
+
+Returns the transaction and all entries.
+
+### `GET /api/v1/admin/audit` — Admin
+
+Query: `actor`, `action`, `entity_type`, `entity_id`, `page`, `limit`.
+
+### `GET /api/v1/admin/outbox` — Admin
+
+Query: `page`, `limit`. Returns simulated emails. Tokens are present because this is an admin-only demo tool.
+
+### `POST /api/v1/admin/demo/reset` — Admin + demo mode
+
+Resets the database and reseeds the full demo. Idempotency required. Response `200`.
+
+### `POST /api/v1/admin/demo/time` — Admin + demo mode
+
+Body:
+
+```json
+{ "action": "advance", "hours": 24 }
+```
+
+or
+
+```json
+{ "action": "advance", "days": 7 }
+```
+
+or
+
+```json
+{ "action": "reset" }
+```
+
+Advances the demo clock, runs the sweep, and returns the simulated date and affected counts.
+
+Response `200`.
+
+---
+
+## 12. Demo
+
+### `POST /api/v1/demo/login/:accountKey` — Anon + demo mode
+
+Account keys: `admin`, `amina`, `youssef`, `salma`, `karim`, `fatima`, `mehdi`, `nadia`.  
+Creates a session for the seeded account. Requires CSRF. Rate-limited.  
+When `DEMO_MODE=false`, returns `404 DEMO_DISABLED`.
+
+### `POST /api/v1/demo/reset` — Admin + demo mode
+
+Alias of the admin demo reset for the public demo panel. Requires admin.
+
+---
+
+## 13. Health
+
+### `GET /healthz` — Anon
+
+Liveness. Returns `200 { "status": "ok" }`.
+
+### `GET /readyz` — Anon
+
+Readiness. Checks the database. Returns `200 { "status": "ready" }` or `503`.
+
+---
+
+## 14. Endpoint summary
+
+| Method | Path | Access | Idempotency |
+|---|---|---|---|
+| GET | `/api/v1/csrf` | Anon | — |
+| POST | `/api/v1/auth/register` | Anon | — |
+| POST | `/api/v1/auth/login` | Anon | — |
+| POST | `/api/v1/auth/logout` | Auth | — |
+| GET | `/api/v1/me` | Auth | — |
+| PATCH | `/api/v1/me` | Auth | — |
+| POST | `/api/v1/me/password` | Auth | — |
+| POST | `/api/v1/auth/verify-email` | Anon | — |
+| POST | `/api/v1/auth/resend-verification` | Auth | — |
+| POST | `/api/v1/auth/forgot-password` | Anon | — |
+| POST | `/api/v1/auth/reset-password` | Anon | — |
+| POST | `/api/v1/kyc` | Verified | — |
+| GET | `/api/v1/kyc` | Auth | — |
+| GET | `/api/v1/wallet` | KYC | — |
+| POST | `/api/v1/wallet/topup` | KYC | Yes |
+| POST | `/api/v1/wallet/buy-am` | KYC | Yes |
+| POST | `/api/v1/wallet/sell-am` | KYC | Yes |
+| GET | `/api/v1/wallet/transactions` | Auth | — |
+| GET | `/api/v1/categories` | Anon | — |
+| POST | `/api/v1/admin/categories` | Admin | — |
+| PATCH | `/api/v1/admin/categories/:id` | Admin | — |
+| DELETE | `/api/v1/admin/categories/:id` | Admin | — |
+| GET | `/api/v1/listings` | Anon | — |
+| GET | `/api/v1/listings/:id` | Anon | — |
+| GET | `/api/v1/sellers/:id` | Anon | — |
+| POST | `/api/v1/listings` | KYC | Yes |
+| PATCH | `/api/v1/listings/:id` | KYC owner | Yes |
+| POST | `/api/v1/listings/:id/pause` | KYC owner | Yes |
+| POST | `/api/v1/listings/:id/resume` | KYC owner | Yes |
+| DELETE | `/api/v1/listings/:id` | KYC owner | Yes |
+| POST | `/api/v1/listings/:id/images` | KYC owner | — |
+| DELETE | `/api/v1/listings/:id/images/:imageId` | KYC owner | — |
+| GET | `/api/v1/admin/listings` | Admin | — |
+| POST | `/api/v1/admin/listings/:id/remove` | Admin | Yes |
+| POST | `/api/v1/listings/:id/offers` | KYC | Yes |
+| GET | `/api/v1/offers` | Auth | — |
+| GET | `/api/v1/offers/:id` | Auth | — |
+| POST | `/api/v1/offers/:id/withdraw` | Buyer | Yes |
+| POST | `/api/v1/offers/:id/reject` | Seller | Yes |
+| POST | `/api/v1/offers/:id/accept` | Seller | Yes |
+| POST | `/api/v1/offers/:id/counter` | Seller | Yes |
+| POST | `/api/v1/offers/:id/counter-accept` | Buyer | Yes |
+| POST | `/api/v1/offers/:id/counter-reject` | Buyer | Yes |
+| POST | `/api/v1/listings/:id/buy-now` | KYC | Yes |
+| GET | `/api/v1/orders` | Auth | — |
+| GET | `/api/v1/orders/:id` | Auth | — |
+| POST | `/api/v1/orders/:id/ship` | Seller | Yes |
+| POST | `/api/v1/orders/:id/confirm-delivery` | Buyer | Yes |
+| POST | `/api/v1/orders/:id/cancel` | Buyer | Yes |
+| POST | `/api/v1/orders/:id/dispute` | Buyer | Yes |
+| POST | `/api/v1/orders/:id/review` | Buyer | Yes |
+| GET | `/api/v1/admin/orders` | Admin | — |
+| POST | `/api/v1/admin/orders/:id/cancel` | Admin | Yes |
+| GET | `/api/v1/disputes` | Auth | — |
+| GET | `/api/v1/disputes/:id` | Auth | — |
+| POST | `/api/v1/admin/disputes/:id/resolve` | Admin | Yes |
+| GET | `/api/v1/notifications` | Auth | — |
+| POST | `/api/v1/notifications/:id/read` | Auth | — |
+| POST | `/api/v1/notifications/read-all` | Auth | — |
+| GET | `/api/v1/admin/dashboard` | Admin | — |
+| GET | `/api/v1/admin/users` | Admin | — |
+| GET | `/api/v1/admin/users/:id` | Admin | — |
+| POST | `/api/v1/admin/users/:id/suspend` | Admin | Yes |
+| POST | `/api/v1/admin/users/:id/unsuspend` | Admin | Yes |
+| GET | `/api/v1/admin/kyc` | Admin | — |
+| GET | `/api/v1/admin/kyc/:id` | Admin | — |
+| GET | `/api/v1/admin/kyc/:id/document` | Admin | — |
+| POST | `/api/v1/admin/kyc/:id/approve` | Admin | Yes |
+| POST | `/api/v1/admin/kyc/:id/reject` | Admin | Yes |
+| GET | `/api/v1/admin/ledger/accounts` | Admin | — |
+| GET | `/api/v1/admin/ledger/transactions` | Admin | — |
+| GET | `/api/v1/admin/ledger/transactions/:id` | Admin | — |
+| GET | `/api/v1/admin/audit` | Admin | — |
+| GET | `/api/v1/admin/outbox` | Admin | — |
+| POST | `/api/v1/admin/demo/reset` | Admin + demo | Yes |
+| POST | `/api/v1/admin/demo/time` | Admin + demo | Yes |
+| POST | `/api/v1/demo/login/:accountKey` | Anon + demo | — |
+| POST | `/api/v1/demo/reset` | Admin + demo | Yes |
+| GET | `/healthz` | Anon | — |
+| GET | `/readyz` | Anon | — |

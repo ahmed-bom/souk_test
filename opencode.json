@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "manager",
+  "instructions": ["AGENTS.md"],
+  "permission": {
+    "external_directory": {
+      "*": "ask",
+      "../A-Shop/**": "allow",
+      "../SMCshop/**": "allow"
+    }
+  }
+}
