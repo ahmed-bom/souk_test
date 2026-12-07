@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { serveStatic } from "@hono/node-server/serve-static";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -10,6 +11,9 @@ import { registerKycRoutes } from "./http/api/kyc.routes.js";
 import { csrfMiddleware } from "./http/middleware/csrf.js";
 import { toHttpError } from "./http/middleware/error-handler.js";
 import { sessionMiddleware } from "./http/middleware/session.js";
+import { registerAdminPages } from "./http/pages/admin.pages.js";
+import { registerAuthPages } from "./http/pages/auth.pages.js";
+import { registerKycPages } from "./http/pages/kyc.pages.js";
 import { type Clock, createClock } from "./lib/clock.js";
 import { type Crypto, createCrypto } from "./lib/crypto.js";
 import { createLogger } from "./lib/logger.js";
@@ -108,6 +112,23 @@ export function createApp(options: CreateAppOptions): Hono {
 
   registerAuthRoutes(app, { config, client, auth, emailTokens, rateLimiter });
   registerKycRoutes(app, { config, kyc, rateLimiter });
+
+  registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
+  registerKycPages(app, { config, kyc, rateLimiter });
+  registerAdminPages(app, { config, kyc });
+
+  app.use(
+    "/assets/*",
+    serveStatic({
+      root: "./public",
+      rewriteRequestPath: (requestPath) => requestPath.replace(/^\/assets/, ""),
+      onFound: (_path, c) => {
+        if (c.res.status === 200) {
+          c.header("Cache-Control", "public, max-age=3600");
+        }
+      },
+    }),
+  );
 
   app.notFound((c) => {
     const requestId = c.get("requestId");

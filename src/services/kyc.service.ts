@@ -42,6 +42,8 @@ export type KycSubmitInput = {
 export type KycSubmissionView = {
   id: string;
   userId: string;
+  /** Present only on admin views; the owner and public API responses omit it. */
+  userEmail?: string | null;
   fullName: string;
   idType: KycIdType;
   idNumber: string;
@@ -159,8 +161,8 @@ function validateSubmission(input: KycSubmitInput): {
   return { fullName, idNumber, document };
 }
 
-function toView(row: KycSubmissionRow): KycSubmissionView {
-  return {
+function toView(row: KycSubmissionRow, userEmail?: string | null): KycSubmissionView {
+  const view: KycSubmissionView = {
     id: row.id,
     userId: row.userId,
     fullName: row.fullName,
@@ -173,6 +175,10 @@ function toView(row: KycSubmissionRow): KycSubmissionView {
     reviewedAt: row.reviewedAt,
     submittedAt: row.createdAt,
   };
+  if (userEmail !== undefined) {
+    view.userEmail = userEmail;
+  }
+  return view;
 }
 
 function requireAdmin(db: SoukDb, adminId: string): void {
@@ -288,18 +294,28 @@ export function createKycService({
       requireAdmin(client.db, adminId);
 
       const rows = client.db
-        .select()
+        .select({ submission: kycSubmissions, userEmail: users.email })
         .from(kycSubmissions)
+        .innerJoin(users, eq(users.id, kycSubmissions.userId))
         .where(status === undefined ? undefined : eq(kycSubmissions.status, status))
         .orderBy(desc(kycSubmissions.createdAt))
         .all();
 
-      return rows.map(toView);
+      return rows.map((row) => toView(row.submission, row.userEmail));
     },
 
     getDetail(adminId, id) {
       requireAdmin(client.db, adminId);
-      return toView(requireSubmission(client.db, id));
+      const row = client.db
+        .select({ submission: kycSubmissions, userEmail: users.email })
+        .from(kycSubmissions)
+        .innerJoin(users, eq(users.id, kycSubmissions.userId))
+        .where(eq(kycSubmissions.id, id))
+        .get();
+      if (row === undefined) {
+        throw appError("NOT_FOUND");
+      }
+      return toView(row.submission, row.userEmail);
     },
 
     getDocument(adminId, id) {

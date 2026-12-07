@@ -17,7 +17,7 @@
     "format": "biome check --write .",
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test --pass-with-no-tests",
+    "test:e2e": "playwright test",
     "test:security": "vitest run tests/security",
     "coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",

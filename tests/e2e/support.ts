@@ -1,0 +1,168 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page } from "@playwright/test";
+import { E2E_BASE_URL, E2E_USER_PASSWORD, KYC_DOCUMENT_PATH } from "./env.js";
+
+const origin = new URL(E2E_BASE_URL).origin;
+
+export type PageProblems = {
+  consoleErrors: string[];
+  failedRequests: string[];
+};
+
+function isSameOrigin(rawUrl: string): boolean {
+  try {
+    return new URL(rawUrl).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Record console errors and failed same-origin requests. Any response with a
+ * 4xx/5xx status (including a missing favicon) fails when the test checks the
+ * collected problems at the end.
+ */
+export function watchPage(page: Page): PageProblems {
+  const consoleErrors: string[] = [];
+  const failedRequests: string[] = [];
+
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      consoleErrors.push(message.text());
+    }
+  });
+
+  page.on("requestfailed", (request) => {
+    if (isSameOrigin(request.url())) {
+      failedRequests.push(
+        `${request.method()} ${request.url()} — ${request.failure()?.errorText ?? "failed"}`,
+      );
+    }
+  });
+
+  page.on("response", (response) => {
+    if (isSameOrigin(response.url()) && response.status() >= 400) {
+      failedRequests.push(
+        `${response.request().method()} ${response.url()} — HTTP ${response.status()}`,
+      );
+    }
+  });
+
+  return { consoleErrors, failedRequests };
+}
+
+export function expectNoPageProblems(problems: PageProblems): void {
+  expect(problems.consoleErrors, "console errors").toEqual([]);
+  expect(problems.failedRequests, "failed same-origin requests").toEqual([]);
+}
+
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${randomUUID()}@example.com`;
+}
+
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Enforce the shared page contract: one visible H1, a skip link, and a favicon
+ * link on every page.
+ */
+export async function expectPageShell(page: Page): Promise<void> {
+  const heading = page.locator("h1");
+  await expect(heading).toHaveCount(1);
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole("link", { name: /contenu/i }).first()).toBeVisible();
+  expect(await page.locator('link[rel~="icon"]').count()).toBeGreaterThan(0);
+}
+
+export type Registration = {
+  name: string;
+  email: string;
+};
+
+/**
+ * Register through the server-rendered form and return the demo verification
+ * link shown on the success page.
+ */
+export async function register(page: Page, registration: Registration): Promise<string> {
+  await page.goto("/inscription");
+  await expectPageShell(page);
+  await page.getByLabel("Nom", { exact: true }).fill(registration.name);
+  await page.getByLabel("Adresse e-mail").fill(registration.email);
+  await page.getByLabel("Mot de passe").fill(E2E_USER_PASSWORD);
+  await page.getByRole("button", { name: "Créer un compte" }).click();
+
+  await expectPageShell(page);
+  const link = page.locator('a[href*="/verifier?token="]');
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute("href");
+  if (href === null) {
+    throw new Error("The registration success link has no href");
+  }
+  expect(href).toContain("/verifier?token=");
+  return href;
+}
+
+function verificationToken(href: string): string {
+  const token = new URL(href, E2E_BASE_URL).searchParams.get("token");
+  if (token === null || token === "") {
+    throw new Error(`The verification link has no token: ${href}`);
+  }
+  return token;
+}
+
+/**
+ * Open the demo verification link, submit its confirmation form, and assert the
+ * success copy including the 1,000 fake MAD welcome bonus.
+ */
+export async function verifyEmail(page: Page, verificationHref: string): Promise<void> {
+  const token = verificationToken(verificationHref);
+
+  await page.goto(verificationHref);
+  await expectPageShell(page);
+  await expect(page.locator('input[type="hidden"][name="token"]')).toHaveValue(token);
+  await page.getByRole("button", { name: "Vérifier mon adresse" }).click();
+
+  await expectPageShell(page);
+  await expect(page.getByText(/vérifi|confirm/i).first()).toBeVisible();
+  await expect(page.getByText(/1[.\s\u00a0\u202f,]?000\s*(?:MAD|AM)/i).first()).toBeVisible();
+}
+
+export async function registerAndVerify(page: Page, registration: Registration): Promise<void> {
+  const verificationHref = await register(page, registration);
+  await verifyEmail(page, verificationHref);
+}
+
+/**
+ * Submit a KYC document through the real multipart form and assert the pending
+ * status is visible.
+ */
+export async function submitKyc(
+  page: Page,
+  input: { fullName: string; idNumber: string },
+): Promise<void> {
+  await page.goto("/kyc");
+  await expectPageShell(page);
+  await expect(page.getByLabel("Nom complet")).toBeVisible();
+  await page.getByLabel("Nom complet").fill(input.fullName);
+  await page.getByLabel("Type de pièce").selectOption("CIN");
+  await page.getByLabel("Numéro de la pièce").fill(input.idNumber);
+  await page.getByLabel("Document").setInputFiles(KYC_DOCUMENT_PATH);
+  await page.getByRole("button", { name: "Envoyer ma vérification" }).click();
+
+  await expectPageShell(page);
+  await expect(page.getByText(/en attente/i).first()).toBeVisible();
+}
+
+/**
+ * Sign in through the server-rendered login form. Callers assert the redirect
+ * target because it depends on the role.
+ */
+export async function login(page: Page, email: string, password: string): Promise<void> {
+  await page.goto("/connexion");
+  await expectPageShell(page);
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill(password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+}
