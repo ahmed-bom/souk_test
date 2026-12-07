@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0 and M1 complete, M2 next  
+**Status:** Approved 2026-12-02; M0–M2 complete, M3 next  
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
 **Owners:** `Manager`, `Backend`, `Frontend`, `Deploy`, `Tester`
@@ -175,10 +175,11 @@
   Test gate: Playwright tests for register → verify → KYC → admin approve; form validation; keyboard use; no console errors.
   Evidence: `src/http/pages/{auth,kyc,admin}.pages.tsx` + `src/http/pages/shared.ts`; `src/views/{layout,auth,kyc,admin,components}.tsx` + `format.ts`; `public/css/base.css` + `public/favicon.svg`; pages and `/assets` static serving wired in `src/app.ts`; admin KYC views now show the submitter e-mail. 11 E2E flows (22 with mobile) green: register→verify→KYC→admin approve/reject, field validation, keyboard-only login, anonymous redirects, non-admin 403, invalid-token errors, generic forgot message, console/network clean. Harness self-contained on port 4311 with temp DB. `make check` and `npm run build` green.
 
-- [ ] **M2-09 — M2 test suite and gate**
+- [x] **M2-09 — M2 test suite and gate**
   Owner: Tester · Depends: M2-01 through M2-08
   Acceptance: Auth, session, CSRF, rate-limit, email, and KYC tests pass. Authz matrix for these endpoints. No user can access another user's KYC document. Close the pre-existing `src/services/**` branch-coverage gap (currently 93.33% vs 95%) with tests; do not lower thresholds.
   Test gate: `make check`; `npm run coverage`; security tests green; manager review; commit `feat: add auth, sessions, and KYC`; tag `v0.2.0`.
+  Evidence: added auth profile/password edge tests, KYC short-document test, and a 14-test SSR authz/CSRF matrix (119 assertions) covering anonymous redirects, non-admin 403 without data leaks, CSRF on every page POST, unverified KYC blocking, single-use verification/reset, demo-link exposure, suspended/expired sessions, and cross-user KYC isolation. 622 Vitest tests (60 security) and 22 Playwright tests green. Coverage exits 0: services 95.55% branches (auth 97.22%, kyc 92.42%, email-token 95.65%), global 94.39% branches. `make check` green. Tester + Manager signed M2 on 2026-12-07. Accepted risk: remaining `kyc.service.ts` branches are defensive row-disappeared guards below the per-file number but above the enforced `src/services/**` group gate. Observed, not fixed: CSRF rejections on SSR POSTs return the shared JSON envelope (correct behavior, consistent with the API).
 
 ---
 
@@ -693,7 +694,7 @@
 |---|---|---|
 | M0 Foundation | Done | Tester, 2026-12-02 |
 | M1 Domain and ledger | Done | Tester + Manager, 2026-12-02 |
-| M2 Auth and KYC | In progress (M2-09 gate next) | — |
+| M2 Auth and KYC | Done | Tester + Manager, 2026-12-07 |
 | M3 Wallet | Not started | — |
 | M4 Listings | Not started | — |
 | M5 Offers | Not started | — |

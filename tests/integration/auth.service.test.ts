@@ -14,6 +14,7 @@ import { AppError, type ErrorCode } from "../../src/domain/errors.js";
 import { type Clock, createClock } from "../../src/lib/clock.js";
 import { type Crypto, createCrypto } from "../../src/lib/crypto.js";
 import {
+  type Address,
   type AuthService,
   createAuthService,
   type RegisterInput,
@@ -500,6 +501,100 @@ describe("revokeAllSessions", () => {
     expect(harness.service.loadSession(otherSession.token)?.user.id).toBe(other.id);
     expect(harness.service.revokeAllSessions(session.user.id)).toBe(0);
     expect(harness.service.revokeAllSessions("missing-user")).toBe(0);
+  });
+});
+
+describe("updateProfile", () => {
+  it("updates a trimmed name and a default address, and can clear the address", () => {
+    const session = register(harness);
+    const address: Address = {
+      full_name: "Karim Haddad",
+      phone: "+212600000000",
+      line1: "12 Rue des Tests",
+      line2: null,
+      city: "Casablanca",
+      postal_code: "20000",
+      country: "MA",
+    };
+
+    const renamed = harness.service.updateProfile(session.user.id, { name: "  Karim Modifie  " });
+    expect(renamed.name).toBe("Karim Modifie");
+    expect(getUser(harness, session.user.id).name).toBe("Karim Modifie");
+
+    const withAddress = harness.service.updateProfile(session.user.id, {
+      defaultAddress: address,
+    });
+    expect(withAddress.defaultAddress).toEqual(address);
+    expect(getUser(harness, session.user.id).defaultAddressJson).toBe(JSON.stringify(address));
+
+    const cleared = harness.service.updateProfile(session.user.id, { defaultAddress: null });
+    expect(cleared.defaultAddress).toBeNull();
+    expect(getUser(harness, session.user.id).defaultAddressJson).toBeNull();
+  });
+
+  it("rejects an invalid name and returns NOT_FOUND for an unknown user", () => {
+    const session = register(harness);
+
+    expectAppError(
+      () => harness.service.updateProfile(session.user.id, { name: " A " }),
+      "VALIDATION_ERROR",
+    );
+    expect(getUser(harness, session.user.id).name).toBe(VALID_REGISTRATION.name);
+
+    expectAppError(
+      () => harness.service.updateProfile("missing-user", { name: "Nouveau Nom" }),
+      "NOT_FOUND",
+    );
+  });
+});
+
+describe("changePassword", () => {
+  it("revokes every session and accepts only the new password when no session is kept", () => {
+    const session = register(harness);
+    const extra = createSession(harness.client, session.user.id);
+    const newPassword = "Nouveau456";
+
+    harness.service.changePassword(session.user.id, VALID_PASSWORD, newPassword);
+
+    const user = getUser(harness, session.user.id);
+    expect(harness.crypto.verifyPassword(newPassword, user.passwordHash)).toBe(true);
+    expect(harness.crypto.verifyPassword(VALID_PASSWORD, user.passwordHash)).toBe(false);
+    expect(harness.service.loadSession(session.token)).toBeNull();
+    expect(harness.service.loadSession(extra.token)).toBeNull();
+    expect(countRows(harness.client, "sessions")).toBe(0);
+  });
+
+  it("keeps only the supplied session when one is kept", () => {
+    const first = register(harness);
+    const current = createSession(harness.client, first.user.id);
+    const other = createSession(harness.client, first.user.id);
+
+    harness.service.changePassword(first.user.id, VALID_PASSWORD, "Nouveau456", current.id);
+
+    expect(harness.service.loadSession(current.token)?.user.id).toBe(first.user.id);
+    expect(harness.service.loadSession(other.token)).toBeNull();
+    expect(harness.service.loadSession(first.token)).toBeNull();
+    expect(countRows(harness.client, "sessions")).toBe(1);
+  });
+
+  it("rejects a wrong current password, an invalid new password, and an unknown user", () => {
+    const session = register(harness);
+    const originalHash = getUser(harness, session.user.id).passwordHash;
+
+    expectAppError(
+      () => harness.service.changePassword(session.user.id, "WrongPassword1", "Nouveau456"),
+      "UNAUTHENTICATED",
+    );
+    expectAppError(
+      () => harness.service.changePassword(session.user.id, VALID_PASSWORD, "sanschiffre"),
+      "VALIDATION_ERROR",
+    );
+    expect(getUser(harness, session.user.id).passwordHash).toBe(originalHash);
+
+    expectAppError(
+      () => harness.service.changePassword("missing-user", VALID_PASSWORD, "Nouveau456"),
+      "NOT_FOUND",
+    );
   });
 });
 

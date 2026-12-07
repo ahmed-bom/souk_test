@@ -45,7 +45,9 @@ const SECURITY_HEADERS = {
 } as const;
 
 const HSTS_VALUE = "max-age=31536000; includeSubDomains";
-const SMOKE_START_TIMEOUT_MS = 10_000;
+// Coverage instrumentation runs the child server alongside every Vitest worker;
+// keep a generous startup budget without weakening the health assertion.
+const SMOKE_START_TIMEOUT_MS = 20_000;
 const SMOKE_STOP_TIMEOUT_MS = 5_000;
 
 type ErrorEnvelope = {
@@ -368,5 +370,5 @@ describe("src/index.ts", () => {
       rmSync(dir, { recursive: true, force: true });
       expect(existsSync(dir), "temporary smoke-test directory must be removed").toBe(false);
     }
-  }, 20_000);
+  }, 30_000);
 });

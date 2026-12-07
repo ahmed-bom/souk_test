@@ -554,6 +554,17 @@ describe("submit", () => {
       }),
     },
     {
+      name: "a document shorter than every allowed signature",
+      mutate: (input) => ({
+        ...input,
+        document: {
+          data: new Uint8Array([0x00]),
+          filename: "tiny.jpg",
+          mimeType: "image/jpeg",
+        },
+      }),
+    },
+    {
       name: "an SVG document labelled as PNG",
       mutate: (input) => ({
         ...input,
