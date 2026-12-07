@@ -243,15 +243,17 @@
   Test gate: Unit tests for every boundary and forbidden transition; property tests for ask/minimum/price-drop invariants.
   Evidence: `src/domain/listing.ts` with every draft boundary, whole-AM minimum floor from `ceil(ask/2)` (odd and non-whole asks), price-drop floor/cap and paid-offer count, 7/14/30-day expiry, material-edit detection, and listing state guards; 130 unit tests including fast-check invariants. `make check` green.
 
-- [ ] **M4-03 — Listing create and read API**
+- [x] **M4-03 — Listing create and read API**
   Owner: Backend · Depends: M4-01, M4-02
   Acceptance: `POST /listings` charges 2 AM, publishes, and sets expiry. `GET /listings` supports search, category, condition, city, price range, sort, and pagination. `GET /listings/:id` is public and omits private offers. Sellers see their own active, paused, sold, expired, and removed listings.
   Test gate: Integration tests for create fee, insufficient funds, validation, search/filter/sort, pagination, public privacy, and authz.
+  Evidence: `src/services/listing.service.ts` + `src/http/api/listings.routes.ts`; multipart create with 2 AM `LISTING_FEE` in one transaction, exact expiry, failure cleanup, and insufficient-funds rollback; public search/filter/sort/paginated list and detail; seller profile API; `listForSeller` for every listing status; multipart idempotency now hashes canonical text fields and file digests. 116 listing tests green plus full suite.
 
-- [ ] **M4-04 — Listing images**
+- [x] **M4-04 — Listing images**
   Owner: Backend · Depends: M4-03
   Acceptance: Upload 1–3 images per listing, JPEG/PNG/WebP, 5 MB, magic-byte detection, random filenames, public media route, delete image. No SVG. No path traversal.
   Test gate: Security tests for fake MIME, oversized file, SVG, path traversal, too many images, deletion, and authz.
+  Evidence: magic-byte detection (JPEG/PNG/WebP, SVG rejected), 5 MiB cap, 3-image limit, random UUID filenames, owner-only add/delete with last-image conflict, `/media/listings/:file` served only when backed by a `listing_images` row with nosniff and MIME from the stored row; fake-MIME, oversized, SVG, traversal, too-many, deletion, and authz tests green.
 
 - [ ] **M4-05 — Listing edit, pause, resume, remove, and admin remove**
   Owner: Backend · Depends: M4-03

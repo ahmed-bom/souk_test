@@ -114,7 +114,7 @@ Behavior:
 - The key must be a UUID.
 - A missing or malformed key on an endpoint that requires idempotency returns `422 VALIDATION_ERROR`.
 - Keys are scoped per user and per endpoint. A concurrent duplicate with the same key and hash waits for the first request to finish and then returns the stored response.
-- The request hash is computed from the canonical JSON body (sorted object keys). Multipart endpoints hash their text fields and file digests in a future milestone.
+- The request hash is computed from the canonical JSON body (sorted object keys), or from sorted form text fields plus SHA-256 file digests for multipart and urlencoded requests. Client filenames, MIME types, `csrf_token`, and `idempotency_key` are excluded from the hash.
 - Only completed responses are stored. If the first request fails, the key is released so the client may retry.
 
 ### 1.7 CSRF

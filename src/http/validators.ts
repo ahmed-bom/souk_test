@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { appError } from "../domain/errors.js";
 import { TRANSACTION_TYPES } from "../domain/ledger.js";
+import { LISTING_CONDITIONS } from "../domain/listing.js";
 import { AddressSchema } from "../services/auth.service.js";
 
 const NAME_MIN = 2;
@@ -133,6 +134,47 @@ export const AdminLedgerTransactionsQuerySchema = Schema.Struct({
 
 export const ADMIN_LEDGER_DEFAULT_PAGE = 1;
 export const ADMIN_LEDGER_DEFAULT_LIMIT = 20;
+
+const ListingNumberSchema = Schema.NumberFromString.check(Schema.isInt());
+
+export const ListingCreateFormSchema = Schema.Struct({
+  title: Schema.String,
+  description: Schema.String,
+  category_id: Schema.String,
+  condition: Schema.Literals(LISTING_CONDITIONS),
+  city: Schema.String,
+  ask_am: ListingNumberSchema,
+  min_offer_am: ListingNumberSchema,
+  shipping_am: ListingNumberSchema,
+  price_drop_enabled: Schema.Literals(["true", "false"]),
+  duration_days: ListingNumberSchema,
+});
+
+const ListingSearchTextSchema = Schema.Trim.pipe(Schema.check(Schema.isMaxLength(200)));
+const ListingSearchSlugSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+);
+const ListingAskFilterSchema = Schema.NumberFromString.check(
+  Schema.isInt(),
+  Schema.isGreaterThanOrEqualTo(0),
+);
+
+export const ListingSearchQuerySchema = Schema.Struct({
+  q: Schema.optionalKey(ListingSearchTextSchema),
+  category: Schema.optionalKey(ListingSearchSlugSchema),
+  condition: Schema.optionalKey(Schema.Literals(LISTING_CONDITIONS)),
+  city: Schema.optionalKey(ListingSearchTextSchema),
+  min: Schema.optionalKey(ListingAskFilterSchema),
+  max: Schema.optionalKey(ListingAskFilterSchema),
+  sort: Schema.optionalKey(Schema.Literals(["newest", "price_asc", "price_desc"])),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const SellerProfileQuerySchema = Schema.Struct({
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
 
 const CATEGORY_NAME_MIN = 2;
 const CATEGORY_NAME_MAX = 80;

@@ -32,6 +32,11 @@ type StoredResponse = {
   body: string;
 };
 
+type FormValue = string | File | (string | File)[];
+type FormBody = Record<string, FormValue>;
+
+const HASHED_FORM_FIELDS_TO_SKIP = new Set(["idempotency_key", "csrf_token"]);
+
 function isStoredResponse(value: unknown): value is StoredResponse {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -61,6 +66,43 @@ function canonicalize(value: unknown): unknown {
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
+}
+
+async function hashFormBody(form: FormBody): Promise<string> {
+  const entries: Array<readonly [string, string]> = [];
+  for (const key of Object.keys(form).sort()) {
+    if (HASHED_FORM_FIELDS_TO_SKIP.has(key)) {
+      continue;
+    }
+    const value = form[key];
+    if (value === undefined) {
+      continue;
+    }
+    const values = Array.isArray(value) ? value : [value];
+    for (const entry of values) {
+      if (typeof entry === "string") {
+        entries.push([key, `text:${entry}`]);
+      } else {
+        const digest = createHash("sha256")
+          .update(new Uint8Array(await entry.arrayBuffer()))
+          .digest("hex");
+        entries.push([key, `file:${entry.size}:${digest}`]);
+      }
+    }
+  }
+  return sha256(JSON.stringify(entries));
+}
+
+function formIdempotencyKey(form: FormBody): string | undefined {
+  const value = form.idempotency_key;
+  if (typeof value === "string") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const first = value[0];
+    return typeof first === "string" ? first : undefined;
+  }
+  return undefined;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -100,16 +142,31 @@ export function idempotencyMiddleware({
     const isForm = type !== undefined && FORM_MEDIA_TYPES.has(type);
 
     let key = c.req.header("Idempotency-Key");
-    let rawText: string | undefined;
+    let requestHash: string;
 
-    if ((key === undefined || key.trim() === "") && isForm) {
-      rawText = await c.req.text();
-      if (type === "application/x-www-form-urlencoded") {
-        key = new URLSearchParams(rawText).get("idempotency_key") ?? undefined;
+    if (isForm) {
+      let form: FormBody;
+      try {
+        form = (await c.req.parseBody({ all: true })) as FormBody;
+      } catch {
+        throw appError("MALFORMED_REQUEST");
+      }
+      if (key === undefined || key.trim() === "") {
+        key = formIdempotencyKey(form);
+      }
+      requestHash = await hashFormBody(form);
+    } else {
+      const rawText = await c.req.text();
+      if (isJson) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch {
+          throw appError("MALFORMED_REQUEST");
+        }
+        requestHash = sha256(JSON.stringify(canonicalize(parsed)));
       } else {
-        const form = await c.req.parseBody();
-        const field = form.idempotency_key;
-        key = typeof field === "string" ? field : undefined;
+        requestHash = sha256(rawText);
       }
     }
 
@@ -119,21 +176,6 @@ export function idempotencyMiddleware({
     }
     if (!UUID_PATTERN.test(normalizedKey)) {
       throw appError("VALIDATION_ERROR", undefined, "Clé d'idempotence invalide.");
-    }
-
-    rawText ??= await c.req.text();
-
-    let requestHash: string;
-    if (isJson) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        throw appError("MALFORMED_REQUEST");
-      }
-      requestHash = sha256(JSON.stringify(canonicalize(parsed)));
-    } else {
-      requestHash = sha256(rawText);
     }
 
     const lookup = (): IdempotencyRow | undefined =>
