@@ -6,14 +6,17 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { Config } from "./config.js";
 import type { DbClient } from "./db/client.js";
 import { appError } from "./domain/errors.js";
+import { registerAdminLedgerRoutes } from "./http/api/admin-ledger.routes.js";
 import { registerAuthRoutes } from "./http/api/auth.routes.js";
 import { registerKycRoutes } from "./http/api/kyc.routes.js";
+import { registerWalletRoutes } from "./http/api/wallet.routes.js";
 import { csrfMiddleware } from "./http/middleware/csrf.js";
 import { toHttpError } from "./http/middleware/error-handler.js";
 import { sessionMiddleware } from "./http/middleware/session.js";
 import { registerAdminPages } from "./http/pages/admin.pages.js";
 import { registerAuthPages } from "./http/pages/auth.pages.js";
 import { registerKycPages } from "./http/pages/kyc.pages.js";
+import { registerWalletPages } from "./http/pages/wallet.pages.js";
 import { type Clock, createClock } from "./lib/clock.js";
 import { type Crypto, createCrypto } from "./lib/crypto.js";
 import { createLogger } from "./lib/logger.js";
@@ -21,6 +24,7 @@ import { createRateLimiter, type RateLimiter } from "./lib/rate-limit.js";
 import { type AuthService, createAuthService } from "./services/auth.service.js";
 import { createEmailTokenService, type EmailTokenService } from "./services/email-token.service.js";
 import { createKycService, type KycService } from "./services/kyc.service.js";
+import { createWalletService } from "./services/wallet.service.js";
 
 const CONTENT_SECURITY_POLICY =
   "default-src 'self'; base-uri 'self'; connect-src 'self'; font-src 'self'; " +
@@ -77,6 +81,7 @@ export function createApp(options: CreateAppOptions): Hono {
   const emailTokens =
     options.emailTokens ?? createEmailTokenService({ client, crypto, clock, config, auth });
   const kyc = options.kyc ?? createKycService({ client, clock, config, crypto });
+  const wallet = createWalletService(client);
 
   app.use("*", async (c, next) => {
     const requestId = randomUUID();
@@ -112,10 +117,13 @@ export function createApp(options: CreateAppOptions): Hono {
 
   registerAuthRoutes(app, { config, client, auth, emailTokens, rateLimiter });
   registerKycRoutes(app, { config, kyc, rateLimiter });
+  registerWalletRoutes(app, { config, client, clock, rateLimiter });
+  registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
   registerKycPages(app, { config, kyc, rateLimiter });
   registerAdminPages(app, { config, kyc });
+  registerWalletPages(app, { config, wallet, rateLimiter, client, clock });
 
   app.use(
     "/assets/*",

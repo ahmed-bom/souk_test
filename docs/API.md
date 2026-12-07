@@ -112,6 +112,10 @@ Behavior:
 - Same key + different request hash: `409 IDEMPOTENCY_CONFLICT`.
 - Keys expire after 24 hours.
 - The key must be a UUID.
+- A missing or malformed key on an endpoint that requires idempotency returns `422 VALIDATION_ERROR`.
+- Keys are scoped per user and per endpoint. A concurrent duplicate with the same key and hash waits for the first request to finish and then returns the stored response.
+- The request hash is computed from the canonical JSON body (sorted object keys). Multipart endpoints hash their text fields and file digests in a future milestone.
+- Only completed responses are stored. If the first request fails, the key is released so the client may retry.
 
 ### 1.7 CSRF
 
@@ -274,29 +278,82 @@ Returns the current status, the latest submission summary, and the rejection rea
 }
 ```
 
-All amounts are integer minor units. `100000` means 1,000.00 MAD.
+All amounts are integer minor units. `100000` means 1,000.00 MAD. `am_escrow` is the buyer-side escrow of the user's active orders (`FUNDED`, `SHIPPED`, `DELIVERED`, `DISPUTED`); it is zero until the orders milestone.
 
 ### `POST /api/v1/wallet/topup` — KYC
 
-Body: `{ "amount_mad": 100000 }`  
-Credits fake MAD. No fee. Response `201` with the new balance and the ledger transaction ID.
+Body: `{ "amount_mad": 100000 }`
+
+Credits fake MAD. No fee. `amount_mad` is an integer number of minor units between `100` and `1000000` (1.00 to 10,000.00 MAD). The UI presets are 100, 500, and 1,000 MAD. Response `201` with the new balance and the ledger transaction ID.
+
+```json
+{
+  "data": {
+    "mad_available": 200000,
+    "transaction_id": "..."
+  }
+}
+```
 
 ### `POST /api/v1/wallet/buy-am` — KYC
 
 Body: `{ "amount_mad": 50000 }`  
 1:1 conversion, flat 1 AM fee. Minimum 2 MAD. `amount_mad` must be at least 2.00 MAD.  
-Response `201` with `am_credited`, `fee_am`, and the new balances.
+Response `201` with `am_credited`, `fee_am`, the new balances, and the ledger transaction ID.
+
+```json
+{
+  "data": {
+    "am_credited": 49900,
+    "fee_am": 100,
+    "am_available": 49900,
+    "mad_available": 50000,
+    "transaction_id": "..."
+  }
+}
+```
 
 ### `POST /api/v1/wallet/sell-am` — KYC
 
 Body: `{ "amount_am": 10000 }`  
 1:1 conversion, flat 1 AM fee. Minimum 2 AM.  
-Response `201` with `mad_credited`, `fee_am`, and the new balances.
+Response `201` with `mad_credited`, `fee_am`, the new balances, and the ledger transaction ID.
+
+```json
+{
+  "data": {
+    "mad_credited": 9900,
+    "fee_am": 100,
+    "am_available": 39900,
+    "mad_available": 59900,
+    "transaction_id": "..."
+  }
+}
+```
 
 ### `GET /api/v1/wallet/transactions` — Auth
 
 Query: `page`, `limit`, `type`.  
-Returns the user's wallet transactions only.
+Returns the current user's ledger entries, newest first, one row per entry that touches a user MAD, AM available, or AM held account. Platform and system entries are never returned. `type` filters by transaction type and is validated against the ledger type list.
+
+```json
+{
+  "data": [
+    {
+      "id": "...",
+      "transaction_id": "...",
+      "type": "WELCOME_BONUS_MAD",
+      "description": "Bonus de bienvenue",
+      "amount": 100000,
+      "currency": "MAD",
+      "created_at": 1760000000000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
 
 ---
 

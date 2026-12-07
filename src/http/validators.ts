@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { appError } from "../domain/errors.js";
+import { TRANSACTION_TYPES } from "../domain/ledger.js";
 import { AddressSchema } from "../services/auth.service.js";
 
 const NAME_MIN = 2;
@@ -62,6 +63,12 @@ export const RejectKycSchema = Schema.Struct({
 
 const PageSchema = Schema.NumberFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1));
 
+const LimitSchema = Schema.NumberFromString.check(
+  Schema.isInt(),
+  Schema.isGreaterThanOrEqualTo(1),
+  Schema.isLessThanOrEqualTo(50),
+);
+
 export const AdminKycQuerySchema = Schema.Struct({
   status: Schema.optionalKey(Schema.Literals(["pending", "approved", "rejected"])),
   page: Schema.optionalKey(PageSchema),
@@ -76,6 +83,56 @@ export const AdminKycQuerySchema = Schema.Struct({
 
 export const ADMIN_KYC_DEFAULT_PAGE = 1;
 export const ADMIN_KYC_DEFAULT_LIMIT = 20;
+
+const MIN_TOPUP_MAD = 100;
+const MAX_TOPUP_MAD = 1_000_000;
+const MIN_CONVERSION = 200;
+
+export const TopUpSchema = Schema.Struct({
+  amount_mad: Schema.Number.check(
+    Schema.isInt(),
+    Schema.isGreaterThanOrEqualTo(MIN_TOPUP_MAD),
+    Schema.isLessThanOrEqualTo(MAX_TOPUP_MAD),
+  ),
+});
+
+export const BuyAmSchema = Schema.Struct({
+  amount_mad: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(MIN_CONVERSION)),
+});
+
+export const SellAmSchema = Schema.Struct({
+  amount_am: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(MIN_CONVERSION)),
+});
+
+export const WalletTransactionsQuerySchema = Schema.Struct({
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(
+    Schema.NumberFromString.check(
+      Schema.isInt(),
+      Schema.isGreaterThanOrEqualTo(1),
+      Schema.isLessThanOrEqualTo(50),
+    ),
+  ),
+  type: Schema.optionalKey(Schema.Literals(TRANSACTION_TYPES)),
+});
+
+export const WALLET_TRANSACTIONS_DEFAULT_PAGE = 1;
+export const WALLET_TRANSACTIONS_DEFAULT_LIMIT = 20;
+
+export const AdminLedgerAccountsQuerySchema = Schema.Struct({
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const AdminLedgerTransactionsQuerySchema = Schema.Struct({
+  type: Schema.optionalKey(Schema.Literals(TRANSACTION_TYPES)),
+  reference_type: Schema.optionalKey(Schema.String),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const ADMIN_LEDGER_DEFAULT_PAGE = 1;
+export const ADMIN_LEDGER_DEFAULT_LIMIT = 20;
 
 export function decodeInput<S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,

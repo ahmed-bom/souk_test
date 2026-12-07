@@ -27,6 +27,19 @@ export function requireVerifiedEmail(): MiddlewareHandler {
   };
 }
 
+export function requireKyc(): MiddlewareHandler {
+  return async (c, next) => {
+    const user = authenticatedUser(c);
+    if (!user.emailVerified) {
+      throw appError("EMAIL_NOT_VERIFIED");
+    }
+    if (user.kycStatus !== "APPROVED") {
+      throw appError("KYC_REQUIRED");
+    }
+    await next();
+  };
+}
+
 export function requireAdmin(): MiddlewareHandler {
   return async (c, next) => {
     const user = authenticatedUser(c);

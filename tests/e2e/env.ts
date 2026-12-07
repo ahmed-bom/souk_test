@@ -39,6 +39,14 @@ export const E2E_ADMIN_EMAIL = "admin-e2e@souk.test";
 export const E2E_ADMIN_PASSWORD = "Demo1234!";
 export const E2E_USER_PASSWORD = "MotDePasse1";
 
+export const E2E_WALLET_PASSWORD = "Demo1234!";
+// The mutating wallet flow runs once per Playwright project; use one wallet per
+// project so chromium and mobile cannot race on the same balances.
+export const E2E_WALLET_FLOW_CHROMIUM_EMAIL = "wallet-flow-chromium@souk.test";
+export const E2E_WALLET_FLOW_MOBILE_EMAIL = "wallet-flow-mobile@souk.test";
+export const E2E_WALLET_EMPTY_EMAIL = "wallet-empty@souk.test";
+export const E2E_WALLET_NON_KYC_EMAIL = "wallet-non-kyc@souk.test";
+
 export const KYC_DOCUMENT_PATH = fileURLToPath(
   new URL("../fixtures/kyc-document.jpg", import.meta.url),
 );

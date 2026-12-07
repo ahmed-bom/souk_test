@@ -10,7 +10,17 @@ import { seedDatabase } from "../../src/db/seed.js";
 import { createCrypto } from "../../src/lib/crypto.js";
 import type { RateLimiter } from "../../src/lib/rate-limit.js";
 import { assertOutsideRepositoryData } from "../helpers/db.js";
-import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD, E2E_DIR, KYC_DOCUMENT_PATH } from "./env.js";
+import {
+  E2E_ADMIN_EMAIL,
+  E2E_ADMIN_PASSWORD,
+  E2E_DIR,
+  E2E_WALLET_EMPTY_EMAIL,
+  E2E_WALLET_FLOW_CHROMIUM_EMAIL,
+  E2E_WALLET_FLOW_MOBILE_EMAIL,
+  E2E_WALLET_NON_KYC_EMAIL,
+  E2E_WALLET_PASSWORD,
+  KYC_DOCUMENT_PATH,
+} from "./env.js";
 
 const ADMIN_KYC_DOCUMENT_PATH = "kyc/admin-e2e.jpg";
 
@@ -25,6 +35,47 @@ const permissiveRateLimiter: RateLimiter = {
   },
   reset() {},
 };
+
+type WalletSeed = {
+  email: string;
+  name: string;
+  kycStatus: "APPROVED" | "NOT_SUBMITTED";
+};
+
+/**
+ * Wallet tests must not depend on the registration/verification/KYC UI. These
+ * users are verified and (except the non-KYC case) KYC-approved, with no ledger
+ * postings, so their wallet starts at zero.
+ */
+function seedWalletUsers(client: ReturnType<typeof openDatabase>): void {
+  const crypto = createCrypto();
+  const now = Date.now();
+  const usersToSeed: WalletSeed[] = [
+    { email: E2E_WALLET_FLOW_CHROMIUM_EMAIL, name: "Portefeuille Chromium", kycStatus: "APPROVED" },
+    { email: E2E_WALLET_FLOW_MOBILE_EMAIL, name: "Portefeuille Mobile", kycStatus: "APPROVED" },
+    { email: E2E_WALLET_EMPTY_EMAIL, name: "Portefeuille Vide", kycStatus: "APPROVED" },
+    { email: E2E_WALLET_NON_KYC_EMAIL, name: "Portefeuille Sans KYC", kycStatus: "NOT_SUBMITTED" },
+  ];
+
+  for (const seed of usersToSeed) {
+    client.db
+      .insert(users)
+      .values({
+        id: crypto.randomUuid(),
+        email: seed.email,
+        passwordHash: crypto.hashPassword(E2E_WALLET_PASSWORD),
+        name: seed.name,
+        role: "USER",
+        status: "ACTIVE",
+        emailVerifiedAt: now,
+        kycStatus: seed.kycStatus,
+        welcomeBonusGrantedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  }
+}
 
 function seedAdmin(client: ReturnType<typeof openDatabase>): void {
   const crypto = createCrypto();
@@ -86,6 +137,7 @@ const client = openDatabase(config.databasePath);
 migrateDatabase(client);
 seedDatabase(client);
 seedAdmin(client);
+seedWalletUsers(client);
 
 const app = createApp({ config, client, rateLimiter: permissiveRateLimiter });
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

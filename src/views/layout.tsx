@@ -45,6 +45,9 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, children }) => 
                   <li>
                     <a href="/kyc">Vérification d'identité</a>
                   </li>
+                  <li>
+                    <a href="/portefeuille">Portefeuille</a>
+                  </li>
                   {user.role === "ADMIN" ? (
                     <li>
                       <a href="/admin/kyc">Administration</a>
