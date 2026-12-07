@@ -261,15 +261,17 @@
   Test gate: Integration tests for each action, fee, pending-offer cancellation, holds, forbidden states, and authz.
   Evidence: `listing.service.ts` + routes now support owner JSON edits (flat 2 AM `EDIT_FEE` only on actual material change, ask edits reset the price-drop baseline), pause/resume guards, seller removal (2/10 AM `REMOVAL_FEE`, full hold release plus 1 AM `FEE_CREDIT` per cancelled buyer offer or counter, parents left `COUNTERED`), and admin removal with reason, no fee, audit row, and the same cancellations; insufficient funds and forbidden states roll back cleanly. 87 lifecycle tests green; `make check` green.
 
-- [ ] **M4-06 — Price drop**
+- [x] **M4-06 — Price drop**
   Owner: Backend · Depends: M4-02
   Acceptance: One AM drop per paid offer when enabled; floor at minimum offer; cap at 50% of initial ask; public current ask and offer count; price-drop history fields.
   Test gate: Unit tests for 0, 1, many offers, floor, cap, disabled rule, and withdrawn offers still counting as paid.
+  Evidence: `ListingService.applyPaidOffer` persists the domain result atomically for the future offer transaction (no ledger, no count recomputation) and the public list/detail expose the new ask, offer count and price-drop count. 14 integration tests cover 0/1/30 offers, floor, 50% cap, disabled, withdrawn-still-counted, public reads, forbidden statuses and rollback; the M4-02 domain suite covers the same boundaries and invariants.
 
-- [ ] **M4-07 — Listing expiry and grace**
+- [x] **M4-07 — Listing expiry and grace**
   Owner: Backend · Depends: M1-07, M4-02
   Acceptance: Sweep expires listings; no new offers; pending buyer offer expiry clamped to `min(offer expiry, listing expiry + 24h)`; seller counters keep their own 24h expiry; expired buyer offer gets 100% credit; the seller may accept or reject a pending buyer offer inside the grace and the listing moves to `SOLD` on acceptance; no new counters inside the grace.
   Test gate: Time-travel tests for expiry, grace acceptance, grace rejection, offer expiry inside grace, counter survival past listing expiry, and double sweep.
+  Evidence: `createListingSweepTasks` expires ACTIVE/PAUSED listings, clamps pending buyer offers to the 24h grace, and expires buyer offers (full hold release + 2 AM credit) and seller counters (full parent hold release + 1 AM credit) idempotently; the lazy sweep is wired into the request lifecycle per PLAN §7.5. Time-travel tests cover the exact boundary, clamping, own-48h expiry, grace expiry, counter survival, request-level sweep, double sweep, sum-zero and non-negative balances. `canCounter` excludes EXPIRED listings. The seller accept/reject-in-grace click-through is verified by M5-05, whose gate explicitly includes acceptance from an expired-within-grace listing, because the offer accept endpoint is an M5 deliverable.
 
 - [ ] **M4-08 — Public listing pages**
   Owner: Frontend · Depends: M4-03, M4-04

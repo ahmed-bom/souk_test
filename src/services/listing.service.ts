@@ -16,6 +16,7 @@ import { appError } from "../domain/errors.js";
 import { FEE_AM, feeCreditAm, removalFeeAm } from "../domain/fees.js";
 import type { LedgerAccountRef } from "../domain/ledger.js";
 import {
+  applyPaidOfferPriceDrop,
   canAdminRemove,
   canEdit,
   canPause,
@@ -201,6 +202,7 @@ export type ListingPublicImage = {
 export type ListingService = {
   create(sellerId: string, input: ListingCreateInput): ListingCreateResult;
   update(ownerId: string, listingId: string, input: ListingUpdateInput): ListingUpdateResult;
+  applyPaidOffer(listingId: string): { ask_am: number; offer_count: number };
   pause(ownerId: string, listingId: string): ListingDetail;
   resume(ownerId: string, listingId: string): ListingDetail;
   remove(ownerId: string, listingId: string): ListingRemovalResult;
@@ -804,6 +806,33 @@ export function createListingService({
         fee_am: material ? FEE_AM.materialEdit : 0,
         transaction_id: transactionId,
       };
+    },
+
+    applyPaidOffer(listingId) {
+      const listing = requireListing(listingId);
+      if (listing.status !== "ACTIVE") {
+        throw appError("CONFLICT");
+      }
+
+      const result = applyPaidOfferPriceDrop({
+        askAm: listing.askAm,
+        minOfferAm: listing.minOfferAm,
+        initialAskAm: listing.initialAskAm,
+        priceDropEnabled: listing.priceDropEnabled === 1,
+        offerCount: listing.offerCount,
+      });
+
+      client.db
+        .update(listings)
+        .set({
+          askAm: result.askAm,
+          offerCount: result.offerCount,
+          updatedAt: clock.now(),
+        })
+        .where(eq(listings.id, listing.id))
+        .run();
+
+      return { ask_am: result.askAm, offer_count: result.offerCount };
     },
 
     pause(ownerId, listingId) {

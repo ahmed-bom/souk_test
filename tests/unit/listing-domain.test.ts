@@ -4,6 +4,7 @@ import { AppError } from "../../src/domain/errors.js";
 import {
   applyPaidOfferPriceDrop,
   canAdminRemove,
+  canCounter,
   canEdit,
   canPause,
   canReceiveOffers,
@@ -513,6 +514,12 @@ describe("listing state guards", () => {
 
   it.each(ALL_STATUSES)("canReceiveOffers(%s) is true only for ACTIVE", (status) => {
     expect(canReceiveOffers(status)).toBe(status === "ACTIVE");
+  });
+});
+
+describe("canCounter", () => {
+  it.each(ALL_STATUSES)("canCounter(%s) is true only for ACTIVE and PAUSED", (status) => {
+    expect(canCounter(status)).toBe(status === "ACTIVE" || status === "PAUSED");
   });
 });
 

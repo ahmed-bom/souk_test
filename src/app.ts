@@ -26,6 +26,7 @@ import { createRateLimiter, type RateLimiter } from "./lib/rate-limit.js";
 import { type AuthService, createAuthService } from "./services/auth.service.js";
 import { createEmailTokenService, type EmailTokenService } from "./services/email-token.service.js";
 import { createKycService, type KycService } from "./services/kyc.service.js";
+import { createListingSweepTasks, runSweep } from "./services/sweep.service.js";
 import { createWalletService } from "./services/wallet.service.js";
 
 const CONTENT_SECURITY_POLICY =
@@ -115,6 +116,12 @@ export function createApp(options: CreateAppOptions): Hono {
       const mapped = toHttpError(error, c.get("requestId"));
       return c.json(mapped.body, 503);
     }
+  });
+
+  const sweepTasks = createListingSweepTasks(client);
+  app.use("*", async (_c, next) => {
+    runSweep(client, clock, sweepTasks);
+    await next();
   });
 
   registerAuthRoutes(app, { config, client, auth, emailTokens, rateLimiter });

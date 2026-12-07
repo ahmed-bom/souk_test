@@ -232,3 +232,7 @@ export function canAdminRemove(status: ListingStatus, hasFundedOrder: boolean): 
 export function canReceiveOffers(status: ListingStatus): boolean {
   return status === "ACTIVE";
 }
+
+export function canCounter(status: ListingStatus): boolean {
+  return status === "ACTIVE" || status === "PAUSED";
+}

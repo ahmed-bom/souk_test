@@ -1,5 +1,20 @@
+import { and, eq, inArray, lte } from "drizzle-orm";
 import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
+import { listings, offers } from "../db/schema.js";
+import { feeCreditAm } from "../domain/fees.js";
+import type { LedgerAccountRef } from "../domain/ledger.js";
 import type { Clock } from "../lib/clock.js";
+import { createLedgerService } from "./ledger.service.js";
+
+const DAY_MS = 86_400_000;
+const EXPIRED_LISTING_STATUSES = ["ACTIVE", "PAUSED"] as const;
+
+const PLATFORM_AM_REVENUE: LedgerAccountRef = {
+  ownerType: "PLATFORM",
+  ownerId: "PLATFORM",
+  kind: "PLATFORM_AM_REVENUE",
+  currency: "AM",
+};
 
 export type SweepTask = (db: SoukDb, now: number) => number;
 
@@ -7,6 +22,160 @@ export type SweepResult = {
   sweptAt: number;
   processed: number;
 };
+
+function userAmAvailable(userId: string): LedgerAccountRef {
+  return {
+    ownerType: "USER",
+    ownerId: userId,
+    kind: "USER_AM_AVAILABLE",
+    currency: "AM",
+  };
+}
+
+function userAmHeld(userId: string): LedgerAccountRef {
+  return {
+    ownerType: "USER",
+    ownerId: userId,
+    kind: "USER_AM_HELD",
+    currency: "AM",
+  };
+}
+
+export function createListingSweepTasks(client: DbClient): SweepTask[] {
+  const ledger = createLedgerService(client);
+
+  function expireOffer(offerId: string, buyerId: string, holdAm: number, creditAm: number): void {
+    ledger.post({
+      type: "OFFER_HOLD_RELEASE",
+      referenceType: "OFFER",
+      referenceId: offerId,
+      description: "Libération de la retenue d'offre expirée",
+      lines: [
+        { account: userAmAvailable(buyerId), amount: holdAm },
+        { account: userAmHeld(buyerId), amount: -holdAm },
+      ],
+    });
+    ledger.post({
+      type: "FEE_CREDIT",
+      referenceType: "OFFER",
+      referenceId: offerId,
+      description: "Crédit de frais d'offre expirée",
+      lines: [
+        { account: PLATFORM_AM_REVENUE, amount: -creditAm },
+        { account: userAmAvailable(buyerId), amount: creditAm },
+      ],
+    });
+  }
+
+  function expireListings(db: SoukDb, now: number): number {
+    const expired = db
+      .select({ id: listings.id, expiresAt: listings.expiresAt })
+      .from(listings)
+      .where(and(inArray(listings.status, EXPIRED_LISTING_STATUSES), lte(listings.expiresAt, now)))
+      .all();
+
+    let processed = 0;
+    for (const listing of expired) {
+      db.update(listings)
+        .set({ status: "EXPIRED", updatedAt: now })
+        .where(eq(listings.id, listing.id))
+        .run();
+      processed += 1;
+
+      const graceDeadline = listing.expiresAt + DAY_MS;
+      const pendingOffers = db
+        .select({ id: offers.id, expiresAt: offers.expiresAt })
+        .from(offers)
+        .where(
+          and(
+            eq(offers.listingId, listing.id),
+            eq(offers.kind, "BUYER_OFFER"),
+            eq(offers.status, "PENDING"),
+          ),
+        )
+        .all();
+
+      for (const offer of pendingOffers) {
+        const clamped = Math.min(offer.expiresAt, graceDeadline);
+        if (clamped === offer.expiresAt) {
+          continue;
+        }
+        db.update(offers).set({ expiresAt: clamped }).where(eq(offers.id, offer.id)).run();
+        processed += 1;
+      }
+    }
+
+    return processed;
+  }
+
+  function expireOffers(db: SoukDb, now: number): number {
+    let processed = 0;
+
+    const buyerOffers = db
+      .select()
+      .from(offers)
+      .where(
+        and(
+          eq(offers.kind, "BUYER_OFFER"),
+          eq(offers.status, "PENDING"),
+          lte(offers.expiresAt, now),
+        ),
+      )
+      .all();
+
+    for (const offer of buyerOffers) {
+      db.update(offers)
+        .set({ status: "EXPIRED", respondedAt: now, updatedAt: now })
+        .where(eq(offers.id, offer.id))
+        .run();
+      expireOffer(
+        offer.id,
+        offer.buyerId,
+        offer.amountAm + offer.shippingAm,
+        feeCreditAm("OFFER_EXPIRED"),
+      );
+      processed += 1;
+    }
+
+    const sellerCounters = db
+      .select()
+      .from(offers)
+      .where(
+        and(
+          eq(offers.kind, "SELLER_COUNTER"),
+          eq(offers.status, "PENDING"),
+          lte(offers.expiresAt, now),
+        ),
+      )
+      .all();
+
+    for (const counter of sellerCounters) {
+      // The offers CHECK guarantees a counter has a parent, and the foreign key
+      // guarantees the parent row exists.
+      const parent = db
+        .select({ amountAm: offers.amountAm, shippingAm: offers.shippingAm })
+        .from(offers)
+        .where(eq(offers.id, counter.parentOfferId as string))
+        .get() as { amountAm: number; shippingAm: number };
+
+      db.update(offers)
+        .set({ status: "EXPIRED", respondedAt: now, updatedAt: now })
+        .where(eq(offers.id, counter.id))
+        .run();
+      expireOffer(
+        counter.id,
+        counter.buyerId,
+        parent.amountAm + parent.shippingAm,
+        feeCreditAm("BUYER_REJECT_COUNTER"),
+      );
+      processed += 1;
+    }
+
+    return processed;
+  }
+
+  return [expireListings, expireOffers];
+}
 
 export function runSweep(
   client: DbClient,

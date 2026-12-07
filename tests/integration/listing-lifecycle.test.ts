@@ -948,15 +948,29 @@ describe("POST /api/v1/listings/:id/resume", () => {
     ["expiry equal to now", 0],
     ["expiry in the past", -1],
   ] as const)("rejects a PAUSED listing with %s", async (_label, offset) => {
+    const now = harness.clock.now();
     const listing = addListing({
       status: "PAUSED",
-      expiresAt: harness.clock.now() + offset,
+      expiresAt: now + offset,
     });
     const before = readListing(listing.id);
+    if (before === undefined) {
+      throw new Error(`expected listing ${listing.id} to exist`);
+    }
+    const ledgerBefore = countRows(harness.client, "ledger_transactions");
+    const balanceBefore = balances(seller.id);
 
     await expectError(await resumeListing(listing.id), 409, "CONFLICT");
 
-    expect(readListing(listing.id)).toEqual(before);
+    // The lazy sweep runs before the handler, so the listing is EXPIRED by the
+    // time resume rejects it. The rejection is still a conflict and charges nothing.
+    expect(readListing(listing.id)).toMatchObject({
+      ...before,
+      status: "EXPIRED",
+      updatedAt: now,
+    });
+    expect(countRows(harness.client, "ledger_transactions")).toBe(ledgerBefore);
+    expect(balances(seller.id)).toEqual(balanceBefore);
   });
 
   it.each(["ACTIVE", "SOLD", "EXPIRED", "REMOVED"] as const)(
