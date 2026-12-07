@@ -231,15 +231,17 @@
 
 ## M4 — Categories, listings, images, and price drops
 
-- [ ] **M4-01 — Categories**
+- [x] **M4-01 — Categories**
   Owner: Backend · Depends: M1-04
   Acceptance: Seeded categories in French; public list; admin create, rename, reorder, and delete only when unused. Validation and authz.
   Test gate: Integration tests for public list, admin CRUD, duplicate slug, delete-in-use conflict, and authz.
+  Evidence: `src/services/category.service.ts` + `src/http/api/categories.routes.ts`; public ordered list of the 8 seeded French categories; admin create/update/delete with Effect Schema validation, duplicate-slug and delete-in-use `CONFLICT`, `404` unknown, global CSRF, and admin authz. 34 integration + 5 security tests green.
 
-- [ ] **M4-02 — Listing domain rules**
+- [x] **M4-02 — Listing domain rules**
   Owner: Backend · Depends: M1-05, M1-06
   Acceptance: Validation for title, description, category, condition, city, ask, minimum offer, shipping, duration, and images. Minimum offer between `ceil(ask / 2)` and ask, including odd asks. Price-drop rules with an integer-Am floor. Listing fee. Expiry. State guards.
   Test gate: Unit tests for every boundary and forbidden transition; property tests for ask/minimum/price-drop invariants.
+  Evidence: `src/domain/listing.ts` with every draft boundary, whole-AM minimum floor from `ceil(ask/2)` (odd and non-whole asks), price-drop floor/cap and paid-offer count, 7/14/30-day expiry, material-edit detection, and listing state guards; 130 unit tests including fast-check invariants. `make check` green.
 
 - [ ] **M4-03 — Listing create and read API**
   Owner: Backend · Depends: M4-01, M4-02

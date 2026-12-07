@@ -134,6 +134,51 @@ export const AdminLedgerTransactionsQuerySchema = Schema.Struct({
 export const ADMIN_LEDGER_DEFAULT_PAGE = 1;
 export const ADMIN_LEDGER_DEFAULT_LIMIT = 20;
 
+const CATEGORY_NAME_MIN = 2;
+const CATEGORY_NAME_MAX = 80;
+const CATEGORY_SLUG_MIN = 2;
+const CATEGORY_SLUG_MAX = 64;
+const CATEGORY_SORT_ORDER_MAX = 1_000_000;
+
+const CategoryNameSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isMinLength(CATEGORY_NAME_MIN), Schema.isMaxLength(CATEGORY_NAME_MAX)),
+);
+
+const CategorySlugSchema = Schema.Trim.pipe(
+  Schema.check(
+    Schema.isMinLength(CATEGORY_SLUG_MIN),
+    Schema.isMaxLength(CATEGORY_SLUG_MAX),
+    Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  ),
+);
+
+const CategorySortOrderSchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.isLessThanOrEqualTo(CATEGORY_SORT_ORDER_MAX),
+);
+
+export const CreateCategorySchema = Schema.Struct({
+  name_fr: CategoryNameSchema,
+  slug: CategorySlugSchema,
+  sort_order: Schema.optionalKey(CategorySortOrderSchema),
+});
+
+const CategoryPatchFields = Schema.Struct({
+  name_fr: Schema.optionalKey(CategoryNameSchema),
+  slug: Schema.optionalKey(CategorySlugSchema),
+  sort_order: Schema.optionalKey(CategorySortOrderSchema),
+});
+
+export const UpdateCategorySchema = CategoryPatchFields.pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (input: typeof CategoryPatchFields.Type) =>
+        input.name_fr !== undefined || input.slug !== undefined || input.sort_order !== undefined,
+    ),
+  ),
+);
+
 export function decodeInput<S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
   input: unknown,

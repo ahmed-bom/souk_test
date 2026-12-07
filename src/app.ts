@@ -8,6 +8,7 @@ import type { DbClient } from "./db/client.js";
 import { appError } from "./domain/errors.js";
 import { registerAdminLedgerRoutes } from "./http/api/admin-ledger.routes.js";
 import { registerAuthRoutes } from "./http/api/auth.routes.js";
+import { registerCategoryRoutes } from "./http/api/categories.routes.js";
 import { registerKycRoutes } from "./http/api/kyc.routes.js";
 import { registerWalletRoutes } from "./http/api/wallet.routes.js";
 import { csrfMiddleware } from "./http/middleware/csrf.js";
@@ -118,6 +119,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerAuthRoutes(app, { config, client, auth, emailTokens, rateLimiter });
   registerKycRoutes(app, { config, kyc, rateLimiter });
   registerWalletRoutes(app, { config, client, clock, rateLimiter });
+  registerCategoryRoutes(app, { client });
   registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
