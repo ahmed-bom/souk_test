@@ -150,6 +150,47 @@ export const ListingCreateFormSchema = Schema.Struct({
   duration_days: ListingNumberSchema,
 });
 
+const ListingPatchFields = Schema.Struct({
+  title: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
+  city: Schema.optionalKey(Schema.String),
+  ask_am: Schema.optionalKey(Schema.Number),
+  min_offer_am: Schema.optionalKey(Schema.Number),
+  shipping_am: Schema.optionalKey(Schema.Number),
+  category_id: Schema.optionalKey(Schema.String),
+  condition: Schema.optionalKey(Schema.Literals(LISTING_CONDITIONS)),
+  price_drop_enabled: Schema.optionalKey(Schema.Boolean),
+});
+
+export const ListingUpdateSchema = ListingPatchFields.pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (input: typeof ListingPatchFields.Type) =>
+        input.title !== undefined ||
+        input.description !== undefined ||
+        input.city !== undefined ||
+        input.ask_am !== undefined ||
+        input.min_offer_am !== undefined ||
+        input.shipping_am !== undefined ||
+        input.category_id !== undefined ||
+        input.condition !== undefined ||
+        input.price_drop_enabled !== undefined,
+    ),
+  ),
+);
+
+const LISTING_REMOVAL_REASON_MIN = 3;
+const LISTING_REMOVAL_REASON_MAX = 500;
+
+export const AdminListingRemoveSchema = Schema.Struct({
+  reason: Schema.Trim.pipe(
+    Schema.check(
+      Schema.isMinLength(LISTING_REMOVAL_REASON_MIN),
+      Schema.isMaxLength(LISTING_REMOVAL_REASON_MAX),
+    ),
+  ),
+});
+
 const ListingSearchTextSchema = Schema.Trim.pipe(Schema.check(Schema.isMaxLength(200)));
 const ListingSearchSlugSchema = Schema.Trim.pipe(
   Schema.check(Schema.isMinLength(1), Schema.isMaxLength(64)),

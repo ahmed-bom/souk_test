@@ -255,10 +255,11 @@
   Test gate: Security tests for fake MIME, oversized file, SVG, path traversal, too many images, deletion, and authz.
   Evidence: magic-byte detection (JPEG/PNG/WebP, SVG rejected), 5 MiB cap, 3-image limit, random UUID filenames, owner-only add/delete with last-image conflict, `/media/listings/:file` served only when backed by a `listing_images` row with nosniff and MIME from the stored row; fake-MIME, oversized, SVG, traversal, too-many, deletion, and authz tests green.
 
-- [ ] **M4-05 — Listing edit, pause, resume, remove, and admin remove**
+- [x] **M4-05 — Listing edit, pause, resume, remove, and admin remove**
   Owner: Backend · Depends: M4-03
   Acceptance: Material edit fee 2 AM; free edits; pause/resume; seller removal fee 2/10 AM; pending buyer offers and pending seller counters cancelled with 50% credit; admin removal with reason and no seller fee; no removal with a funded order.
   Test gate: Integration tests for each action, fee, pending-offer cancellation, holds, forbidden states, and authz.
+  Evidence: `listing.service.ts` + routes now support owner JSON edits (flat 2 AM `EDIT_FEE` only on actual material change, ask edits reset the price-drop baseline), pause/resume guards, seller removal (2/10 AM `REMOVAL_FEE`, full hold release plus 1 AM `FEE_CREDIT` per cancelled buyer offer or counter, parents left `COUNTERED`), and admin removal with reason, no fee, audit row, and the same cancellations; insufficient funds and forbidden states roll back cleanly. 87 lifecycle tests green; `make check` green.
 
 - [ ] **M4-06 — Price drop**
   Owner: Backend · Depends: M4-02

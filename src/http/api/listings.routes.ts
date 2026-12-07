@@ -11,15 +11,18 @@ import {
   type ListingSearchQuery,
   type ListingSort,
 } from "../../services/listing.service.js";
-import { currentUser, requireAuth, requireKyc } from "../middleware/authz.js";
+import { currentUser, requireAdmin, requireAuth, requireKyc } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import {
+  AdminListingRemoveSchema,
   decodeInput,
   ListingCreateFormSchema,
   ListingSearchQuerySchema,
+  ListingUpdateSchema,
   SellerProfileQuerySchema,
 } from "../validators.js";
+import { readJsonBody } from "./helpers.js";
 
 export type ListingRouteDeps = {
   config: Config;
@@ -158,6 +161,78 @@ export function registerListingRoutes(app: Hono, deps: ListingRouteDeps): void {
         images,
       });
       return c.json({ data: result }, 201);
+    },
+  );
+
+  app.patch(
+    "/api/v1/listings/:id",
+    requireAuth(),
+    requireKyc(),
+    idempotency("listings.update"),
+    async (c) => {
+      const user = currentUser(c);
+      const input = decodeInput(ListingUpdateSchema, await readJsonBody(c));
+      const result = listings.update(user.id, c.req.param("id"), {
+        ...(input.title === undefined ? {} : { title: input.title }),
+        ...(input.description === undefined ? {} : { description: input.description }),
+        ...(input.city === undefined ? {} : { city: input.city }),
+        ...(input.ask_am === undefined ? {} : { askAm: input.ask_am }),
+        ...(input.min_offer_am === undefined ? {} : { minOfferAm: input.min_offer_am }),
+        ...(input.shipping_am === undefined ? {} : { shippingAm: input.shipping_am }),
+        ...(input.category_id === undefined ? {} : { categoryId: input.category_id }),
+        ...(input.condition === undefined ? {} : { condition: input.condition }),
+        ...(input.price_drop_enabled === undefined
+          ? {}
+          : { priceDropEnabled: input.price_drop_enabled }),
+      });
+      return c.json({ data: result });
+    },
+  );
+
+  app.post(
+    "/api/v1/listings/:id/pause",
+    requireAuth(),
+    requireKyc(),
+    idempotency("listings.pause"),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: { listing: listings.pause(user.id, c.req.param("id")) } });
+    },
+  );
+
+  app.post(
+    "/api/v1/listings/:id/resume",
+    requireAuth(),
+    requireKyc(),
+    idempotency("listings.resume"),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: { listing: listings.resume(user.id, c.req.param("id")) } });
+    },
+  );
+
+  app.delete(
+    "/api/v1/listings/:id",
+    requireAuth(),
+    requireKyc(),
+    idempotency("listings.remove"),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: listings.remove(user.id, c.req.param("id")) });
+    },
+  );
+
+  app.post(
+    "/api/v1/admin/listings/:id/remove",
+    requireAuth(),
+    requireAdmin(),
+    idempotency("listings.admin_remove"),
+    async (c) => {
+      const user = currentUser(c);
+      const input = decodeInput(AdminListingRemoveSchema, await readJsonBody(c));
+      return c.json({
+        data: listings.adminRemove(user.id, c.req.param("id"), input.reason),
+      });
     },
   );
 

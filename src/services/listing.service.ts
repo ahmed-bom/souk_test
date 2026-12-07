@@ -2,15 +2,31 @@ import path from "node:path";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type DbClient, withTransaction } from "../db/client.js";
-import { categories, listingImages, listings, reviews, users } from "../db/schema.js";
+import {
+  auditLog,
+  categories,
+  listingImages,
+  listings,
+  offers,
+  orders,
+  reviews,
+  users,
+} from "../db/schema.js";
 import { appError } from "../domain/errors.js";
-import { FEE_AM } from "../domain/fees.js";
+import { FEE_AM, feeCreditAm, removalFeeAm } from "../domain/fees.js";
 import type { LedgerAccountRef } from "../domain/ledger.js";
 import {
+  canAdminRemove,
+  canEdit,
+  canPause,
+  canResume,
+  canSellerRemove,
   LISTING_IMAGE_MAX,
   type ListingDuration,
+  type ListingStatus,
   listingExpiresAt,
   validateListingDraft,
+  validateListingEdit,
 } from "../domain/listing.js";
 import { MINOR_PER_AM } from "../domain/money.js";
 import type { Clock } from "../lib/clock.js";
@@ -21,9 +37,6 @@ import { createLedgerService, InsufficientFundsError } from "./ledger.service.js
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const LISTING_MEDIA_PREFIX = "listings/";
 const LISTING_FILE_PATTERN = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
-const DEFAULT_SEARCH_SORT: ListingSort = "newest";
-const DEFAULT_PAGE = 1;
-const DEFAULT_LIMIT = 20;
 
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff] as const;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
@@ -139,6 +152,35 @@ export type ListingCreateResult = {
   transaction_id: string;
 };
 
+export type ListingUpdateInput = {
+  title?: string;
+  description?: string;
+  city?: string;
+  askAm?: number;
+  minOfferAm?: number;
+  shippingAm?: number;
+  categoryId?: string;
+  condition?: string;
+  priceDropEnabled?: boolean;
+};
+
+export type ListingUpdateResult = {
+  listing: ListingDetail;
+  fee_am: number;
+  transaction_id: string | null;
+};
+
+export type ListingRemovalResult = {
+  fee_am: number;
+  cancelled_offer_count: number;
+  transaction_id: string;
+};
+
+export type ListingAdminRemovalResult = {
+  listing: ListingDetail;
+  cancelled_offer_count: number;
+};
+
 export type ListingSearchQuery = {
   q?: string;
   category?: string;
@@ -146,9 +188,9 @@ export type ListingSearchQuery = {
   city?: string;
   min?: number;
   max?: number;
-  sort?: ListingSort;
-  page?: number;
-  limit?: number;
+  sort: ListingSort;
+  page: number;
+  limit: number;
 };
 
 export type ListingPublicImage = {
@@ -158,6 +200,11 @@ export type ListingPublicImage = {
 
 export type ListingService = {
   create(sellerId: string, input: ListingCreateInput): ListingCreateResult;
+  update(ownerId: string, listingId: string, input: ListingUpdateInput): ListingUpdateResult;
+  pause(ownerId: string, listingId: string): ListingDetail;
+  resume(ownerId: string, listingId: string): ListingDetail;
+  remove(ownerId: string, listingId: string): ListingRemovalResult;
+  adminRemove(adminId: string, listingId: string, reason: string): ListingAdminRemovalResult;
   search(query: ListingSearchQuery): ListingListPage;
   getPublic(id: string): ListingDetail;
   getSellerProfile(sellerId: string, page: number, limit: number): SellerProfile;
@@ -194,16 +241,10 @@ type SavedImage = DetectedImage & {
 };
 
 function startsWith(data: Uint8Array, signature: readonly number[]): boolean {
-  if (data.length < signature.length) {
-    return false;
-  }
   return signature.every((byte, index) => data[index] === byte);
 }
 
 function matchesAt(data: Uint8Array, offset: number, signature: readonly number[]): boolean {
-  if (data.length < offset + signature.length) {
-    return false;
-  }
   return signature.every((byte, index) => data[offset + index] === byte);
 }
 
@@ -252,6 +293,32 @@ function userAmAvailable(userId: string): LedgerAccountRef {
     currency: "AM",
   };
 }
+
+function userAmHeld(userId: string): LedgerAccountRef {
+  return {
+    ownerType: "USER",
+    ownerId: userId,
+    kind: "USER_AM_HELD",
+    currency: "AM",
+  };
+}
+
+function translateInsufficientFunds<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (error) {
+    if (error instanceof InsufficientFundsError) {
+      throw appError("INSUFFICIENT_FUNDS");
+    }
+    throw error;
+  }
+}
+
+type PendingCancellation = {
+  offerId: string;
+  buyerId: string;
+  holdAm: number;
+};
 
 function toCategory(row: CategoryRow): ListingCategoryDto {
   return { id: row.id, slug: row.slug, name_fr: row.nameFr };
@@ -342,6 +409,7 @@ export function createListingService({
   const ledger = createLedgerService(client);
 
   function reviewStats(sellerId: string): SellerReviewStats {
+    // An aggregate without GROUP BY always returns exactly one row.
     const row = client.db
       .select({
         count: sql<number>`count(*)`,
@@ -349,14 +417,8 @@ export function createListingService({
       })
       .from(reviews)
       .where(eq(reviews.sellerId, sellerId))
-      .get();
-    if (row === undefined) {
-      return { rating: null, review_count: 0 };
-    }
-    return {
-      rating: row.average === null ? null : row.average,
-      review_count: row.count,
-    };
+      .get() as { count: number; average: number | null };
+    return { rating: row.average, review_count: row.count };
   }
 
   function imagesFor(listingId: string): ListingImageRow[] {
@@ -409,6 +471,128 @@ export function createListingService({
       throw appError("FORBIDDEN");
     }
     return { listing, count: imageCount(listing.id) };
+  }
+
+  function requireListing(listingId: string): ListingRow {
+    const listing = client.db.select().from(listings).where(eq(listings.id, listingId)).get();
+    if (listing === undefined) {
+      throw appError("NOT_FOUND");
+    }
+    return listing;
+  }
+
+  function requireAdminActor(adminId: string): void {
+    const admin = client.db
+      .select({ role: users.role })
+      .from(users)
+      .where(eq(users.id, adminId))
+      .get();
+    if (admin === undefined || admin.role !== "ADMIN") {
+      throw appError("FORBIDDEN");
+    }
+  }
+
+  function hasOrder(listingId: string): boolean {
+    const row = client.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.listingId, listingId))
+      .limit(1)
+      .get();
+    return row !== undefined;
+  }
+
+  function pendingCancellations(listingId: string): PendingCancellation[] {
+    const buyerOffers = client.db
+      .select()
+      .from(offers)
+      .where(
+        and(
+          eq(offers.listingId, listingId),
+          eq(offers.kind, "BUYER_OFFER"),
+          eq(offers.status, "PENDING"),
+        ),
+      )
+      .all();
+    const counters = client.db
+      .select()
+      .from(offers)
+      .where(
+        and(
+          eq(offers.listingId, listingId),
+          eq(offers.kind, "SELLER_COUNTER"),
+          eq(offers.status, "PENDING"),
+        ),
+      )
+      .all();
+
+    const cancellations: PendingCancellation[] = buyerOffers.map((offer) => ({
+      offerId: offer.id,
+      buyerId: offer.buyerId,
+      holdAm: offer.amountAm + offer.shippingAm,
+    }));
+
+    for (const counter of counters) {
+      // The offers CHECK guarantees a counter has a parent, and the foreign key
+      // guarantees the parent row exists.
+      const parent = client.db
+        .select({ amountAm: offers.amountAm, shippingAm: offers.shippingAm })
+        .from(offers)
+        .where(eq(offers.id, counter.parentOfferId as string))
+        .get() as { amountAm: number; shippingAm: number };
+      cancellations.push({
+        offerId: counter.id,
+        buyerId: counter.buyerId,
+        holdAm: parent.amountAm + parent.shippingAm,
+      });
+    }
+
+    return cancellations;
+  }
+
+  function applyCancellations(
+    cancellations: PendingCancellation[],
+    now: number,
+    actorId: string,
+  ): void {
+    const credit = feeCreditAm("OFFER_CANCELLED_BY_REMOVAL");
+    for (const cancellation of cancellations) {
+      client.db
+        .update(offers)
+        .set({ status: "CANCELLED", respondedAt: now, updatedAt: now })
+        .where(eq(offers.id, cancellation.offerId))
+        .run();
+      ledger.post({
+        type: "OFFER_HOLD_RELEASE",
+        referenceType: "OFFER",
+        referenceId: cancellation.offerId,
+        description: "Libération de la retenue d'offre",
+        createdBy: actorId,
+        lines: [
+          { account: userAmAvailable(cancellation.buyerId), amount: cancellation.holdAm },
+          { account: userAmHeld(cancellation.buyerId), amount: -cancellation.holdAm },
+        ],
+      });
+      ledger.post({
+        type: "FEE_CREDIT",
+        referenceType: "OFFER",
+        referenceId: cancellation.offerId,
+        description: "Crédit de frais d'offre annulée",
+        createdBy: actorId,
+        lines: [
+          { account: PLATFORM_AM_REVENUE, amount: -credit },
+          { account: userAmAvailable(cancellation.buyerId), amount: credit },
+        ],
+      });
+    }
+  }
+
+  /**
+   * Callers have just written the listing on the same connection, so the joined
+   * detail must exist. A missing row would mean a corrupted database.
+   */
+  function detailOrThrow(listingId: string): ListingDetail {
+    return loadDetail(listingId) as ListingDetail;
   }
 
   return {
@@ -521,12 +705,8 @@ export function createListingService({
           return { transactionId, listing: inserted };
         });
 
-        const detail = loadDetail(result.listing.id);
-        if (detail === undefined) {
-          throw appError("INTERNAL_ERROR");
-        }
         return {
-          listing: detail,
+          listing: detailOrThrow(result.listing.id),
           fee_am: FEE_AM.listing,
           transaction_id: result.transactionId,
         };
@@ -539,6 +719,207 @@ export function createListingService({
         }
         throw error;
       }
+    },
+
+    update(ownerId, listingId, input) {
+      const { listing, count } = requireOwnedListing(ownerId, listingId);
+      if (!canEdit(listing.status as ListingStatus)) {
+        throw appError("CONFLICT");
+      }
+
+      const next = {
+        title: (input.title ?? listing.title).trim(),
+        description: (input.description ?? listing.description).trim(),
+        categoryId: input.categoryId ?? listing.categoryId,
+        condition: input.condition ?? listing.condition,
+        city: input.city ?? listing.city,
+        askAm: input.askAm ?? listing.askAm,
+        minOfferAm: input.minOfferAm ?? listing.minOfferAm,
+        shippingAm: input.shippingAm ?? listing.shippingAm,
+        priceDropEnabled: input.priceDropEnabled ?? listing.priceDropEnabled === 1,
+        imageCount: count,
+      };
+
+      const category = client.db
+        .select({ id: categories.id })
+        .from(categories)
+        .where(eq(categories.id, next.categoryId))
+        .get();
+      if (category === undefined) {
+        throw appError("VALIDATION_ERROR");
+      }
+
+      validateListingEdit(next);
+
+      const askChanged = next.askAm !== listing.askAm;
+      const material =
+        askChanged ||
+        next.minOfferAm !== listing.minOfferAm ||
+        next.shippingAm !== listing.shippingAm ||
+        next.categoryId !== listing.categoryId ||
+        next.condition !== listing.condition ||
+        next.priceDropEnabled !== (listing.priceDropEnabled === 1);
+
+      const now = clock.now();
+      let transactionId: string | null = null;
+
+      translateInsufficientFunds(() => {
+        withTransaction(client, () => {
+          client.db
+            .update(listings)
+            .set({
+              title: next.title,
+              description: next.description,
+              categoryId: next.categoryId,
+              condition: next.condition,
+              city: next.city,
+              askAm: next.askAm,
+              minOfferAm: next.minOfferAm,
+              shippingAm: next.shippingAm,
+              priceDropEnabled: next.priceDropEnabled ? 1 : 0,
+              ...(askChanged ? { initialAskAm: next.askAm } : {}),
+              updatedAt: now,
+            })
+            .where(eq(listings.id, listing.id))
+            .run();
+
+          if (material) {
+            transactionId = ledger.post({
+              type: "EDIT_FEE",
+              referenceType: "LISTING",
+              referenceId: listing.id,
+              description: "Frais de modification d'annonce",
+              createdBy: ownerId,
+              lines: [
+                { account: userAmAvailable(ownerId), amount: -FEE_AM.materialEdit },
+                { account: PLATFORM_AM_REVENUE, amount: FEE_AM.materialEdit },
+              ],
+            });
+          }
+        });
+      });
+
+      return {
+        listing: detailOrThrow(listing.id),
+        fee_am: material ? FEE_AM.materialEdit : 0,
+        transaction_id: transactionId,
+      };
+    },
+
+    pause(ownerId, listingId) {
+      const { listing } = requireOwnedListing(ownerId, listingId);
+      if (!canPause(listing.status as ListingStatus)) {
+        throw appError("CONFLICT");
+      }
+      client.db
+        .update(listings)
+        .set({ status: "PAUSED", updatedAt: clock.now() })
+        .where(eq(listings.id, listing.id))
+        .run();
+      return detailOrThrow(listing.id);
+    },
+
+    resume(ownerId, listingId) {
+      const { listing } = requireOwnedListing(ownerId, listingId);
+      if (!canResume(listing.status as ListingStatus, listing.expiresAt, clock.now())) {
+        throw appError("CONFLICT");
+      }
+      client.db
+        .update(listings)
+        .set({ status: "ACTIVE", updatedAt: clock.now() })
+        .where(eq(listings.id, listing.id))
+        .run();
+      return detailOrThrow(listing.id);
+    },
+
+    remove(ownerId, listingId) {
+      const listing = requireListing(listingId);
+      if (listing.sellerId !== ownerId) {
+        throw appError("FORBIDDEN");
+      }
+      if (!canSellerRemove(listing.status as ListingStatus, hasOrder(listing.id))) {
+        throw appError("CONFLICT");
+      }
+
+      const cancellations = pendingCancellations(listing.id);
+      const fee = removalFeeAm(cancellations.length > 0);
+      const now = clock.now();
+
+      const transactionId = translateInsufficientFunds(() =>
+        withTransaction(client, () => {
+          const id = ledger.post({
+            type: "REMOVAL_FEE",
+            referenceType: "LISTING",
+            referenceId: listing.id,
+            description: "Frais de retrait d'annonce",
+            createdBy: ownerId,
+            lines: [
+              { account: userAmAvailable(ownerId), amount: -fee },
+              { account: PLATFORM_AM_REVENUE, amount: fee },
+            ],
+          });
+          applyCancellations(cancellations, now, ownerId);
+          client.db
+            .update(listings)
+            .set({
+              status: "REMOVED",
+              removedAt: now,
+              removalReason: null,
+              updatedAt: now,
+            })
+            .where(eq(listings.id, listing.id))
+            .run();
+          return id;
+        }),
+      );
+
+      return {
+        fee_am: fee,
+        cancelled_offer_count: cancellations.length,
+        transaction_id: transactionId,
+      };
+    },
+
+    adminRemove(adminId, listingId, reason) {
+      requireAdminActor(adminId);
+      const listing = requireListing(listingId);
+      if (!canAdminRemove(listing.status as ListingStatus, hasOrder(listing.id))) {
+        throw appError("CONFLICT");
+      }
+
+      const cancellations = pendingCancellations(listing.id);
+      const now = clock.now();
+
+      withTransaction(client, () => {
+        applyCancellations(cancellations, now, adminId);
+        client.db
+          .update(listings)
+          .set({
+            status: "REMOVED",
+            removedAt: now,
+            removalReason: reason,
+            updatedAt: now,
+          })
+          .where(eq(listings.id, listing.id))
+          .run();
+        client.db
+          .insert(auditLog)
+          .values({
+            id: crypto.randomUuid(),
+            actorId: adminId,
+            action: "LISTING_ADMIN_REMOVE",
+            entityType: "LISTING",
+            entityId: listing.id,
+            metadataJson: JSON.stringify({ reason }),
+            createdAt: now,
+          })
+          .run();
+      });
+
+      return {
+        listing: detailOrThrow(listing.id),
+        cancelled_offer_count: cancellations.length,
+      };
     },
 
     search(query) {
@@ -566,9 +947,7 @@ export function createListingService({
         conditions.push(lte(listings.askAm, query.max));
       }
       const where = and(...conditions);
-      const sort = query.sort ?? DEFAULT_SEARCH_SORT;
-      const page = query.page ?? DEFAULT_PAGE;
-      const limit = query.limit ?? DEFAULT_LIMIT;
+      const { sort, page, limit } = query;
 
       const totalRow = client.db
         .select({ total: sql<number>`count(*)` })

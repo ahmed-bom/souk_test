@@ -95,7 +95,9 @@ export function validateMinimumOffer(askAm: number, minOfferAm: number): void {
   }
 }
 
-export function validateListingDraft(draft: ListingDraft): void {
+export type ListingEditDraft = Omit<ListingDraft, "durationDays">;
+
+function validateEditableFields(draft: ListingEditDraft): void {
   const title = typeof draft.title === "string" ? draft.title.trim() : "";
   if (title.length < LISTING_TITLE_MIN || title.length > LISTING_TITLE_MAX) {
     invalid();
@@ -135,6 +137,29 @@ export function validateListingDraft(draft: ListingDraft): void {
     invalid();
   }
 
+  if (typeof draft.priceDropEnabled !== "boolean") {
+    invalid();
+  }
+}
+
+/**
+ * Edits never touch images; presence is enforced by create and the image endpoints.
+ * Here we only reject an impossible over-limit state.
+ */
+export function validateListingEdit(draft: ListingEditDraft): void {
+  validateEditableFields(draft);
+  if (
+    !Number.isInteger(draft.imageCount) ||
+    draft.imageCount < 0 ||
+    draft.imageCount > LISTING_IMAGE_MAX
+  ) {
+    invalid();
+  }
+}
+
+export function validateListingDraft(draft: ListingDraft): void {
+  validateEditableFields(draft);
+
   if (!LISTING_DURATIONS.some((days) => days === draft.durationDays)) {
     invalid();
   }
@@ -144,10 +169,6 @@ export function validateListingDraft(draft: ListingDraft): void {
     draft.imageCount < LISTING_IMAGE_MIN ||
     draft.imageCount > LISTING_IMAGE_MAX
   ) {
-    invalid();
-  }
-
-  if (typeof draft.priceDropEnabled !== "boolean") {
     invalid();
   }
 }
