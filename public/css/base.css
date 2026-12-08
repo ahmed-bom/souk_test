@@ -903,6 +903,70 @@ input[type="checkbox"] {
   color: var(--danger);
 }
 
+.badge-countered {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.offer-form-card {
+  max-width: 760px;
+}
+
+.offer-list {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.offer-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.offer-card-title {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.offer-card-meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.offer-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.offer-card-actions form {
+  margin: 0;
+}
+
+.offer-card-actions .button {
+  max-width: 100%;
+}
+
 @media (min-width: 600px) {
   .filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

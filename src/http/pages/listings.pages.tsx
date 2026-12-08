@@ -28,6 +28,16 @@ const PAGE_SIZE = 20;
 const HOME_PAGE_SIZE = 8;
 const SORTS: readonly ListingSort[] = ["newest", "price_asc", "price_desc"];
 
+const DETAIL_FLASH_MESSAGES: Record<string, string> = {
+  achat: "Achat immédiat confirmé",
+  "offre-acceptee": "Offre acceptée",
+  "contre-acceptee": "Contre-offre acceptée",
+};
+
+function detailFlashMessage(statut: string | undefined): string | null {
+  return statut === undefined ? null : (DETAIL_FLASH_MESSAGES[statut] ?? null);
+}
+
 function parsePage(raw: string | undefined): number {
   if (raw === undefined || !/^\d+$/.test(raw)) {
     return 1;
@@ -153,7 +163,12 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
     try {
       const listing = listings.getPublic(c.req.param("id"));
       return c.html(
-        <ListingDetailPage user={c.get("user")} demoMode={config.demoMode} listing={listing} />,
+        <ListingDetailPage
+          user={c.get("user")}
+          demoMode={config.demoMode}
+          listing={listing}
+          flashMessage={detailFlashMessage(c.req.query("statut"))}
+        />,
       );
     } catch (error) {
       if (isAppError(error) && error.code === "NOT_FOUND") {

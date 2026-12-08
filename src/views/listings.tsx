@@ -266,9 +266,15 @@ export function BrowsePage({
 
 export type ListingDetailPageProps = PageShellProps & {
   listing: ListingDetail;
+  flashMessage?: string | null;
 };
 
-export function ListingDetailPage({ user, demoMode, listing }: ListingDetailPageProps) {
+export function ListingDetailPage({
+  user,
+  demoMode,
+  listing,
+  flashMessage = null,
+}: ListingDetailPageProps) {
   const loginHref = `/connexion?next=${encodeURIComponent(`/annonces/${listing.id}`)}`;
   const offerHref = user === null ? loginHref : `/annonces/${listing.id}/offrir`;
   const buyNowHref = user === null ? loginHref : `/annonces/${listing.id}/acheter`;
@@ -284,6 +290,7 @@ export function ListingDetailPage({ user, demoMode, listing }: ListingDetailPage
         <span>{listing.title}</span>
       </nav>
       <h1>{listing.title}</h1>
+      {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
 
       <div class="listing-detail">
         <div class="listing-media">

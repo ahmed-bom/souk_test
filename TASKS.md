@@ -332,10 +332,11 @@
   Test gate: Integration tests for fee, escrow, guards, other offers, and idempotency.
   Evidence: `POST /api/v1/listings/:id/buy-now` (requireKyc, CSRF, `BUY_NOW` 5/min, UUID idempotency, no body) guards ACTIVE/unexpired/not-seller/funds, then releases pending holds, posts one balanced `BUY_NOW_ESCROW` (buyer -(ask+shipping+100), escrow +(ask+shipping), revenue +100), inserts a FUNDED order (`offer_id` null, fee 100, ship-by +3 business days), marks the listing SOLD, and cancels all pending buyer offers/counters with full hold release + 1 AM each. Exact funds succeeds to zero; one minor short rolls back fully and releases the key. 29 new tests green; full suite 1324 Vitest + 86 Playwright green; coverage exits 0 (global 97.15/96.23/100/97.11); `make check` green. Notifications remain M7-01.
 
-- [ ] **M5-07 — Offer and Buy Now UI**
+- [x] **M5-07 — Offer and Buy Now UI**
   Owner: Frontend · Depends: M5-01 through M5-06
   Acceptance: Offer form with live fee/hold/total preview, savings vs ask, minimum and shipping; Buy Now confirmation; buyer offers page; seller received offers page with accept/reject/counter; counter response page; status badges and empty states. French copy.
   Test gate: Playwright tests for offer, counter, accept, reject, withdraw, Buy Now, validation, and mobile layout.
+  Evidence: `src/http/pages/offers.pages.tsx` + `src/views/offers.tsx` (plus CSS/nav/listing flash) ship `/annonces/:id/offrir`, `/annonces/:id/acheter`, `/offres`, `/offres/:id`, withdraw/counter-accept/counter-reject, `/vendre/offres`, seller accept/reject, and `/vendre/offres/:id/contre`. French server-rendered preview (minimum/shipping/2 AM fee/hold/total/savings), Buy Now 1 AM confirmation, status badges, empty states, KYC/anonymous/403 gates, CSRF + idempotency hidden fields on every form, no address fields, no-JS flows, and 390 px layouts. 32 new Playwright tests green; full suite 1324 Vitest + 118 Playwright green; coverage exits 0 (global 97.15/96.23/100/97.11); `make check` green. The live client-side fee calculator remains M8-10; the current preview is server-rendered. Test-harness only: expected 4xx console noise and passive-asset `ERR_ABORTED` are filtered in `tests/e2e/support.ts`/spec; no product assertion weakened.
 
 - [ ] **M5-08 — M5 test suite and gate**
   Owner: Tester · Depends: M5-01 through M5-07

@@ -345,6 +345,8 @@ function defaultCounterAmount(parent: OfferRow, listing: ListingRow): number {
 }
 
 export type CreateOfferOptions = {
+  /** Explicit id for deterministic E2E fixtures. */
+  id?: string;
   listing: Ref<ListingRow>;
   buyer?: Ref<UserRow>;
   kind?: OfferRow["kind"];
@@ -386,7 +388,7 @@ export function createOffer(client: DbClient, options: CreateOfferOptions): Offe
       throw new RangeError("Counter amount must be greater than the original offer");
     }
 
-    const counterId = nextId("offer");
+    const counterId = options.id ?? nextId("offer");
     return withTransaction(client, (db) => {
       db.update(schema.offers)
         .set({ status: "COUNTERED", respondedAt: now, updatedAt: now })
@@ -430,7 +432,7 @@ export function createOffer(client: DbClient, options: CreateOfferOptions): Offe
     client.db
       .insert(schema.offers)
       .values({
-        id: nextId("offer"),
+        id: options.id ?? nextId("offer"),
         listingId: listing.id,
         buyerId: refId(buyer),
         sellerId: listing.sellerId,

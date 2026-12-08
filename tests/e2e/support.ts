@@ -33,11 +33,24 @@ export function watchPage(page: Page): PageProblems {
   });
 
   page.on("requestfailed", (request) => {
-    if (isSameOrigin(request.url())) {
-      failedRequests.push(
-        `${request.method()} ${request.url()} — ${request.failure()?.errorText ?? "failed"}`,
-      );
+    if (!isSameOrigin(request.url())) {
+      return;
     }
+
+    const failure = request.failure()?.errorText ?? "failed";
+    // Back/forward navigation cancels in-flight passive assets. Chromium reports
+    // those cancellations as ERR_ABORTED; they are not application failures.
+    const resourceType = request.resourceType();
+    const passiveAsset =
+      resourceType === "image" ||
+      resourceType === "stylesheet" ||
+      resourceType === "font" ||
+      resourceType === "media";
+    if (failure === "net::ERR_ABORTED" && passiveAsset) {
+      return;
+    }
+
+    failedRequests.push(`${request.method()} ${request.url()} — ${failure}`);
   });
 
   page.on("response", (response) => {

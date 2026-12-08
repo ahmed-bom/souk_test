@@ -116,3 +116,73 @@ export const E2E_LISTING_XSS_ID = "e2e-public-xss";
 export const E2E_LISTING_XSS_TITLE = "Chaise <script>alert(1)</script> ancienne";
 export const E2E_LISTING_XSS_DESCRIPTION =
   "Belle chaise <script>alert(1)</script> à restaurer, bois massif.";
+
+// M5-07 offer/counter/Buy Now fixtures. Every mutating flow gets its own
+// project-specific buyer, listing, and (where needed) offer so chromium and
+// mobile cannot race on the same rows or balances.
+export const E2E_OFFERS_PASSWORD = "Demo1234!";
+export const E2E_OFFERS_NON_KYC_EMAIL = "offres-non-kyc@souk.test";
+export const E2E_OFFERS_PROJECTS = ["chromium", "mobile"] as const;
+export type E2EOffersProject = (typeof E2E_OFFERS_PROJECTS)[number];
+
+const OFFERS_PROJECT_LABELS: Record<E2EOffersProject, string> = {
+  chromium: "Chromium",
+  mobile: "Mobile",
+};
+
+const OFFER_SCENARIO_TITLES = {
+  happy: "Objet pour offre directe",
+  validation: "Objet pour validation d'offre",
+  withdraw: "Objet pour retrait d'offre",
+  "buy-now": "Objet pour achat immédiat",
+  "sell-counter": "Objet pour contre-offre vendeur",
+  "sell-accept": "Objet pour acceptation vendeur",
+  "sell-reject": "Objet pour refus vendeur",
+  "counter-reject": "Objet pour refus de contre-offre",
+  "counter-accept": "Objet pour acceptation de contre-offre",
+  "no-js": "Objet sans JavaScript",
+  mobile: "Objet pour vérification mobile",
+  statuses: "Objet avec statuts terminaux",
+} as const;
+
+export type E2EOfferScenario = keyof typeof OFFER_SCENARIO_TITLES;
+
+export function e2eOffersProject(projectName: string): E2EOffersProject {
+  if (projectName === "chromium" || projectName === "mobile") {
+    return projectName;
+  }
+  throw new Error(`Unknown Playwright project for offer fixtures: ${projectName}`);
+}
+
+export function offerListingId(scenario: E2EOfferScenario, projectName: string): string {
+  return `e2e-offer-listing-${scenario}-${e2eOffersProject(projectName)}`;
+}
+
+export function offerListingTitle(scenario: E2EOfferScenario, projectName: string): string {
+  const project = e2eOffersProject(projectName);
+  return `${OFFER_SCENARIO_TITLES[scenario]} — ${OFFERS_PROJECT_LABELS[project]}`;
+}
+
+export function offerRowId(scenario: string, projectName: string): string {
+  return `e2e-offer-row-${scenario}-${e2eOffersProject(projectName)}`;
+}
+
+export function offerCounterRowId(scenario: string, projectName: string): string {
+  return `e2e-counter-row-${scenario}-${e2eOffersProject(projectName)}`;
+}
+
+export function offerSellerEmail(projectName: string): string {
+  return `offres-vendeur-${e2eOffersProject(projectName)}@souk.test`;
+}
+
+export function offerSellerName(projectName: string): string {
+  return `Vendeur Offres ${OFFERS_PROJECT_LABELS[e2eOffersProject(projectName)]}`;
+}
+
+export function offerUserEmail(role: string, slug: string, projectName: string): string {
+  return `offres-${role}-${slug}-${e2eOffersProject(projectName)}@souk.test`;
+}
+
+export function offerUserName(role: string, slug: string, projectName: string): string {
+  return `Offres ${role} ${slug} ${OFFERS_PROJECT_LABELS[e2eOffersProject(projectName)]}`;
+}

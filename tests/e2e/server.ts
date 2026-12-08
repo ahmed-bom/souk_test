@@ -32,6 +32,9 @@ import {
   E2E_LISTING_XSS_DESCRIPTION,
   E2E_LISTING_XSS_ID,
   E2E_LISTING_XSS_TITLE,
+  E2E_OFFERS_NON_KYC_EMAIL,
+  E2E_OFFERS_PASSWORD,
+  E2E_OFFERS_PROJECTS,
   E2E_PUBLIC_BUYER_EMAIL,
   E2E_PUBLIC_SELLER_EMAIL,
   E2E_PUBLIC_SELLER_NAME,
@@ -40,9 +43,18 @@ import {
   E2E_WALLET_FLOW_MOBILE_EMAIL,
   E2E_WALLET_NON_KYC_EMAIL,
   E2E_WALLET_PASSWORD,
+  type E2EOfferScenario,
   KYC_DOCUMENT_PATH,
   listingFixtureId,
   listingFixtureTitle,
+  offerCounterRowId,
+  offerListingId,
+  offerListingTitle,
+  offerRowId,
+  offerSellerEmail,
+  offerSellerName,
+  offerUserEmail,
+  offerUserName,
 } from "./env.js";
 
 const ADMIN_KYC_DOCUMENT_PATH = "kyc/admin-e2e.jpg";
@@ -631,6 +643,269 @@ function seedListingFixtures(client: ReturnType<typeof openDatabase>): void {
   );
 }
 
+function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
+  const crypto = createCrypto();
+  const now = Date.now();
+  const categoryRows = client.db.select().from(categories).all();
+  const categoryBySlug = new Map(categoryRows.map((row) => [row.slug, row]));
+
+  const category = (slug: string) => {
+    const row = categoryBySlug.get(slug);
+    if (row === undefined) {
+      throw new Error(`Missing seeded category: ${slug}`);
+    }
+    return row;
+  };
+
+  const seedBuyer = (scenario: string, project: string): string => {
+    const id = seedFixtureUser(
+      client,
+      crypto,
+      {
+        email: offerUserEmail("buyer", scenario, project),
+        name: offerUserName("buyer", scenario, project),
+        kycStatus: "APPROVED",
+        password: E2E_OFFERS_PASSWORD,
+      },
+      now,
+    );
+    fundFixtureWallet(client, id);
+    return id;
+  };
+
+  const seedObserver = (scenario: string, project: string): string =>
+    seedFixtureUser(
+      client,
+      crypto,
+      {
+        email: offerUserEmail("observer", scenario, project),
+        name: offerUserName("observer", scenario, project),
+        kycStatus: "APPROVED",
+        password: E2E_OFFERS_PASSWORD,
+      },
+      now,
+    );
+
+  let scenarioIndex = 0;
+
+  for (const project of E2E_OFFERS_PROJECTS) {
+    const sellerId = seedFixtureUser(
+      client,
+      crypto,
+      {
+        email: offerSellerEmail(project),
+        name: offerSellerName(project),
+        kycStatus: "APPROVED",
+        password: E2E_OFFERS_PASSWORD,
+      },
+      now,
+    );
+    fundFixtureWallet(client, sellerId);
+
+    const seedListing = (
+      scenario: E2EOfferScenario,
+      options: {
+        askAm: number;
+        minOfferAm: number;
+        shippingAm: number;
+        offerCount: number;
+      },
+    ) => {
+      scenarioIndex += 1;
+      const createdAt = now - 200_000 - scenarioIndex * 1_000;
+      const listing = createListing(client, {
+        id: offerListingId(scenario, project),
+        seller: sellerId,
+        category: category("maison"),
+        title: offerListingTitle(scenario, project),
+        description: `Description de test pour ${offerListingTitle(scenario, project)}, annonce du vendeur ${offerSellerName(project)}.`,
+        condition: "BON_ETAT",
+        city: "Casablanca",
+        askAm: options.askAm,
+        minOfferAm: options.minOfferAm,
+        shippingAm: options.shippingAm,
+        initialAskAm: options.askAm,
+        offerCount: options.offerCount,
+        priceDropEnabled: 0,
+        status: "ACTIVE",
+        expiresAt: now + 30 * DAY_MS,
+        createdAt,
+        updatedAt: createdAt,
+      });
+      addListingImage(client, listing.id, "jpegA", 0);
+      return listing;
+    };
+
+    const seedPendingOffer = (scenario: string, buyerId: string, amount: number) => {
+      const offer = createOffer(client, {
+        id: offerRowId(scenario, project),
+        listing: offerListingId(scenario as E2EOfferScenario, project),
+        buyer: buyerId,
+        amount,
+        status: "PENDING",
+      });
+      postOfferHold(client, buyerId, offer.amountAm + offer.shippingAm);
+      return offer;
+    };
+
+    const seedCounter = (scenario: string, buyerId: string) => {
+      const parent = seedPendingOffer(scenario, buyerId, 60_000);
+      createOffer(client, {
+        id: offerCounterRowId(scenario, project),
+        kind: "SELLER_COUNTER",
+        listing: offerListingId(scenario as E2EOfferScenario, project),
+        parentOffer: parent,
+        amount: 70_000,
+        feeAm: 0,
+        status: "PENDING",
+      });
+    };
+
+    seedListing("happy", { askAm: 100_000, minOfferAm: 50_000, shippingAm: 3_000, offerCount: 0 });
+    seedListing("validation", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 0,
+    });
+    seedListing("withdraw", {
+      askAm: 90_000,
+      minOfferAm: 45_000,
+      shippingAm: 2_000,
+      offerCount: 1,
+    });
+    seedListing("buy-now", {
+      askAm: 80_000,
+      minOfferAm: 40_000,
+      shippingAm: 3_000,
+      offerCount: 0,
+    });
+    seedListing("sell-counter", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("sell-accept", {
+      askAm: 90_000,
+      minOfferAm: 45_000,
+      shippingAm: 2_000,
+      offerCount: 1,
+    });
+    seedListing("sell-reject", {
+      askAm: 90_000,
+      minOfferAm: 45_000,
+      shippingAm: 2_000,
+      offerCount: 1,
+    });
+    seedListing("counter-reject", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("counter-accept", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("no-js", { askAm: 80_000, minOfferAm: 40_000, shippingAm: 2_000, offerCount: 0 });
+    seedListing("mobile", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("statuses", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 3,
+    });
+
+    const withdrawBuyerId = seedBuyer("withdraw", project);
+    seedPendingOffer("withdraw", withdrawBuyerId, 60_000);
+
+    const sellCounterBuyerId = seedBuyer("sell-counter", project);
+    seedPendingOffer("sell-counter", sellCounterBuyerId, 60_000);
+
+    const sellAcceptBuyerId = seedBuyer("sell-accept", project);
+    seedPendingOffer("sell-accept", sellAcceptBuyerId, 50_000);
+
+    const sellRejectBuyerId = seedBuyer("sell-reject", project);
+    seedPendingOffer("sell-reject", sellRejectBuyerId, 50_000);
+
+    const counterRejectBuyerId = seedBuyer("counter-reject", project);
+    seedCounter("counter-reject", counterRejectBuyerId);
+
+    const counterAcceptBuyerId = seedBuyer("counter-accept", project);
+    seedCounter("counter-accept", counterAcceptBuyerId);
+
+    const mobileBuyerId = seedBuyer("mobile", project);
+    seedPendingOffer("mobile", mobileBuyerId, 60_000);
+
+    const statusesBuyerId = seedBuyer("statuses", project);
+    for (const [status, amount] of [
+      ["ACCEPTED", 60_000],
+      ["EXPIRED", 55_000],
+      ["CANCELLED", 58_000],
+    ] as const) {
+      createOffer(client, {
+        id: offerRowId(status.toLowerCase(), project),
+        listing: offerListingId("statuses", project),
+        buyer: statusesBuyerId,
+        amount,
+        status,
+      });
+    }
+
+    // Buyers used by happy-path and read-only auth flows.
+    seedBuyer("happy", project);
+    seedBuyer("validation", project);
+    seedBuyer("buy-now", project);
+    seedBuyer("no-js", project);
+    seedObserver("buy-now", project);
+    seedObserver("idor", project);
+
+    // Empty lists.
+    seedFixtureUser(
+      client,
+      crypto,
+      {
+        email: offerUserEmail("buyer", "empty", project),
+        name: offerUserName("buyer", "empty", project),
+        kycStatus: "APPROVED",
+        password: E2E_OFFERS_PASSWORD,
+      },
+      now,
+    );
+    seedFixtureUser(
+      client,
+      crypto,
+      {
+        email: offerUserEmail("seller", "empty", project),
+        name: offerUserName("seller", "empty", project),
+        kycStatus: "APPROVED",
+        password: E2E_OFFERS_PASSWORD,
+      },
+      now,
+    );
+  }
+
+  seedFixtureUser(
+    client,
+    crypto,
+    {
+      email: E2E_OFFERS_NON_KYC_EMAIL,
+      name: "Offres Sans KYC",
+      kycStatus: "NOT_SUBMITTED",
+      password: E2E_OFFERS_PASSWORD,
+    },
+    now,
+  );
+}
+
 const config = loadConfig(process.env);
 
 assertOutsideRepositoryData(config.databasePath);
@@ -654,6 +929,7 @@ seedDatabase(client);
 seedAdmin(client);
 seedWalletUsers(client);
 seedListingFixtures(client);
+seedOfferFixtures(client);
 
 const app = createApp({ config, client, rateLimiter: permissiveRateLimiter });
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
