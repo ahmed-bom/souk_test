@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, type SQL } from "drizzle-orm";
 import type { DbClient, SoukDb } from "../db/client.js";
 import { offers, orders } from "../db/schema.js";
 import { addBusinessDays } from "../domain/business-days.js";
@@ -70,7 +70,7 @@ export function toOrderDto(row: OrderRow): OrderDto {
 
 export type FundedOrderInput = {
   listingId: string;
-  offerId: string;
+  offerId: string | null;
   buyerId: string;
   sellerId: string;
   itemPriceAm: number;
@@ -79,7 +79,7 @@ export type FundedOrderInput = {
   now: number;
 };
 
-/** Insert the single FUNDED order for an accepted offer or counter. */
+/** Insert the single FUNDED order for an accepted offer, an accepted counter, or Buy Now. */
 export function insertFundedOrder(db: SoukDb, crypto: Crypto, input: FundedOrderInput): OrderDto {
   const row = db
     .insert(orders)
@@ -113,40 +113,42 @@ type PendingCancellation = {
  * Cancel every pending buyer offer and pending seller counter on a listing that
  * just sold. Each row releases its full hold and receives the 50% fee credit.
  * Seller counters release the original parent hold; the parent stays COUNTERED.
+ * Pass `null` when no accepted row should be excluded (Buy Now).
  */
 export function cancelOtherPendingOffers(
   client: DbClient,
   listingId: string,
-  exceptOfferId: string,
+  exceptOfferId: string | null,
   now: number,
   actorId: string,
 ): number {
   const ledger = createLedgerService(client);
   const creditAm = feeCreditAm("OFFER_CANCELLED_BY_SALE");
 
+  const buyerOfferConditions: SQL[] = [
+    eq(offers.listingId, listingId),
+    eq(offers.kind, "BUYER_OFFER"),
+    eq(offers.status, "PENDING"),
+  ];
+  const counterConditions: SQL[] = [
+    eq(offers.listingId, listingId),
+    eq(offers.kind, "SELLER_COUNTER"),
+    eq(offers.status, "PENDING"),
+  ];
+  if (exceptOfferId !== null) {
+    buyerOfferConditions.push(ne(offers.id, exceptOfferId));
+    counterConditions.push(ne(offers.id, exceptOfferId));
+  }
+
   const buyerOffers = client.db
     .select()
     .from(offers)
-    .where(
-      and(
-        eq(offers.listingId, listingId),
-        eq(offers.kind, "BUYER_OFFER"),
-        eq(offers.status, "PENDING"),
-        ne(offers.id, exceptOfferId),
-      ),
-    )
+    .where(and(...buyerOfferConditions))
     .all();
   const counters = client.db
     .select()
     .from(offers)
-    .where(
-      and(
-        eq(offers.listingId, listingId),
-        eq(offers.kind, "SELLER_COUNTER"),
-        eq(offers.status, "PENDING"),
-        ne(offers.id, exceptOfferId),
-      ),
-    )
+    .where(and(...counterConditions))
     .all();
 
   const cancellations: PendingCancellation[] = buyerOffers.map((offer) => ({

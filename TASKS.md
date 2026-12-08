@@ -326,10 +326,11 @@
   Test gate: Integration tests for price match, no price match, escrow, acceptance from paused and expired-within-grace listings, other offers, ledger invariants, and idempotency.
   Evidence: `POST /api/v1/offers/:id/accept` (seller-only, UUID idempotency, no rate limit) uses `canAcceptBuyerOffer` for ACTIVE/PAUSED/EXPIRED-within-grace, releases the price-match `OFFER_HOLD_DIFFERENCE`, escrows `contract+shipping`, inserts the FUNDED order via the shared helper, marks the offer ACCEPTED and listing SOLD, and cancels all other pending rows with full hold release + 1 AM each via the shared helper. SOLD/REMOVED/past-grace/wrong-kind/non-pending -> CONFLICT; 403/404 authz. 27 new tests green; full suite 1295 Vitest + 86 Playwright green; coverage exits 0 (global 97.09/96.17/100/97.06); `make check` green. Notifications remain M7-01; the exact grace deadline is enforced by the sweep expiring the clamped offer.
 
-- [ ] **M5-06 — Buy Now**
+- [x] **M5-06 — Buy Now**
   Owner: Backend · Depends: M4-03, M3-03
   Acceptance: Buyer KYC, verified, not seller, enough AM for ask + shipping + 1 AM fee. Fee charged, escrow funded, order created, listing sold, other offers cancelled. Notifications.
   Test gate: Integration tests for fee, escrow, guards, other offers, and idempotency.
+  Evidence: `POST /api/v1/listings/:id/buy-now` (requireKyc, CSRF, `BUY_NOW` 5/min, UUID idempotency, no body) guards ACTIVE/unexpired/not-seller/funds, then releases pending holds, posts one balanced `BUY_NOW_ESCROW` (buyer -(ask+shipping+100), escrow +(ask+shipping), revenue +100), inserts a FUNDED order (`offer_id` null, fee 100, ship-by +3 business days), marks the listing SOLD, and cancels all pending buyer offers/counters with full hold release + 1 AM each. Exact funds succeeds to zero; one minor short rolls back fully and releases the key. 29 new tests green; full suite 1324 Vitest + 86 Playwright green; coverage exits 0 (global 97.15/96.23/100/97.11); `make check` green. Notifications remain M7-01.
 
 - [ ] **M5-07 — Offer and Buy Now UI**
   Owner: Frontend · Depends: M5-01 through M5-06

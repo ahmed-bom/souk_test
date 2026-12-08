@@ -114,6 +114,7 @@ export type OfferActionDto = {
 
 export type OfferService = {
   create(buyerId: string, listingId: string, input: CreateOfferInput): OfferCreateDto;
+  buyNow(buyerId: string, listingId: string): OrderDto;
   list(viewer: OfferViewer, query: OfferListQuery): OfferListPage;
   get(viewer: OfferViewer, offerId: string): OfferDetail;
   withdraw(buyerId: string, offerId: string): OfferActionDto;
@@ -411,6 +412,68 @@ export function createOfferService({
             total_if_accepted_am: totalIfAcceptedAm,
             savings_vs_ask_am: listing.askAm + shippingAm + FEE_AM.buyNow - totalIfAcceptedAm,
           };
+        });
+      } catch (error) {
+        if (error instanceof InsufficientFundsError) {
+          throw appError("INSUFFICIENT_FUNDS");
+        }
+        throw error;
+      }
+    },
+
+    buyNow(buyerId, listingId) {
+      const now = clock.now();
+
+      try {
+        return withTransaction(client, (db) => {
+          const listing = db.select().from(listings).where(eq(listings.id, listingId)).get();
+          if (listing === undefined) {
+            throw appError("NOT_FOUND");
+          }
+          if (listing.sellerId === buyerId) {
+            throw appError("FORBIDDEN");
+          }
+          if (listing.status !== "ACTIVE" || listing.expiresAt <= now) {
+            throw appError("CONFLICT");
+          }
+
+          // Release pending holds first so the buyer's own pending offer on this
+          // listing can fund the purchase; the whole transaction rolls back on
+          // insufficient funds.
+          cancelOtherPendingOffers(client, listing.id, null, now, buyerId);
+
+          const totalAm = listing.askAm + listing.shippingAm;
+          const feeAm = FEE_AM.buyNow;
+          ledger.post({
+            type: "BUY_NOW_ESCROW",
+            referenceType: "LISTING",
+            referenceId: listing.id,
+            description: "Achat immédiat : séquestre",
+            createdBy: buyerId,
+            lines: [
+              { account: userAmAvailable(buyerId), amount: -(totalAm + feeAm) },
+              { account: PLATFORM_AM_ESCROW, amount: totalAm },
+              { account: PLATFORM_AM_REVENUE, amount: feeAm },
+            ],
+          });
+
+          const order = insertFundedOrder(db, crypto, {
+            listingId: listing.id,
+            offerId: null,
+            buyerId,
+            sellerId: listing.sellerId,
+            itemPriceAm: listing.askAm,
+            shippingAm: listing.shippingAm,
+            feeAm,
+            now,
+          });
+
+          db.update(listings)
+            .set({ status: "SOLD", soldAt: now, updatedAt: now })
+            .where(eq(listings.id, listing.id))
+            .run();
+
+          return order;
         });
       } catch (error) {
         if (error instanceof InsufficientFundsError) {

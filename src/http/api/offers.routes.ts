@@ -34,6 +34,23 @@ export function registerOfferRoutes(app: Hono, deps: OfferRouteDeps): void {
     limiter: rateLimiter,
     config,
   });
+  const buyNowLimit = rateLimitMiddleware({
+    action: "BUY_NOW",
+    limiter: rateLimiter,
+    config,
+  });
+
+  app.post(
+    "/api/v1/listings/:id/buy-now",
+    requireAuth(),
+    requireKyc(),
+    buyNowLimit,
+    idempotencyMiddleware({ client, clock, endpoint: "listings.buy_now" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: { order: offers.buyNow(user.id, c.req.param("id")) } }, 201);
+    },
+  );
 
   app.get("/api/v1/offers", requireAuth(), (c) => {
     const user = currentUser(c);

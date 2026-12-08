@@ -581,9 +581,11 @@ Response `200`: `{ "data": { "offer": { ...counter offer detail... }, "hold_rele
 
 ### `POST /api/v1/listings/:id/buy-now` — KYC
 
-No body. Only while the listing is `ACTIVE`. Charges 1 AM, escrows ask + shipping, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every pending buyer offer and pending seller counter with a 50% credit each. No shipping address is collected; buyer and seller arrange shipping directly using the contact e-mail shown on the order.
+No body. Only while the listing is `ACTIVE` and not past `expires_at`. The buyer must be e-mail-verified and KYC-approved, must not be the seller, and must have at least `ask + shipping + 1 AM` available. Charges 1 AM, escrows ask + shipping, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every pending buyer offer and pending seller counter with a 1 AM credit and released hold each. No shipping address is collected; buyer and seller arrange shipping directly using the contact e-mail shown on the order. Rate limit 5/minute per user; `Idempotency-Key` required. Unknown -> `NOT_FOUND`; non-`ACTIVE` -> `CONFLICT`; seller on own listing -> `FORBIDDEN`; insufficient AM -> `INSUFFICIENT_FUNDS`.
 
-Response `201` with the order.
+The money movement is one balanced `BUY_NOW_ESCROW` ledger transaction: buyer `USER_AM_AVAILABLE` -(ask + shipping + 100), `PLATFORM_AM_ESCROW` +(ask + shipping), `PLATFORM_AM_REVENUE` +100.
+
+Response `201`: `{ "data": { "order": { ...order... } } }`.
 
 ---
 
@@ -608,7 +610,7 @@ Order object:
 }
 ```
 
-`total_am = item_price_am + shipping_am`. `fee_am` is the original buyer-offer fee; accepting a counter or Buy Now never changes it. Ship-by is three business days after funding.
+`total_am = item_price_am + shipping_am`. `fee_am` is the action fee: the original 2 AM buyer-offer fee for accepted offers/counters, or the 1 AM Buy Now fee for a Buy Now order. Ship-by is three business days after funding.
 
 ### `GET /api/v1/orders` — Auth
 
