@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M5 complete, M6 next
+**Status:** Approved 2026-12-02; M0–M5 complete, M6 in progress
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -348,10 +348,11 @@
 
 ## M6 — Orders, shipping, disputes, reviews, and escrow release
 
-- [ ] **M6-01 — Order creation, list, and detail**
+- [x] **M6-01 — Order creation, list, and detail**
   Owner: Backend · Depends: M5-05, M5-06
   Acceptance: Orders created only from accepted offers, counters, or Buy Now. `FUNDED` status, escrow, buyer and seller contact details, ship-by date. Buyer/seller/admin lists and detail with audit timeline.
   Test gate: Integration tests for creation, contact details, totals, roles, pagination, and IDOR.
+  Evidence: added `GET /api/v1/orders`, `GET /api/v1/orders/:id`, and `GET /api/v1/admin/orders` with the pinned docs/API.md §8 shape, buyer/seller/admin scoping, status/role filters, pagination (20 default, 50 max), admin q search, contact e-mails, escrow, first-image path, dispute/review placeholders, and audit timeline. Order creation now writes one `ORDER_FUNDED` audit event inside the funding transaction with actor = seller for accepted offers, buyer for accepted counters/Buy Now. 25 integration + 13 security tests; full suite 1367 Vitest / 118 Playwright green; coverage 96.97/95.61/99.37/96.93 with thresholds passing; manager review fixed lowercase dispute status/resolution. Tester + Manager signed 2026-12-08.
 
 - [ ] **M6-02 — Ship, confirm, and auto-confirm**
   Owner: Backend · Depends: M6-01

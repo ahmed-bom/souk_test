@@ -3,6 +3,7 @@ import { appError } from "../domain/errors.js";
 import { TRANSACTION_TYPES } from "../domain/ledger.js";
 import { LISTING_CONDITIONS } from "../domain/listing.js";
 import { OFFER_STATUS_LABELS } from "../domain/offer.js";
+import { ORDER_STATUS_LABELS } from "../domain/order.js";
 import { AddressSchema } from "../services/auth.service.js";
 
 const NAME_MIN = 2;
@@ -180,6 +181,23 @@ export const OfferListQuerySchema = Schema.Struct({
 
 export const OFFERS_DEFAULT_PAGE = 1;
 export const OFFERS_DEFAULT_LIMIT = 20;
+
+export const OrderListQuerySchema = Schema.Struct({
+  role: Schema.optionalKey(Schema.Literals(["buyer", "seller"])),
+  status: Schema.optionalKey(Schema.Literals(ORDER_STATUS_LABELS)),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const AdminOrderListQuerySchema = Schema.Struct({
+  status: Schema.optionalKey(Schema.Literals(ORDER_STATUS_LABELS)),
+  q: Schema.optionalKey(Schema.Trim.pipe(Schema.check(Schema.isMaxLength(200)))),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const ORDERS_DEFAULT_PAGE = 1;
+export const ORDERS_DEFAULT_LIMIT = 20;
 
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(

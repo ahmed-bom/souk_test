@@ -13,6 +13,7 @@ export type CategoryRow = typeof schema.categories.$inferSelect;
 export type NewCategory = typeof schema.categories.$inferInsert;
 export type ListingRow = typeof schema.listings.$inferSelect;
 export type NewListing = typeof schema.listings.$inferInsert;
+export type ListingImageRow = typeof schema.listingImages.$inferSelect;
 export type OfferRow = typeof schema.offers.$inferSelect;
 export type OfferStatus = OfferRow["status"];
 export type OrderRow = typeof schema.orders.$inferSelect;
@@ -310,6 +311,39 @@ export function createListing(client: DbClient, options: CreateListingOptions): 
 // Offers and counters
 // ---------------------------------------------------------------------------
 
+export type CreateListingImageOptions = {
+  id?: string;
+  listing: Ref<ListingRow>;
+  path?: string;
+  mime?: string;
+  sizeBytes?: number;
+  sortOrder?: number;
+};
+
+export function createListingImage(
+  client: DbClient,
+  options: CreateListingImageOptions,
+): ListingImageRow {
+  const value = nextSequence();
+  const listing = requireListing(client, options.listing);
+
+  return requireRow(
+    client.db
+      .insert(schema.listingImages)
+      .values({
+        id: options.id ?? nextId("image", value),
+        listingId: listing.id,
+        path: options.path ?? `listings/test-${value}.webp`,
+        mime: options.mime ?? "image/webp",
+        sizeBytes: options.sizeBytes ?? 1024,
+        sortOrder: options.sortOrder ?? 0,
+      })
+      .returning()
+      .get(),
+    "listing image",
+  );
+}
+
 function listingSnapshot(listing: ListingRow): string {
   return JSON.stringify({
     listing_id: listing.id,
@@ -457,17 +491,21 @@ export function createOffer(client: DbClient, options: CreateOfferOptions): Offe
 // ---------------------------------------------------------------------------
 
 export type CreateOrderOptions = {
+  id?: string;
   listing: Ref<ListingRow>;
   offer?: Ref<OfferRow>;
   buyer?: Ref<UserRow>;
   status?: OrderStatus;
   now?: number;
+  createdAt?: number;
+  shipByAt?: number;
 };
 
 export function createOrder(client: DbClient, options: CreateOrderOptions): OrderRow {
   const listing = requireListing(client, options.listing);
   const offer = options.offer === undefined ? undefined : requireOffer(client, options.offer);
   const now = options.now ?? Date.now();
+  const createdAt = options.createdAt;
 
   const buyerId =
     options.buyer !== undefined
@@ -493,7 +531,7 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
       db
         .insert(schema.orders)
         .values({
-          id: nextId("order"),
+          id: options.id ?? nextId("order"),
           listingId: listing.id,
           offerId: offer?.id ?? null,
           buyerId,
@@ -503,7 +541,8 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
           totalAm: itemPriceAm + shippingAm,
           feeAm: offer?.feeAm ?? am(1),
           status: options.status ?? "FUNDED",
-          shipByAt: addBusinessDays(now, 3),
+          shipByAt: options.shipByAt ?? addBusinessDays(now, 3),
+          ...(createdAt === undefined ? {} : { createdAt, updatedAt: createdAt }),
         })
         .returning()
         .get(),

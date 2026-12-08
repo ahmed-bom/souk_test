@@ -465,6 +465,7 @@ export function createOfferService({
             itemPriceAm: listing.askAm,
             shippingAm: listing.shippingAm,
             feeAm,
+            actorId: buyerId,
             now,
           });
 
@@ -681,6 +682,7 @@ export function createOfferService({
           itemPriceAm: contractAm,
           shippingAm,
           feeAm: offer.feeAm,
+          actorId: sellerId,
           now,
         });
 
@@ -786,6 +788,7 @@ export function createOfferService({
             itemPriceAm: contractAm,
             shippingAm,
             feeAm: parent.feeAm,
+            actorId: buyerId,
             now,
           });
 

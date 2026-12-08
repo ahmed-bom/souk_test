@@ -614,11 +614,72 @@ Order object:
 
 ### `GET /api/v1/orders` — Auth
 
-Query: `role` (`buyer` or `seller`), `status`, `page`, `limit`.
+Query: `role` (`buyer` or `seller`), `status`, `page`, `limit` (default 20, max 50). Without `role`, returns orders where the caller is buyer or seller. Newest first.
+
+Response:
+
+```json
+{
+  "data": [
+    {
+      "id": "...",
+      "listing_id": "...",
+      "listing_title": "Vélo de ville",
+      "offer_id": "...",
+      "buyer_id": "...",
+      "seller_id": "...",
+      "buyer_name": "Yasmine A.",
+      "seller_name": "Omar B.",
+      "item_price_am": 45000,
+      "shipping_am": 3000,
+      "total_am": 48000,
+      "fee_am": 2000,
+      "status": "funded",
+      "ship_by_at": 1760355200000,
+      "created_at": 1760000000000
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+Statuses are lowercase: `funded`, `shipped`, `delivered`, `disputed`, `refunded`, `completed`, `split`, `cancelled`.
 
 ### `GET /api/v1/orders/:id` — Auth
 
-Buyer, seller, or admin only. Includes amounts, status, escrow, buyer and seller contact details (name and e-mail), carrier, tracking, deadlines, dispute, review, and timeline.
+Buyer, seller, or admin only. Unknown order -> `NOT_FOUND`; another user's order -> `FORBIDDEN`. Response: `{ "data": { "order": { ... } } }`. The order has the list fields plus:
+
+```json
+{
+  "listing_image_path": "/media/listings/<file>.webp",
+  "buyer": { "id": "...", "name": "Yasmine A.", "email": "buyer@example.com" },
+  "seller": { "id": "...", "name": "Omar B.", "email": "seller@example.com" },
+  "escrow_am": 48000,
+  "carrier": null,
+  "tracking_number": null,
+  "shipped_at": null,
+  "delivered_at": null,
+  "auto_confirm_at": null,
+  "dispute_window_ends_at": null,
+  "completed_at": null,
+  "cancelled_at": null,
+  "cancel_reason": null,
+  "dispute": null,
+  "review": null,
+  "timeline": [
+    {
+      "type": "ORDER_FUNDED",
+      "at": 1760000000000,
+      "actor_id": "...",
+      "metadata": {}
+    }
+  ]
+}
+```
+
+`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
 
 ### `POST /api/v1/orders/:id/ship` — Seller
 
@@ -667,7 +728,7 @@ Response `201` with the review.
 
 ### `GET /api/v1/admin/orders` — Admin
 
-Query: `status`, `q`, `page`, `limit`.
+Query: `status`, `q`, `page`, `limit` (default 20, max 50). `q` searches order ID, listing title, and buyer/seller name or e-mail. Returns every order, newest first, in the same list-item shape as `GET /api/v1/orders` with `page`, `limit`, and `total`.
 
 ### `POST /api/v1/admin/orders/:id/cancel` — Admin
 
