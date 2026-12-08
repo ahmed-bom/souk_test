@@ -11,6 +11,7 @@ import { registerAuthRoutes } from "./http/api/auth.routes.js";
 import { registerCategoryRoutes } from "./http/api/categories.routes.js";
 import { registerKycRoutes } from "./http/api/kyc.routes.js";
 import { registerListingRoutes } from "./http/api/listings.routes.js";
+import { registerOfferRoutes } from "./http/api/offers.routes.js";
 import { registerWalletRoutes } from "./http/api/wallet.routes.js";
 import { csrfMiddleware } from "./http/middleware/csrf.js";
 import { toHttpError } from "./http/middleware/error-handler.js";
@@ -131,6 +132,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerWalletRoutes(app, { config, client, clock, rateLimiter });
   registerCategoryRoutes(app, { client });
   registerListingRoutes(app, { config, client, clock, crypto, rateLimiter });
+  registerOfferRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });

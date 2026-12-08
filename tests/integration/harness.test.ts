@@ -323,7 +323,7 @@ describe("factories", () => {
     expect(parent).toEqual({ status: "COUNTERED", responded_at: counterNow });
   });
 
-  it("creates orders whose totals check and addresses parse", () => {
+  it("creates orders whose totals check", () => {
     const db = makeDb();
     const seller = createKycUser(db.client);
     const buyer = createKycUser(db.client);
@@ -344,11 +344,6 @@ describe("factories", () => {
     expect(order.totalAm).toBe(order.itemPriceAm + order.shippingAm);
     expect(order.feeAm).toBe(counter.feeAm);
     expect(order.shipByAt).toBe(addBusinessDays(orderNow, 3));
-    expect(JSON.parse(order.shippingAddressJson)).toMatchObject({
-      full_name: "Karim Haddad",
-      city: "Casablanca",
-      country: "MA",
-    });
 
     const acceptedOffer = db.client.sqlite
       .prepare("SELECT status FROM offers WHERE id = ?")

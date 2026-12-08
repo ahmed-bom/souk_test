@@ -1,6 +1,7 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M4 complete, M5 next  
+**Status:** Approved 2026-12-02; M0–M4 complete, M5 in progress
+
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
 **Owners:** `Manager`, `Backend`, `Frontend`, `Deploy`, `Tester`
@@ -295,10 +296,11 @@
 
 ## M5 — Offers, counters, holds, and Buy Now
 
-- [ ] **M5-01 — Offer creation with fee and hold**
+- [x] **M5-01 — Offer creation with fee and hold**
   Owner: Backend · Depends: M4-02, M3-03, M3-04
   Acceptance: Buyer must be KYC-approved, verified, not the seller, and have available AM for offer + shipping + 2 AM fee. Offer is at least minimum and below ask. Fee charged, hold created, offer 48h expiry, offer count increments, price drop applies. One pending offer per buyer per listing.
   Test gate: Integration tests for every guard, exact ledger entries, hold, fee, price drop, duplicate pending offer, and insufficient funds.
+  Evidence: `src/domain/offer.ts`, `src/services/offer.service.ts`, `src/http/api/offers.routes.ts`, `CreateOfferSchema`; `POST /api/v1/listings/:id/offers` with KYC/verified guards, CSRF, `OFFER_CREATE` rate limit, UUID idempotency, exact `OFFER_FEE`/`OFFER_HOLD` postings, 48h expiry, immutable pre-drop listing snapshot, offer count and opt-in price drop in one transaction. User-approved D-26 dropped `orders.shipping_address_json` via `drizzle/0001` (no address collected; docs/API.md and PLAN.md updated). 35 new tests green; full suite 1117 Vitest + 86 Playwright green; coverage exits 0 (global 96.61/95.41/100/96.57); `make check` green.
 
 - [ ] **M5-02 — Offer list and detail**
   Owner: Backend · Depends: M5-01
@@ -341,8 +343,8 @@
 
 - [ ] **M6-01 — Order creation, list, and detail**
   Owner: Backend · Depends: M5-05, M5-06
-  Acceptance: Orders created only from accepted offers, counters, or Buy Now. `FUNDED` status, escrow, shipping address snapshot, ship-by date. Buyer/seller/admin lists and detail with audit timeline.
-  Test gate: Integration tests for creation, address snapshot, totals, roles, pagination, and IDOR.
+  Acceptance: Orders created only from accepted offers, counters, or Buy Now. `FUNDED` status, escrow, buyer and seller contact details, ship-by date. Buyer/seller/admin lists and detail with audit timeline.
+  Test gate: Integration tests for creation, contact details, totals, roles, pagination, and IDOR.
 
 - [ ] **M6-02 — Ship, confirm, and auto-confirm**
   Owner: Backend · Depends: M6-01

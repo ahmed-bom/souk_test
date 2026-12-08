@@ -459,18 +459,6 @@ export type CreateOrderOptions = {
   now?: number;
 };
 
-function defaultShippingAddress() {
-  return {
-    full_name: "Karim Haddad",
-    phone: "+212600000000",
-    line1: "12 Rue des Tests",
-    line2: "",
-    city: "Casablanca",
-    postal_code: "20000",
-    country: "MA",
-  };
-}
-
 export function createOrder(client: DbClient, options: CreateOrderOptions): OrderRow {
   const listing = requireListing(client, options.listing);
   const offer = options.offer === undefined ? undefined : requireOffer(client, options.offer);
@@ -510,7 +498,6 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
           totalAm: itemPriceAm + shippingAm,
           feeAm: offer?.feeAm ?? am(1),
           status: options.status ?? "FUNDED",
-          shippingAddressJson: JSON.stringify(defaultShippingAddress()),
           shipByAt: addBusinessDays(now, 3),
         })
         .returning()

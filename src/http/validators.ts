@@ -162,6 +162,10 @@ const ListingPatchFields = Schema.Struct({
   price_drop_enabled: Schema.optionalKey(Schema.Boolean),
 });
 
+export const CreateOfferSchema = Schema.Struct({
+  amount_am: Schema.Number.check(Schema.isInt()),
+});
+
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(
     Schema.makeFilter(

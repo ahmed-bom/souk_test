@@ -243,7 +243,6 @@ export const orders = sqliteTable(
     totalAm: integer("total_am").notNull(),
     feeAm: integer("fee_am").notNull(),
     status: text("status").notNull().default("FUNDED"),
-    shippingAddressJson: text("shipping_address_json").notNull(),
     carrier: text("carrier"),
     trackingNumber: text("tracking_number"),
     shipByAt: integer("ship_by_at").notNull(),

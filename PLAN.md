@@ -129,6 +129,7 @@ Each decision is normative. The IDs are used in tasks and tests.
 | **D-23** | Product images are new free-license photos downloaded locally, with a credits file. |
 | **D-24** | The new project lives in a fresh `souk/` directory. A-Shop and SMCshop remain untouched as reference. |
 | **D-25** | No open questions after approval. New work that is not in this plan requires explicit user approval. |
+| **D-26** | No shipping address is stored. Buyer and seller arrange shipping directly using the counterparty contact e-mail shown on the order. The shipping fee, carrier, tracking, and deadlines remain part of the order. |
 
 ---
 
@@ -311,6 +312,7 @@ Fee credits are paid from platform revenue to the buyer's AM available balance.
 
 - An order is created from an accepted offer, an accepted counter, or Buy Now.
 - At creation, the order is `FUNDED`; escrow already covers the item price plus shipping.
+- No shipping address is stored. The buyer and seller arrange shipping directly using the contact e-mail shown on the order.
 - The seller must ship within three business days. Business days are Monday–Friday in Africa/Casablanca; holidays are ignored.
 - Shipping requires a carrier name and a tracking number.
 - The buyer may confirm delivery at any time after shipment.
@@ -739,7 +741,7 @@ All timestamps are integer epoch milliseconds in UTC. Display converts to Africa
 | `listings` | Items | `id`, `seller_id`, `category_id`, `title`, `description`, `condition`, `city`, `ask_am`, `min_offer_am`, `shipping_am`, `initial_ask_am`, `offer_count`, `price_drop_enabled`, `status`, `expires_at`, `sold_at`, `removed_at`, `removal_reason`, timestamps |
 | `listing_images` | Listing media | `id`, `listing_id`, `path`, `mime`, `size_bytes`, `sort_order` |
 | `offers` | Offers and counters | `id`, `listing_id`, `buyer_id`, `seller_id`, `amount_am`, `shipping_am`, `fee_am`, `kind`, `parent_offer_id`, `status`, `expires_at`, `responded_at`, `listing_snapshot_json`, timestamps |
-| `orders` | Funded contracts | `id`, `listing_id`, `offer_id`, `buyer_id`, `seller_id`, `item_price_am`, `shipping_am`, `total_am`, `fee_am`, `status`, `shipping_address_json`, `carrier`, `tracking_number`, `ship_by_at`, `shipped_at`, `delivered_at`, `auto_confirm_at`, `dispute_window_ends_at`, `completed_at`, `cancelled_at`, `cancel_reason`, timestamps |
+| `orders` | Funded contracts | `id`, `listing_id`, `offer_id`, `buyer_id`, `seller_id`, `item_price_am`, `shipping_am`, `total_am`, `fee_am`, `status`, `carrier`, `tracking_number`, `ship_by_at`, `shipped_at`, `delivered_at`, `auto_confirm_at`, `dispute_window_ends_at`, `completed_at`, `cancelled_at`, `cancel_reason`, timestamps |
 | `disputes` | Order disputes | `id`, `order_id` unique, `opened_by`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `resolved_by`, `resolved_at` |
 | `reviews` | Buyer-to-seller reviews | `id`, `order_id` unique, `buyer_id`, `seller_id`, `rating`, `comment` |
 | `notifications` | In-app notifications | `id`, `user_id`, `type`, `title`, `body`, `link`, `read_at` |

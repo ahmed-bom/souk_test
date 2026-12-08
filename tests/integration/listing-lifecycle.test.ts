@@ -267,15 +267,6 @@ function insertOrderRow(listing: ListingRow): void {
       totalAm: listing.askAm + listing.shippingAm,
       feeAm: 200,
       status: "FUNDED",
-      shippingAddressJson: JSON.stringify({
-        full_name: "Acheteur Test",
-        phone: "+212600000000",
-        line1: "12 Rue des Tests",
-        line2: "",
-        city: "Casablanca",
-        postal_code: "20000",
-        country: "MA",
-      }),
       shipByAt: harness.clock.now() + 3 * DAY_MS,
     })
     .run();

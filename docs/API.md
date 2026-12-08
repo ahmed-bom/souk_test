@@ -467,16 +467,7 @@ Body:
 
 ```json
 {
-  "amount_am": 40000,
-  "shipping_address": {
-    "full_name": "Karim Haddad",
-    "phone": "+212600000000",
-    "line1": "12 Rue ...",
-    "line2": "",
-    "city": "Casablanca",
-    "postal_code": "20000",
-    "country": "MA"
-  }
+  "amount_am": 40000
 }
 ```
 
@@ -487,6 +478,7 @@ Rules:
 - `amount_am` is at least the minimum and strictly below the current ask.
 - Buyer's AM available covers `amount + shipping + 2 AM`.
 - The fee is charged and the hold is created in one transaction.
+- No shipping address is collected. Buyer and seller arrange shipping directly using the contact e-mail shown on the order.
 
 Response `201`:
 
@@ -509,7 +501,9 @@ Response `201`:
 ```
 
 `hold_am = amount_am + shipping_am`. `total_if_accepted_am = amount_am + shipping_am + fee_am`.  
-`savings_vs_ask_am = (current_ask_am + shipping_am + buy_now_fee_am) - total_if_accepted_am`.
+`savings_vs_ask_am = (current_ask_am + shipping_am + buy_now_fee_am) - total_if_accepted_am`, using the ask at submission time (before any price drop caused by this offer).
+
+Each offer stores an immutable listing snapshot taken at submission: `listing_id`, `seller_id`, `category_id`, `title`, `description`, `condition`, `city`, `ask_am` (before the price drop), `min_offer_am`, `shipping_am`, `initial_ask_am`, `status`, and `expires_at`.
 
 ### `GET /api/v1/offers` — Auth
 
@@ -555,9 +549,7 @@ Response `200`.
 
 ### `POST /api/v1/listings/:id/buy-now` — KYC
 
-Body: `{ "shipping_address": { ... } }`
-
-Only while the listing is `ACTIVE`. Charges 1 AM, escrows ask + shipping, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every pending buyer offer and pending seller counter with a 50% credit each.
+No body. Only while the listing is `ACTIVE`. Charges 1 AM, escrows ask + shipping, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every pending buyer offer and pending seller counter with a 50% credit each. No shipping address is collected; buyer and seller arrange shipping directly using the contact e-mail shown on the order.
 
 Response `201` with the order.
 
@@ -571,7 +563,7 @@ Query: `role` (`buyer` or `seller`), `status`, `page`, `limit`.
 
 ### `GET /api/v1/orders/:id` — Auth
 
-Buyer, seller, or admin only. Includes amounts, status, escrow, shipping address snapshot, carrier, tracking, deadlines, dispute, review, and timeline.
+Buyer, seller, or admin only. Includes amounts, status, escrow, buyer and seller contact details (name and e-mail), carrier, tracking, deadlines, dispute, review, and timeline.
 
 ### `POST /api/v1/orders/:id/ship` — Seller
 
