@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import { type DbClient, withTransaction } from "../db/client.js";
 import { listings, offers } from "../db/schema.js";
 import { appError } from "../domain/errors.js";
@@ -9,7 +9,18 @@ import {
   canReceiveOffers,
   type ListingStatus,
 } from "../domain/listing.js";
-import { encodeListingSnapshot, OFFER_TTL_MS, validateOfferAmount } from "../domain/offer.js";
+import {
+  decodeListingSnapshot,
+  encodeListingSnapshot,
+  OFFER_TTL_MS,
+  type OfferKindLabel,
+  type OfferListingSnapshot,
+  type OfferStatusLabel,
+  offerKindLabel,
+  offerStatusLabel,
+  storedOfferStatus,
+  validateOfferAmount,
+} from "../domain/offer.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService, InsufficientFundsError } from "./ledger.service.js";
@@ -39,8 +50,52 @@ export type OfferCreateDto = {
   savings_vs_ask_am: number;
 };
 
+export type OfferViewer = {
+  id: string;
+  role: "USER" | "ADMIN";
+};
+
+export type OfferListQuery = {
+  role?: "buyer" | "seller" | "admin";
+  status?: OfferStatusLabel;
+  page: number;
+  limit: number;
+};
+
+export type OfferListItem = {
+  id: string;
+  listing_id: string;
+  listing_title: string;
+  kind: OfferKindLabel;
+  amount_am: number;
+  shipping_am: number;
+  fee_am: number;
+  hold_am: number;
+  status: OfferStatusLabel;
+  expires_at: number;
+  created_at: number;
+  counter_offer_id: string | null;
+};
+
+export type OfferListPage = {
+  data: OfferListItem[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type OfferDetail = OfferListItem & {
+  buyer_id: string;
+  seller_id: string;
+  parent_offer_id: string | null;
+  responded_at: number | null;
+  listing: OfferListingSnapshot;
+};
+
 export type OfferService = {
   create(buyerId: string, listingId: string, input: CreateOfferInput): OfferCreateDto;
+  list(viewer: OfferViewer, query: OfferListQuery): OfferListPage;
+  get(viewer: OfferViewer, offerId: string): OfferDetail;
 };
 
 export type CreateOfferServiceOptions = {
@@ -64,6 +119,26 @@ function userAmHeld(userId: string): LedgerAccountRef {
     ownerId: userId,
     kind: "USER_AM_HELD",
     currency: "AM",
+  };
+}
+
+type OfferRow = typeof offers.$inferSelect;
+
+function toListItem(row: OfferRow, counterOfferId: string | null): OfferListItem {
+  const snapshot = decodeListingSnapshot(row.listingSnapshotJson);
+  return {
+    id: row.id,
+    listing_id: row.listingId,
+    listing_title: snapshot.title,
+    kind: offerKindLabel(row.kind),
+    amount_am: row.amountAm,
+    shipping_am: row.shippingAm,
+    fee_am: row.feeAm,
+    hold_am: row.amountAm + row.shippingAm,
+    status: offerStatusLabel(row.status),
+    expires_at: row.expiresAt,
+    created_at: row.createdAt,
+    counter_offer_id: counterOfferId,
   };
 }
 
@@ -214,6 +289,106 @@ export function createOfferService({
         }
         throw error;
       }
+    },
+
+    list(viewer, query) {
+      const conditions: SQL[] = [];
+      if (query.role === "admin") {
+        if (viewer.role !== "ADMIN") {
+          throw appError("FORBIDDEN");
+        }
+      } else if (query.role === "buyer") {
+        conditions.push(eq(offers.buyerId, viewer.id));
+      } else if (query.role === "seller") {
+        conditions.push(eq(offers.sellerId, viewer.id));
+      } else if (viewer.role !== "ADMIN") {
+        const ownRows = or(eq(offers.buyerId, viewer.id), eq(offers.sellerId, viewer.id));
+        if (ownRows !== undefined) {
+          conditions.push(ownRows);
+        }
+      }
+      if (query.status !== undefined) {
+        conditions.push(eq(offers.status, storedOfferStatus(query.status)));
+      }
+      const where = conditions.length === 0 ? undefined : and(...conditions);
+
+      // A count aggregate always returns exactly one row.
+      const totalRow = client.db
+        .select({ total: sql<number>`count(*)` })
+        .from(offers)
+        .where(where)
+        .get() as { total: number };
+
+      const rows = client.db
+        .select()
+        .from(offers)
+        .where(where)
+        .orderBy(desc(offers.createdAt), desc(offers.id))
+        .limit(query.limit)
+        .offset((query.page - 1) * query.limit)
+        .all();
+
+      const counterIds = new Map<string, string>();
+      const counteredIds = rows
+        .filter((row) => row.kind === "BUYER_OFFER" && row.status === "COUNTERED")
+        .map((row) => row.id);
+      if (counteredIds.length > 0) {
+        const children = client.db
+          .select({
+            id: offers.id,
+            parentOfferId: offers.parentOfferId,
+            createdAt: offers.createdAt,
+          })
+          .from(offers)
+          .where(
+            and(inArray(offers.parentOfferId, counteredIds), eq(offers.kind, "SELLER_COUNTER")),
+          )
+          .orderBy(asc(offers.createdAt), asc(offers.id))
+          .all();
+        for (const child of children) {
+          if (child.parentOfferId !== null) {
+            counterIds.set(child.parentOfferId, child.id);
+          }
+        }
+      }
+
+      return {
+        data: rows.map((row) => toListItem(row, counterIds.get(row.id) ?? null)),
+        page: query.page,
+        limit: query.limit,
+        total: totalRow.total,
+      };
+    },
+
+    get(viewer, offerId) {
+      const row = client.db.select().from(offers).where(eq(offers.id, offerId)).get();
+      if (row === undefined) {
+        throw appError("NOT_FOUND");
+      }
+      if (viewer.role !== "ADMIN" && row.buyerId !== viewer.id && row.sellerId !== viewer.id) {
+        throw appError("FORBIDDEN");
+      }
+
+      let counterOfferId: string | null = null;
+      if (row.kind === "BUYER_OFFER") {
+        const child = client.db
+          .select({ id: offers.id })
+          .from(offers)
+          .where(and(eq(offers.parentOfferId, row.id), eq(offers.kind, "SELLER_COUNTER")))
+          .orderBy(desc(offers.createdAt), desc(offers.id))
+          .limit(1)
+          .get();
+        counterOfferId = child?.id ?? null;
+      }
+
+      return {
+        ...toListItem(row, counterOfferId),
+        buyer_id: row.buyerId,
+        seller_id: row.sellerId,
+        parent_offer_id: row.parentOfferId,
+        responded_at: row.respondedAt,
+        listing: decodeListingSnapshot(row.listingSnapshotJson),
+      };
     },
   };
 }

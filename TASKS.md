@@ -302,10 +302,11 @@
   Test gate: Integration tests for every guard, exact ledger entries, hold, fee, price drop, duplicate pending offer, and insufficient funds.
   Evidence: `src/domain/offer.ts`, `src/services/offer.service.ts`, `src/http/api/offers.routes.ts`, `CreateOfferSchema`; `POST /api/v1/listings/:id/offers` with KYC/verified guards, CSRF, `OFFER_CREATE` rate limit, UUID idempotency, exact `OFFER_FEE`/`OFFER_HOLD` postings, 48h expiry, immutable pre-drop listing snapshot, offer count and opt-in price drop in one transaction. User-approved D-26 dropped `orders.shipping_address_json` via `drizzle/0001` (no address collected; docs/API.md and PLAN.md updated). 35 new tests green; full suite 1117 Vitest + 86 Playwright green; coverage exits 0 (global 96.61/95.41/100/96.57); `make check` green.
 
-- [ ] **M5-02 — Offer list and detail**
+- [x] **M5-02 — Offer list and detail**
   Owner: Backend · Depends: M5-01
   Acceptance: Buyers see their offers; sellers see offers on their listings; admins see all. Detail includes amount, fee, shipping, hold, status, expiry, counter link, and listing snapshot. No cross-user access.
   Test gate: Integration tests for roles, pagination, filters, and IDOR.
+  Evidence: `offer.service.ts` `list`/`get` with buyer/seller/admin scoping (omitted role = own buyer-or-seller rows; non-admin `role=admin` forbidden), lowercase status/kind labels, newest-first pagination, snapshot-derived listing title, counter child link, and exact detail snapshot. `GET /api/v1/offers` + `GET /api/v1/offers/:id` wired with `requireAuth`; unknown 404, non-party 403. 43 new tests green (34 integration + 9 security); full suite 1160 Vitest + 86 Playwright green; coverage exits 0 (global 96.75/95.35/100/96.71); `make check` green.
 
 - [ ] **M5-03 — Offer withdraw, reject, and expire**
   Owner: Backend · Depends: M5-01

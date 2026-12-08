@@ -3,6 +3,48 @@ import { appError } from "./errors.js";
 
 export const OFFER_TTL_MS = 48 * 60 * 60 * 1000;
 
+export const OFFER_STATUS_LABELS = [
+  "pending",
+  "withdrawn",
+  "rejected",
+  "countered",
+  "accepted",
+  "expired",
+  "cancelled",
+] as const;
+
+export type OfferStatusLabel = (typeof OFFER_STATUS_LABELS)[number];
+
+const STORED_OFFER_STATUS = {
+  pending: "PENDING",
+  withdrawn: "WITHDRAWN",
+  rejected: "REJECTED",
+  countered: "COUNTERED",
+  accepted: "ACCEPTED",
+  expired: "EXPIRED",
+  cancelled: "CANCELLED",
+} as const satisfies Record<OfferStatusLabel, string>;
+
+export const OFFER_KIND_LABELS = {
+  BUYER_OFFER: "buyer_offer",
+  SELLER_COUNTER: "seller_counter",
+} as const;
+
+export type OfferKindLabel = (typeof OFFER_KIND_LABELS)[keyof typeof OFFER_KIND_LABELS];
+
+/** The stored status is uppercase; the API and all query filters are lowercase. */
+export function storedOfferStatus(label: OfferStatusLabel): string {
+  return STORED_OFFER_STATUS[label];
+}
+
+export function offerStatusLabel(status: string): OfferStatusLabel {
+  return status.toLowerCase() as OfferStatusLabel;
+}
+
+export function offerKindLabel(kind: string): OfferKindLabel {
+  return kind.toLowerCase() as OfferKindLabel;
+}
+
 export type OfferAmountInput = {
   amountAm: number;
   askAm: number;
@@ -47,4 +89,8 @@ export type OfferListingSnapshot = typeof OfferListingSnapshotSchema.Type;
 
 export function encodeListingSnapshot(snapshot: OfferListingSnapshot): string {
   return JSON.stringify(Schema.encodeSync(OfferListingSnapshotSchema)(snapshot));
+}
+
+export function decodeListingSnapshot(json: string): OfferListingSnapshot {
+  return Schema.decodeUnknownSync(OfferListingSnapshotSchema)(JSON.parse(json));
 }

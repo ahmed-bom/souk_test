@@ -8,7 +8,13 @@ import { createOfferService } from "../../services/offer.service.js";
 import { currentUser, requireAuth, requireKyc } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
-import { CreateOfferSchema, decodeInput } from "../validators.js";
+import {
+  CreateOfferSchema,
+  decodeInput,
+  OFFERS_DEFAULT_LIMIT,
+  OFFERS_DEFAULT_PAGE,
+  OfferListQuerySchema,
+} from "../validators.js";
 import { readJsonBody } from "./helpers.js";
 
 export type OfferRouteDeps = {
@@ -26,6 +32,24 @@ export function registerOfferRoutes(app: Hono, deps: OfferRouteDeps): void {
     action: "OFFER_CREATE",
     limiter: rateLimiter,
     config,
+  });
+
+  app.get("/api/v1/offers", requireAuth(), (c) => {
+    const user = currentUser(c);
+    const query = decodeInput(OfferListQuerySchema, c.req.query());
+    return c.json(
+      offers.list(user, {
+        ...(query.role === undefined ? {} : { role: query.role }),
+        ...(query.status === undefined ? {} : { status: query.status }),
+        page: query.page ?? OFFERS_DEFAULT_PAGE,
+        limit: query.limit ?? OFFERS_DEFAULT_LIMIT,
+      }),
+    );
+  });
+
+  app.get("/api/v1/offers/:id", requireAuth(), (c) => {
+    const user = currentUser(c);
+    return c.json({ data: { offer: offers.get(user, c.req.param("id")) } });
   });
 
   app.post(

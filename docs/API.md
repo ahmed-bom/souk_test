@@ -507,12 +507,40 @@ Each offer stores an immutable listing snapshot taken at submission: `listing_id
 
 ### `GET /api/v1/offers` — Auth
 
-Query: `role` (`buyer` or `seller`), `status`, `page`, `limit`.  
-Buyers see their offers; sellers see offers on their listings. Admins may pass `role=admin` or omit `role` to see all.
+Query: `role` (`buyer`, `seller`, or `admin`), `status` (lowercase offer status), `page`, `limit`.  
+Buyers see their offers; sellers see offers on their listings. Admins may pass `role=admin` or omit `role` to see all. When `role` is omitted, a non-admin sees every row where they are the buyer or the seller. A non-admin passing `role=admin` is rejected with `FORBIDDEN`.
+
+Response `200`:
+
+```json
+{
+  "data": [
+    {
+      "id": "...",
+      "listing_id": "...",
+      "listing_title": "...",
+      "kind": "buyer_offer",
+      "amount_am": 40000,
+      "shipping_am": 3000,
+      "fee_am": 2000,
+      "hold_am": 43000,
+      "status": "pending",
+      "expires_at": 1760172800000,
+      "created_at": 1760000000000,
+      "counter_offer_id": null
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+Rows are newest first. `hold_am = amount_am + shipping_am`. `counter_offer_id` is the child seller-counter id for a countered buyer offer, otherwise `null`.
 
 ### `GET /api/v1/offers/:id` — Auth
 
-Buyer, seller, or admin only. Includes status, amounts, expiry, counter link, and listing snapshot.
+Buyer, seller, or admin only. Response `200` with `{ "data": { "offer": { ... } } }` containing the list fields plus `buyer_id`, `seller_id`, `parent_offer_id`, `responded_at`, and `listing` (the immutable listing snapshot). Unknown id -> `NOT_FOUND`; a non-party -> `FORBIDDEN`.
 
 ### `POST /api/v1/offers/:id/withdraw` — Buyer
 

@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { appError } from "../domain/errors.js";
 import { TRANSACTION_TYPES } from "../domain/ledger.js";
 import { LISTING_CONDITIONS } from "../domain/listing.js";
+import { OFFER_STATUS_LABELS } from "../domain/offer.js";
 import { AddressSchema } from "../services/auth.service.js";
 
 const NAME_MIN = 2;
@@ -165,6 +166,16 @@ const ListingPatchFields = Schema.Struct({
 export const CreateOfferSchema = Schema.Struct({
   amount_am: Schema.Number.check(Schema.isInt()),
 });
+
+export const OfferListQuerySchema = Schema.Struct({
+  role: Schema.optionalKey(Schema.Literals(["buyer", "seller", "admin"])),
+  status: Schema.optionalKey(Schema.Literals(OFFER_STATUS_LABELS)),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const OFFERS_DEFAULT_PAGE = 1;
+export const OFFERS_DEFAULT_LIMIT = 20;
 
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(

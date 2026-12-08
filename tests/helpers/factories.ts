@@ -354,6 +354,7 @@ export type CreateOfferOptions = {
   status?: OfferStatus;
   feeAm?: number;
   expiresAt?: number;
+  createdAt?: number;
   now?: number;
 };
 
@@ -408,6 +409,7 @@ export function createOffer(client: DbClient, options: CreateOfferOptions): Offe
             status,
             expiresAt: options.expiresAt ?? now + COUNTER_TTL_MS,
             listingSnapshotJson: listingSnapshot(listing),
+            ...(options.createdAt === undefined ? {} : { createdAt: options.createdAt }),
           })
           .returning()
           .get(),
@@ -440,6 +442,7 @@ export function createOffer(client: DbClient, options: CreateOfferOptions): Offe
         status,
         expiresAt: options.expiresAt ?? now + OFFER_TTL_MS,
         listingSnapshotJson: listingSnapshot(listing),
+        ...(options.createdAt === undefined ? {} : { createdAt: options.createdAt }),
       })
       .returning()
       .get(),
