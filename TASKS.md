@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M4 complete, M5 in progress
+**Status:** Approved 2026-12-02; M0–M5 complete, M6 next
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -338,10 +338,11 @@
   Test gate: Playwright tests for offer, counter, accept, reject, withdraw, Buy Now, validation, and mobile layout.
   Evidence: `src/http/pages/offers.pages.tsx` + `src/views/offers.tsx` (plus CSS/nav/listing flash) ship `/annonces/:id/offrir`, `/annonces/:id/acheter`, `/offres`, `/offres/:id`, withdraw/counter-accept/counter-reject, `/vendre/offres`, seller accept/reject, and `/vendre/offres/:id/contre`. French server-rendered preview (minimum/shipping/2 AM fee/hold/total/savings), Buy Now 1 AM confirmation, status badges, empty states, KYC/anonymous/403 gates, CSRF + idempotency hidden fields on every form, no address fields, no-JS flows, and 390 px layouts. 32 new Playwright tests green; full suite 1324 Vitest + 118 Playwright green; coverage exits 0 (global 97.15/96.23/100/97.11); `make check` green. The live client-side fee calculator remains M8-10; the current preview is server-rendered. Test-harness only: expected 4xx console noise and passive-asset `ERR_ABORTED` are filtered in `tests/e2e/support.ts`/spec; no product assertion weakened.
 
-- [ ] **M5-08 — M5 test suite and gate**
+- [x] **M5-08 — M5 test suite and gate**
   Owner: Tester · Depends: M5-01 through M5-07
   Acceptance: Offer state machine, ledger, price match, counters, multiple offers, Buy Now, and authz tests pass.
   Test gate: `make check`; manager review; commit `feat: add offers, counters, holds, and Buy Now`; tag `v0.5.0`.
+  Evidence: added `tests/integration/offer-m5-flow.test.ts` (multi-offer price match + full M5 ledger mix + concurrent Buy Now) and `offer-m5-properties.test.ts` (random M5 sequences: sum-zero, no negative balances, no stranded holds, escrow equality), plus the admin authz pair on offer creation. Audit found no production bugs; mutation spot-check on `src/domain/offer.ts` failed the expected counter-accept-after-expiry test and was restored. 1329 Vitest (56 files) / 165 security / 118 Playwright green; coverage exits 0 (global 97.15/96.23/100/97.11; domain 98.95/97.61/100/98.94; services 98.05/97.05/100/98.04); no `.skip/.only/todo`, mocks, sleeps, threshold changes, or weakened tests. Manager review fixed two frontend findings before tagging: the seller counter page now 403s non-sellers, and the list fetch respects the 50-row API limit. Tester + Manager signed M5 on 2026-12-08.
 
 ---
 

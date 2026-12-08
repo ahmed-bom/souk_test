@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listings } from "../../src/db/schema.js";
+import { listings, offers } from "../../src/db/schema.js";
 import {
   type AuthSessionCookies,
   CSRF_COOKIE,
   countRows,
+  createAdmin,
   createAuthSession,
   createKycUser,
   createListing as createListingRow,
@@ -236,6 +237,45 @@ describe("offer creation authorization matrix", () => {
     );
 
     expect(sideEffects()).toEqual(before);
+  });
+
+  it("gates a non-KYC admin with KYC_REQUIRED and lets a KYC-approved admin offer as a buyer", async () => {
+    const nonKycAdmin = createAdmin(harness.client, {
+      email: "offers-authz-admin-no-kyc@example.com",
+    });
+    fundAm(nonKycAdmin, 60_000);
+    const nonKycAdminSession = createAuthSession(harness, nonKycAdmin);
+    const before = sideEffects();
+
+    await expectError(
+      await postOffer(listing.id, { amount_am: 40_000 }, { session: nonKycAdminSession }),
+      403,
+      "KYC_REQUIRED",
+    );
+    expect(sideEffects()).toEqual(before);
+
+    const kycAdmin = createKycUser(harness.client, {
+      email: "offers-authz-admin-kyc@example.com",
+      role: "ADMIN",
+    });
+    fundAm(kycAdmin, 60_000);
+    const kycAdminSession = createAuthSession(harness, kycAdmin);
+
+    const response = await postOffer(
+      listing.id,
+      { amount_am: 40_000 },
+      { session: kycAdminSession },
+    );
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { data: { offer: { id: string } } };
+    const stored = harness.client.db
+      .select()
+      .from(offers)
+      .where(eq(offers.id, body.data.offer.id))
+      .get();
+    expect(stored?.buyerId).toBe(kycAdmin.id);
+    expect(stored?.sellerId).toBe(seller.id);
+    expect(sideEffects().offers).toBe(before.offers + 1);
   });
 });
 

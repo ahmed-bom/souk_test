@@ -55,7 +55,7 @@ const SELLER_FLASH_MESSAGES: Record<string, string> = {
   contre: "Contre-offre envoyée",
 };
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 50;
 
 type RenderStatus = {
   errorMessage: string | null;
@@ -382,6 +382,18 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         throw error;
       }
       return { ok: false, response: renderOfferLookupError(c, user, error) };
+    }
+    if (offer.seller_id !== user.id) {
+      return {
+        ok: false,
+        response: renderError(
+          c,
+          user,
+          "Accès refusé",
+          "Vous n'avez pas accès à cette contre-offre.",
+          ERROR_HTTP_STATUS.FORBIDDEN,
+        ),
+      };
     }
     if (offer.kind !== "buyer_offer" || offer.status !== "pending") {
       return {
