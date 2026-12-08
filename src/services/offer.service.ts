@@ -10,6 +10,9 @@ import {
   type ListingStatus,
 } from "../domain/listing.js";
 import {
+  COUNTER_TTL_MS,
+  canAcceptCounterOnListing,
+  canCounterOnListing,
   canRejectBuyerOffer,
   decodeListingSnapshot,
   encodeListingSnapshot,
@@ -20,16 +23,25 @@ import {
   offerKindLabel,
   offerStatusLabel,
   storedOfferStatus,
+  validateCounterAmount,
   validateOfferAmount,
 } from "../domain/offer.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService, InsufficientFundsError } from "./ledger.service.js";
+import { cancelOtherPendingOffers, insertFundedOrder, type OrderDto } from "./order.service.js";
 
 const PLATFORM_AM_REVENUE: LedgerAccountRef = {
   ownerType: "PLATFORM",
   ownerId: "PLATFORM",
   kind: "PLATFORM_AM_REVENUE",
+  currency: "AM",
+};
+
+const PLATFORM_AM_ESCROW: LedgerAccountRef = {
+  ownerType: "PLATFORM",
+  ownerId: "PLATFORM",
+  kind: "PLATFORM_AM_ESCROW",
   currency: "AM",
 };
 
@@ -105,6 +117,9 @@ export type OfferService = {
   get(viewer: OfferViewer, offerId: string): OfferDetail;
   withdraw(buyerId: string, offerId: string): OfferActionDto;
   reject(sellerId: string, offerId: string): OfferActionDto;
+  counter(sellerId: string, offerId: string, input: CreateOfferInput): OfferDetail;
+  acceptCounter(buyerId: string, counterId: string): OrderDto;
+  rejectCounter(buyerId: string, counterId: string): OfferActionDto;
 };
 
 export type CreateOfferServiceOptions = {
@@ -206,10 +221,7 @@ export function createOfferService({
           .select({ status: listings.status, expiresAt: listings.expiresAt })
           .from(listings)
           .where(eq(listings.id, row.listingId))
-          .get();
-        if (listing === undefined) {
-          throw appError("NOT_FOUND");
-        }
+          .get() as { status: string; expiresAt: number };
         if (!canRejectBuyerOffer(listing, now)) {
           throw appError("CONFLICT");
         }
@@ -229,10 +241,7 @@ export function createOfferService({
         })
         .where(eq(offers.id, row.id))
         .returning()
-        .get();
-      if (updated === undefined) {
-        throw appError("INTERNAL_ERROR");
-      }
+        .get() as OfferRow;
 
       ledger.post({
         type: "OFFER_HOLD_RELEASE",
@@ -420,10 +429,7 @@ export function createOfferService({
       } else if (query.role === "seller") {
         conditions.push(eq(offers.sellerId, viewer.id));
       } else if (viewer.role !== "ADMIN") {
-        const ownRows = or(eq(offers.buyerId, viewer.id), eq(offers.sellerId, viewer.id));
-        if (ownRows !== undefined) {
-          conditions.push(ownRows);
-        }
+        conditions.push(or(eq(offers.buyerId, viewer.id), eq(offers.sellerId, viewer.id)) as SQL);
       }
       if (query.status !== undefined) {
         conditions.push(eq(offers.status, storedOfferStatus(query.status)));
@@ -464,9 +470,7 @@ export function createOfferService({
           .orderBy(asc(offers.createdAt), asc(offers.id))
           .all();
         for (const child of children) {
-          if (child.parentOfferId !== null) {
-            counterIds.set(child.parentOfferId, child.id);
-          }
+          counterIds.set(child.parentOfferId as string, child.id);
         }
       }
 
@@ -487,6 +491,244 @@ export function createOfferService({
         throw appError("FORBIDDEN");
       }
       return toDetail(client.db, row);
+    },
+
+    counter(sellerId, offerId, input) {
+      const now = clock.now();
+
+      return withTransaction(client, (db) => {
+        const parent = db.select().from(offers).where(eq(offers.id, offerId)).get();
+        if (parent === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (parent.sellerId !== sellerId) {
+          throw appError("FORBIDDEN");
+        }
+        if (parent.kind !== "BUYER_OFFER" || parent.status !== "PENDING") {
+          throw appError("CONFLICT");
+        }
+
+        const listing = db
+          .select()
+          .from(listings)
+          .where(eq(listings.id, parent.listingId))
+          .get() as typeof listings.$inferSelect;
+        if (!canCounterOnListing(listing, now)) {
+          throw appError("CONFLICT");
+        }
+
+        validateCounterAmount({
+          amountAm: input.amountAm,
+          originalAmountAm: parent.amountAm,
+          askAm: listing.askAm,
+        });
+
+        db.update(offers)
+          .set({ status: "COUNTERED", respondedAt: now, updatedAt: now })
+          .where(eq(offers.id, parent.id))
+          .run();
+
+        const counter = db
+          .insert(offers)
+          .values({
+            id: crypto.randomUuid(),
+            listingId: parent.listingId,
+            buyerId: parent.buyerId,
+            sellerId: parent.sellerId,
+            amountAm: input.amountAm,
+            shippingAm: parent.shippingAm,
+            feeAm: 0,
+            kind: "SELLER_COUNTER",
+            parentOfferId: parent.id,
+            status: "PENDING",
+            expiresAt: now + COUNTER_TTL_MS,
+            respondedAt: null,
+            listingSnapshotJson: parent.listingSnapshotJson,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning()
+          .get() as OfferRow;
+
+        return toDetail(db, counter);
+      });
+    },
+
+    acceptCounter(buyerId, counterId) {
+      const now = clock.now();
+
+      try {
+        return withTransaction(client, (db) => {
+          const counter = db.select().from(offers).where(eq(offers.id, counterId)).get();
+          if (counter === undefined) {
+            throw appError("NOT_FOUND");
+          }
+          if (counter.buyerId !== buyerId) {
+            throw appError("FORBIDDEN");
+          }
+          if (
+            counter.kind !== "SELLER_COUNTER" ||
+            counter.status !== "PENDING" ||
+            counter.expiresAt <= now
+          ) {
+            throw appError("CONFLICT");
+          }
+
+          const listing = db
+            .select()
+            .from(listings)
+            .where(eq(listings.id, counter.listingId))
+            .get() as typeof listings.$inferSelect;
+          if (!canAcceptCounterOnListing(listing.status)) {
+            throw appError("CONFLICT");
+          }
+
+          const parent = db
+            .select()
+            .from(offers)
+            .where(eq(offers.id, counter.parentOfferId as string))
+            .get() as OfferRow;
+
+          const contractAm = Math.min(counter.amountAm, listing.askAm);
+          const shippingAm = counter.shippingAm;
+          const targetHoldAm = contractAm + shippingAm;
+          const originalHoldAm = parent.amountAm + parent.shippingAm;
+          const differenceAm = targetHoldAm - originalHoldAm;
+
+          if (differenceAm > 0) {
+            ledger.post({
+              type: "OFFER_HOLD_DIFFERENCE",
+              referenceType: "OFFER",
+              referenceId: counter.id,
+              description: "Complément de retenue de contre-offre",
+              createdBy: buyerId,
+              lines: [
+                { account: userAmAvailable(buyerId), amount: -differenceAm },
+                { account: userAmHeld(buyerId), amount: differenceAm },
+              ],
+            });
+          } else if (differenceAm < 0) {
+            const releaseAm = -differenceAm;
+            ledger.post({
+              type: "OFFER_HOLD_DIFFERENCE",
+              referenceType: "OFFER",
+              referenceId: counter.id,
+              description: "Libération du surplus de retenue de contre-offre",
+              createdBy: buyerId,
+              lines: [
+                { account: userAmAvailable(buyerId), amount: releaseAm },
+                { account: userAmHeld(buyerId), amount: -releaseAm },
+              ],
+            });
+          }
+
+          ledger.post({
+            type: "OFFER_HOLD_TO_ESCROW",
+            referenceType: "OFFER",
+            referenceId: counter.id,
+            description: "Retenue de contre-offre vers le séquestre",
+            createdBy: buyerId,
+            lines: [
+              { account: userAmHeld(buyerId), amount: -targetHoldAm },
+              { account: PLATFORM_AM_ESCROW, amount: targetHoldAm },
+            ],
+          });
+
+          const order = insertFundedOrder(db, crypto, {
+            listingId: listing.id,
+            offerId: counter.id,
+            buyerId: counter.buyerId,
+            sellerId: counter.sellerId,
+            itemPriceAm: contractAm,
+            shippingAm,
+            feeAm: parent.feeAm,
+            now,
+          });
+
+          db.update(offers)
+            .set({ status: "ACCEPTED", respondedAt: now, updatedAt: now })
+            .where(eq(offers.id, counter.id))
+            .run();
+          db.update(listings)
+            .set({ status: "SOLD", soldAt: now, updatedAt: now })
+            .where(eq(listings.id, listing.id))
+            .run();
+          cancelOtherPendingOffers(client, listing.id, counter.id, now, buyerId);
+
+          return order;
+        });
+      } catch (error) {
+        if (error instanceof InsufficientFundsError) {
+          throw appError("INSUFFICIENT_FUNDS");
+        }
+        throw error;
+      }
+    },
+
+    rejectCounter(buyerId, counterId) {
+      const now = clock.now();
+
+      return withTransaction(client, (db) => {
+        const counter = db.select().from(offers).where(eq(offers.id, counterId)).get();
+        if (counter === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (counter.buyerId !== buyerId) {
+          throw appError("FORBIDDEN");
+        }
+        if (
+          counter.kind !== "SELLER_COUNTER" ||
+          counter.status !== "PENDING" ||
+          counter.expiresAt <= now
+        ) {
+          throw appError("CONFLICT");
+        }
+
+        const parent = db
+          .select()
+          .from(offers)
+          .where(eq(offers.id, counter.parentOfferId as string))
+          .get() as OfferRow;
+
+        const holdAm = parent.amountAm + parent.shippingAm;
+        const creditAm = feeCreditAm("BUYER_REJECT_COUNTER");
+
+        const updated = db
+          .update(offers)
+          .set({ status: "REJECTED", respondedAt: now, updatedAt: now })
+          .where(eq(offers.id, counter.id))
+          .returning()
+          .get() as OfferRow;
+
+        ledger.post({
+          type: "OFFER_HOLD_RELEASE",
+          referenceType: "OFFER",
+          referenceId: counter.id,
+          description: "Libération de la retenue de contre-offre refusée",
+          createdBy: buyerId,
+          lines: [
+            { account: userAmAvailable(counter.buyerId), amount: holdAm },
+            { account: userAmHeld(counter.buyerId), amount: -holdAm },
+          ],
+        });
+        ledger.post({
+          type: "FEE_CREDIT",
+          referenceType: "OFFER",
+          referenceId: counter.id,
+          description: "Crédit de frais de contre-offre refusée",
+          createdBy: buyerId,
+          lines: [
+            { account: PLATFORM_AM_REVENUE, amount: -creditAm },
+            { account: userAmAvailable(counter.buyerId), amount: creditAm },
+          ],
+        });
+
+        return {
+          offer: toDetail(db, updated),
+          hold_released_am: holdAm,
+          credited_am: creditAm,
+        };
+      });
     },
 
     withdraw(buyerId, offerId) {

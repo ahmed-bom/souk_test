@@ -167,6 +167,10 @@ export const CreateOfferSchema = Schema.Struct({
   amount_am: Schema.Number.check(Schema.isInt()),
 });
 
+export const CounterOfferSchema = Schema.Struct({
+  amount_am: Schema.Number.check(Schema.isInt()),
+});
+
 export const OfferListQuerySchema = Schema.Struct({
   role: Schema.optionalKey(Schema.Literals(["buyer", "seller", "admin"])),
   status: Schema.optionalKey(Schema.Literals(OFFER_STATUS_LABELS)),

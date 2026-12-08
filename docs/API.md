@@ -563,21 +563,21 @@ Response `201` with the order.
 ### `POST /api/v1/offers/:id/counter` — Seller
 
 Only the buyer's original buyer offer in `PENDING`, and only while the listing is `ACTIVE` or `PAUSED`. Body: `{ "amount_am": 45000 }`  
-The counter must be greater than the original offer and at most the current ask. Creates a counter offer valid for 24 hours. No new fee. The original becomes `COUNTERED`.
+The counter must be an integer greater than the original offer and at most the current ask. Creates a counter offer valid for 24 hours. No new fee is charged and the hold does not change. The original becomes `COUNTERED`. The counter row has `kind = "seller_counter"`, `parent_offer_id = :id`, and `fee_am = 0`.
 
-Response `201` with the counter offer.
+Response `201`: `{ "data": { "offer": { ...counter offer detail... } } }`.
 
 ### `POST /api/v1/offers/:id/counter-accept` — Buyer
 
-`:id` is the seller counter ID. Only a `PENDING` seller counter, including when the listing has expired. Contract price is `min(counter, current ask)`. Add only the positive difference between the contract price and the original offer to the hold; release any excess. If the buyer lacks available AM for the difference, returns `INSUFFICIENT_FUNDS` and keeps the counter pending. Creates a `FUNDED` order and closes the listing.
+`:id` is the seller counter ID. Only a `PENDING` seller counter, including when the listing has expired. The listing must be `ACTIVE`, `PAUSED`, or `EXPIRED`; `SOLD`/`REMOVED` -> `CONFLICT`. An expired or otherwise non-pending counter -> `CONFLICT`. Contract price is `min(counter, current ask)`. Add only the positive difference between the contract price and the original offer to the hold; release any excess. If the buyer lacks available AM for the difference, returns `INSUFFICIENT_FUNDS` and keeps the counter pending. Moves the contract price plus shipping from held to escrow, creates a `FUNDED` order, marks the counter `ACCEPTED`, marks the listing `SOLD`, and cancels every other pending buyer offer and pending seller counter with a 50% credit each and a released hold. The original stays `COUNTERED`.
 
-Response `201` with the order.
+Response `201`: `{ "data": { "order": { ...order... } } }`.
 
 ### `POST /api/v1/offers/:id/counter-reject` — Buyer
 
-`:id` is the seller counter ID. Only a `PENDING` seller counter. Releases the hold and credits 1 AM. The original remains `COUNTERED` and is terminal.
+`:id` is the seller counter ID. Only a `PENDING` seller counter. Releases the original hold and credits 1 AM. The counter becomes `REJECTED`; the original remains `COUNTERED` and is terminal. An expired or otherwise non-pending counter -> `CONFLICT`.
 
-Response `200`.
+Response `200`: `{ "data": { "offer": { ...counter offer detail... }, "hold_released_am": <original amount + shipping>, "credited_am": 100 } }`.
 
 ### `POST /api/v1/listings/:id/buy-now` — KYC
 
@@ -588,6 +588,27 @@ Response `201` with the order.
 ---
 
 ## 8. Orders
+
+Order object:
+
+```json
+{
+  "id": "...",
+  "listing_id": "...",
+  "offer_id": "...",
+  "buyer_id": "...",
+  "seller_id": "...",
+  "item_price_am": 45000,
+  "shipping_am": 3000,
+  "total_am": 48000,
+  "fee_am": 2000,
+  "status": "funded",
+  "ship_by_at": 1760355200000,
+  "created_at": 1760000000000
+}
+```
+
+`total_am = item_price_am + shipping_am`. `fee_am` is the original buyer-offer fee; accepting a counter or Buy Now never changes it. Ship-by is three business days after funding.
 
 ### `GET /api/v1/orders` — Auth
 

@@ -9,6 +9,7 @@ import { currentUser, requireAuth, requireKyc } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import {
+  CounterOfferSchema,
   CreateOfferSchema,
   decodeInput,
   OFFERS_DEFAULT_LIMIT,
@@ -85,6 +86,44 @@ export function registerOfferRoutes(app: Hono, deps: OfferRouteDeps): void {
     (c) => {
       const user = currentUser(c);
       return c.json({ data: offers.reject(user.id, c.req.param("id")) });
+    },
+  );
+
+  app.post(
+    "/api/v1/offers/:id/counter",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "offers.counter" }),
+    async (c) => {
+      const user = currentUser(c);
+      const input = decodeInput(CounterOfferSchema, await readJsonBody(c));
+      return c.json(
+        {
+          data: {
+            offer: offers.counter(user.id, c.req.param("id"), { amountAm: input.amount_am }),
+          },
+        },
+        201,
+      );
+    },
+  );
+
+  app.post(
+    "/api/v1/offers/:id/counter-accept",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "offers.counter_accept" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: { order: offers.acceptCounter(user.id, c.req.param("id")) } }, 201);
+    },
+  );
+
+  app.post(
+    "/api/v1/offers/:id/counter-reject",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "offers.counter_reject" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: offers.rejectCounter(user.id, c.req.param("id")) });
     },
   );
 }

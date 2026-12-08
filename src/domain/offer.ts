@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { appError } from "./errors.js";
 
 export const OFFER_TTL_MS = 48 * 60 * 60 * 1000;
+export const COUNTER_TTL_MS = 24 * 60 * 60 * 1000;
 export const LISTING_GRACE_MS = 24 * 60 * 60 * 1000;
 
 export const OFFER_STATUS_LABELS = [
@@ -79,6 +80,46 @@ export function validateOfferAmount(input: OfferAmountInput): void {
   ) {
     throw appError("VALIDATION_ERROR");
   }
+}
+
+export type CounterAmountInput = {
+  amountAm: number;
+  originalAmountAm: number;
+  askAm: number;
+};
+
+/**
+ * A seller counter must be an integer strictly above the original offer and at
+ * most the current ask. The buyer never pays more than the current ask.
+ */
+export function validateCounterAmount(input: CounterAmountInput): void {
+  if (
+    !Number.isSafeInteger(input.amountAm) ||
+    input.amountAm <= input.originalAmountAm ||
+    input.amountAm > input.askAm
+  ) {
+    throw appError("VALIDATION_ERROR");
+  }
+}
+
+/**
+ * A seller may counter a pending buyer offer only while the listing is live and
+ * has not passed its expiry. Expired listings keep their counters, but no new
+ * counter may be created.
+ */
+export function canCounterOnListing(
+  listing: { status: string; expiresAt: number },
+  now: number,
+): boolean {
+  return (listing.status === "ACTIVE" || listing.status === "PAUSED") && listing.expiresAt > now;
+}
+
+/**
+ * A counter survives the listing expiry, so the buyer may accept it while the
+ * listing is still live or already expired. A sold or removed listing is final.
+ */
+export function canAcceptCounterOnListing(status: string): boolean {
+  return status === "ACTIVE" || status === "PAUSED" || status === "EXPIRED";
 }
 
 /**

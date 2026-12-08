@@ -314,10 +314,11 @@
   Test gate: Integration tests for each path, exact ledger, forbidden actors, and double action.
   Evidence: `POST /api/v1/offers/:id/withdraw` and `/reject` (requireAuth, CSRF, UUID idempotency, no rate limit) settle one transaction: full `OFFER_HOLD_RELEASE` plus exact 1 AM `FEE_CREDIT`, status WITHDRAWN/REJECTED, `responded_at`, M5-02 detail response. Reject allows ACTIVE/PAUSED and EXPIRED inside the 24h grace; SOLD/REMOVED/past-grace/wrong-kind/non-pending -> CONFLICT; actor 403 and unknown 404. Expiry already ships in the M4-07 sweep (full hold + 2 AM credit) and is proven end-to-end here. 39 new tests green; full suite 1199 Vitest + 86 Playwright green; coverage exits 0 (global 96.66/95.25/100/96.62); `make check` green. Notifications for these events remain M7-01 per the task board; no notification/outbox rows added.
 
-- [ ] **M5-04 — Counters**
+- [x] **M5-04 — Counters**
   Owner: Backend · Depends: M5-03
   Acceptance: Seller counter greater than offer and at most ask; 24h expiry; supersedes original; no new fee; buyer acceptance uses contract price `min(counter, current ask)`, adds only the positive difference to the hold, and releases any excess; buyer reject or expiry releases hold and credits 1 AM; original becomes `COUNTERED`.
   Test gate: Integration tests for counter bounds, price match on acceptance, additional hold, excess release, insufficient funds for the difference, accept/reject/expire, and authz.
+  Evidence: `POST /offers/:id/counter` (seller-only, ACTIVE/PAUSED, integer `> offer` and `<= ask`, 24h, fee 0, parent COUNTERED, no money movement), `/counter-accept` (buyer-only, contract `min(counter, ask)`, `OFFER_HOLD_DIFFERENCE` add/release, escrow, funded order with parent fee and 3-business-day ship-by, SOLD, other pending rows cancelled with full hold release + 1 AM each), `/counter-reject` (parent hold release + 1 AM, counter REJECTED, parent terminal). Shared `order.service.ts` funded-order/cancellation helper introduced for M5-05/M5-06. Counter expiry remains in the M4-07 sweep. 69 new tests green; full suite 1268 Vitest + 86 Playwright green; coverage exits 0 (global 97.04/96.1/100/97; services branches 96.9); `make check` green. Notifications remain M7-01.
 
 - [ ] **M5-05 — Accept offer, price match, and auto-reject others**
   Owner: Backend · Depends: M5-04, M4-06
