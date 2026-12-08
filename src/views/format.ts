@@ -5,6 +5,25 @@ const DATE_TIME_FORMAT = new Intl.DateTimeFormat("fr-MA", {
   timeStyle: "short",
 });
 
+const DATE_FORMAT = new Intl.DateTimeFormat("fr-MA", {
+  dateStyle: "long",
+});
+
+const LISTING_CONDITION_LABELS: Record<string, string> = {
+  NEUF: "Neuf",
+  COMME_NEUF: "Comme neuf",
+  BON_ETAT: "Bon état",
+  USAGE: "Usagé",
+};
+
+const LISTING_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: "Active",
+  PAUSED: "En pause",
+  SOLD: "Vendue",
+  EXPIRED: "Expirée",
+  REMOVED: "Retirée",
+};
+
 const KYC_STATUS_LABELS: Record<UserKycStatus, string> = {
   NOT_SUBMITTED: "Non soumise",
   PENDING: "En attente",
@@ -14,6 +33,22 @@ const KYC_STATUS_LABELS: Record<UserKycStatus, string> = {
 
 export function formatDateTime(timestamp: number): string {
   return DATE_TIME_FORMAT.format(new Date(timestamp));
+}
+
+export function formatDate(timestamp: number): string {
+  return DATE_FORMAT.format(new Date(timestamp));
+}
+
+export function listingConditionLabel(condition: string): string {
+  return LISTING_CONDITION_LABELS[condition] ?? condition;
+}
+
+export function listingStatusLabel(status: string): string {
+  return LISTING_STATUS_LABELS[status] ?? status;
+}
+
+export function listingDurationLabel(days: number): string {
+  return `${days} jours`;
 }
 
 export function kycStatusLabel(status: UserKycStatus): string {

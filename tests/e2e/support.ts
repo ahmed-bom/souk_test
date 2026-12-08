@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { E2E_BASE_URL, E2E_USER_PASSWORD, KYC_DOCUMENT_PATH } from "./env.js";
+import { E2E_ADMIN_EMAIL, E2E_BASE_URL, E2E_USER_PASSWORD, KYC_DOCUMENT_PATH } from "./env.js";
 
 const origin = new URL(E2E_BASE_URL).origin;
 
@@ -156,8 +156,9 @@ export async function submitKyc(
 }
 
 /**
- * Sign in through the server-rendered login form. Callers assert the redirect
- * target because it depends on the role.
+ * Sign in through the server-rendered login form and wait for the role-specific
+ * post-login destination to settle. Without this wait a caller could navigate
+ * while the login redirect is still in flight, aborting the destination request.
  */
 export async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/connexion");
@@ -165,4 +166,8 @@ export async function login(page: Page, email: string, password: string): Promis
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe").fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
+
+  const destination = email === E2E_ADMIN_EMAIL ? /\/admin\/kyc(?:[?#]|$)/ : /\/kyc(?:[?#]|$)/;
+  await expect(page).toHaveURL(destination);
+  await expectPageShell(page);
 }

@@ -1,0 +1,173 @@
+import type { Hono } from "hono";
+import type { Config } from "../../config.js";
+import type { DbClient } from "../../db/client.js";
+import { isAppError } from "../../domain/errors.js";
+import { parseAmount } from "../../domain/money.js";
+import type { Clock } from "../../lib/clock.js";
+import { createCategoryService } from "../../services/category.service.js";
+import {
+  createListingService,
+  type ListingSearchQuery,
+  type ListingSort,
+} from "../../services/listing.service.js";
+import { ErrorPage } from "../../views/layout.js";
+import {
+  type BrowseFilters,
+  BrowsePage,
+  HomePage,
+  ListingDetailPage,
+} from "../../views/listings.js";
+
+export type ListingPagesDeps = {
+  config: Config;
+  client: DbClient;
+  clock: Clock;
+};
+
+const PAGE_SIZE = 20;
+const HOME_PAGE_SIZE = 8;
+const SORTS: readonly ListingSort[] = ["newest", "price_asc", "price_desc"];
+
+function parsePage(raw: string | undefined): number {
+  if (raw === undefined || !/^\d+$/.test(raw)) {
+    return 1;
+  }
+  const page = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
+}
+
+function parseSort(raw: string | undefined): ListingSort {
+  const match = SORTS.find((sort) => sort === raw);
+  return match ?? "newest";
+}
+
+function parseMinorFilter(raw: string): number | undefined {
+  if (raw.trim() === "") {
+    return undefined;
+  }
+  try {
+    return parseAmount(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+function browseHref(filters: BrowseFilters, page: number): string {
+  const params = new URLSearchParams();
+  if (filters.q !== "") {
+    params.set("q", filters.q);
+  }
+  if (filters.category !== "") {
+    params.set("category", filters.category);
+  }
+  if (filters.condition !== "") {
+    params.set("condition", filters.condition);
+  }
+  if (filters.city !== "") {
+    params.set("city", filters.city);
+  }
+  if (filters.min !== "") {
+    params.set("min", filters.min);
+  }
+  if (filters.max !== "") {
+    params.set("max", filters.max);
+  }
+  params.set("sort", filters.sort);
+  params.set("page", String(page));
+  return `/annonces?${params.toString()}`;
+}
+
+export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
+  const { config, client, clock } = deps;
+  const listings = createListingService({ client, clock, config });
+  const categories = createCategoryService(client);
+
+  app.get("/", (c) => {
+    return c.html(
+      <HomePage
+        user={c.get("user")}
+        demoMode={config.demoMode}
+        listings={listings.search({ sort: "newest", page: 1, limit: HOME_PAGE_SIZE })}
+      />,
+    );
+  });
+
+  app.get("/annonces", (c) => {
+    const filters: BrowseFilters = {
+      q: c.req.query("q") ?? "",
+      category: c.req.query("category") ?? "",
+      condition: c.req.query("condition") ?? "",
+      city: c.req.query("city") ?? "",
+      min: c.req.query("min") ?? "",
+      max: c.req.query("max") ?? "",
+      sort: parseSort(c.req.query("sort")),
+    };
+    const page = parsePage(c.req.query("page"));
+    const query: ListingSearchQuery = {
+      sort: filters.sort as ListingSort,
+      page,
+      limit: PAGE_SIZE,
+    };
+    const q = filters.q.trim();
+    if (q !== "") {
+      query.q = q;
+    }
+    const category = filters.category.trim();
+    if (category !== "") {
+      query.category = category;
+    }
+    const condition = filters.condition.trim();
+    if (condition !== "") {
+      query.condition = condition;
+    }
+    const city = filters.city.trim();
+    if (city !== "") {
+      query.city = city;
+    }
+    const min = parseMinorFilter(filters.min);
+    if (min !== undefined) {
+      query.min = min;
+    }
+    const max = parseMinorFilter(filters.max);
+    if (max !== undefined) {
+      query.max = max;
+    }
+
+    const result = listings.search(query);
+    const totalPages = Math.max(1, Math.ceil(result.total / result.limit));
+
+    return c.html(
+      <BrowsePage
+        user={c.get("user")}
+        demoMode={config.demoMode}
+        categories={categories.list()}
+        filters={filters}
+        listings={result}
+        previousHref={page > 1 ? browseHref(filters, page - 1) : null}
+        nextHref={page < totalPages ? browseHref(filters, page + 1) : null}
+      />,
+    );
+  });
+
+  app.get("/annonces/:id", (c) => {
+    try {
+      const listing = listings.getPublic(c.req.param("id"));
+      return c.html(
+        <ListingDetailPage user={c.get("user")} demoMode={config.demoMode} listing={listing} />,
+      );
+    } catch (error) {
+      if (isAppError(error) && error.code === "NOT_FOUND") {
+        return c.html(
+          <ErrorPage
+            title="Annonce introuvable"
+            message="Cette annonce n'existe pas ou n'est plus disponible."
+            user={c.get("user")}
+            demoMode={config.demoMode}
+          />,
+          404,
+        );
+      }
+      throw error;
+    }
+  });
+}

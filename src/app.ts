@@ -18,6 +18,8 @@ import { sessionMiddleware } from "./http/middleware/session.js";
 import { registerAdminPages } from "./http/pages/admin.pages.js";
 import { registerAuthPages } from "./http/pages/auth.pages.js";
 import { registerKycPages } from "./http/pages/kyc.pages.js";
+import { registerListingPages } from "./http/pages/listings.pages.js";
+import { registerSellerPages } from "./http/pages/seller.pages.js";
 import { registerWalletPages } from "./http/pages/wallet.pages.js";
 import { type Clock, createClock } from "./lib/clock.js";
 import { type Crypto, createCrypto } from "./lib/crypto.js";
@@ -133,6 +135,8 @@ export function createApp(options: CreateAppOptions): Hono {
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
   registerKycPages(app, { config, kyc, rateLimiter });
+  registerListingPages(app, { config, client, clock });
+  registerSellerPages(app, { config, client, clock, rateLimiter });
   registerAdminPages(app, { config, kyc });
   registerWalletPages(app, { config, wallet, rateLimiter, client, clock });
 

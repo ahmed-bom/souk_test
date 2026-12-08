@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M3 complete, M4 next  
+**Status:** Approved 2026-12-02; M0–M4 complete, M5 next  
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
 **Owners:** `Manager`, `Backend`, `Frontend`, `Deploy`, `Tester`
@@ -273,20 +273,23 @@
   Test gate: Time-travel tests for expiry, grace acceptance, grace rejection, offer expiry inside grace, counter survival past listing expiry, and double sweep.
   Evidence: `createListingSweepTasks` expires ACTIVE/PAUSED listings, clamps pending buyer offers to the 24h grace, and expires buyer offers (full hold release + 2 AM credit) and seller counters (full parent hold release + 1 AM credit) idempotently; the lazy sweep is wired into the request lifecycle per PLAN §7.5. Time-travel tests cover the exact boundary, clamping, own-48h expiry, grace expiry, counter survival, request-level sweep, double sweep, sum-zero and non-negative balances. `canCounter` excludes EXPIRED listings. The seller accept/reject-in-grace click-through is verified by M5-05, whose gate explicitly includes acceptance from an expired-within-grace listing, because the offer accept endpoint is an M5 deliverable.
 
-- [ ] **M4-08 — Public listing pages**
+- [x] **M4-08 — Public listing pages**
   Owner: Frontend · Depends: M4-03, M4-04
   Acceptance: Home listing grid, browse page with filters, listing detail with gallery, seller card, price block, minimum, shipping, offer count, price-drop indicator, and Buy Now/offer entry points. French copy. Responsive.
   Test gate: Playwright tests for browse, filters, detail, image gallery, empty state, and mobile layout.
+  Evidence: `/` recent-listing grid, `/annonces` with the full French filter set (URL-reflected, history-safe, paginated, empty state), `/annonces/:id` with gallery, seller card, price block, minimum/shipping, offer count, price-drop indicator, anonymous login-gated offer/Buy Now entry points, min-equals-ask Buy Now direction, and a French 404; stored XSS renders as text. E2E covers both projects with no console/network failures and no overflow at 390 px; visible and verified at 768/1440 too.
 
-- [ ] **M4-09 — Seller listing pages**
+- [x] **M4-09 — Seller listing pages**
   Owner: Frontend · Depends: M4-05
   Acceptance: Seller dashboard listing table, create form, edit form, image upload with preview, pause/resume, remove confirmation, fee previews, and KYC gate messaging.
   Test gate: Playwright tests for create, edit fee, pause/resume, remove, and validation.
+  Evidence: KYC-gated `/vendre` + `/vendre/annonces` table with French statuses and actions; multipart create form with CSRF/idempotency, 2 AM preview, image upload and no-JS flow; prefilled edit form with 2 AM material fee, free edits, explicit minimum re-validation, image add/delete with last-image protection; pause/resume; removal confirmation with the 2/10 AM quote from `getRemovalQuote`; French success/error alerts. Client-side preview/fee calculator remain M8-10; server-rendered images are the preview.
 
-- [ ] **M4-10 — M4 test suite and gate**
+- [x] **M4-10 — M4 test suite and gate**
   Owner: Tester · Depends: M4-01 through M4-09
   Acceptance: Listing lifecycle, upload, search, price-drop, expiry, and authz tests pass.
   Test gate: `make check`; manager review; commit `feat: add listings, images, categories, and price drops`; tag `v0.4.0`.
+  Evidence: 1082 Vitest tests and 86 Playwright tests green (`make check`), E2E repeated green; coverage exits 0 (global 96.50/95.27/100/96.45; domain 98.83/97.29/100/98.81; services 97.47/96.01/100/97.44); security suite 102 tests; no `.skip`/`.only`/`todo`, no domain/service/db mocks, thresholds unchanged; login helper now waits for the post-login redirect, removing the `ERR_ABORTED` flake. Tester recommended PASS; Manager reviewed the diff, ownership and file boundaries. Accepted risks: signed-in listing-detail offer/Buy Now links point to future M5-07 routes; client preview/fee calculator deferred to M8-10; `kyc.service.ts` per-file branches below 95% while the enforced services group passes. Tester + Manager signed M4 on 2026-12-08.
 
 ---
 
@@ -710,7 +713,7 @@
 | M1 Domain and ledger | Done | Tester + Manager, 2026-12-02 |
 | M2 Auth and KYC | Done | Tester + Manager, 2026-12-07 |
 | M3 Wallet | Done | Tester + Manager, 2026-12-07 |
-| M4 Listings | Not started | — |
+| M4 Listings | Done | Tester + Manager, 2026-12-08 |
 | M5 Offers | Not started | — |
 | M6 Orders | Not started | — |
 | M7 Admin and demo | Not started | — |

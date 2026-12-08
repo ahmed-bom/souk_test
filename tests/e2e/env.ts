@@ -50,3 +50,69 @@ export const E2E_WALLET_NON_KYC_EMAIL = "wallet-non-kyc@souk.test";
 export const KYC_DOCUMENT_PATH = fileURLToPath(
   new URL("../fixtures/kyc-document.jpg", import.meta.url),
 );
+
+export const LISTING_IMAGE_PATH = fileURLToPath(
+  new URL("../fixtures/listing-image.jpg", import.meta.url),
+);
+
+// M4-08/M4-09 listing fixtures. Read-only public fixtures are shared; every
+// mutating seller flow gets one seller and one listing set per Playwright
+// project so chromium and mobile cannot race on the same rows or balances.
+export const E2E_LISTING_PASSWORD = "Demo1234!";
+export const E2E_LISTING_NON_KYC_EMAIL = "vendeur-non-kyc@souk.test";
+export const E2E_LISTING_INSUFFICIENT_EMAIL = "vendeur-sans-am@souk.test";
+
+export const E2E_LISTING_PROJECTS = ["chromium", "mobile"] as const;
+export type E2EListingProject = (typeof E2E_LISTING_PROJECTS)[number];
+
+export const E2E_LISTING_SELLER_EMAILS = {
+  chromium: "vendeur-annonces-chromium@souk.test",
+  mobile: "vendeur-annonces-mobile@souk.test",
+} as const;
+
+export const E2E_LISTING_SELLER_NAMES = {
+  chromium: "Vendeur Chromium",
+  mobile: "Vendeur Mobile",
+} as const;
+
+export function e2eListingProject(projectName: string): E2EListingProject {
+  if (projectName === "chromium" || projectName === "mobile") {
+    return projectName;
+  }
+  throw new Error(`Unknown Playwright project for listing fixtures: ${projectName}`);
+}
+
+export function listingSellerEmail(projectName: string): string {
+  return E2E_LISTING_SELLER_EMAILS[e2eListingProject(projectName)];
+}
+
+export function listingSellerName(projectName: string): string {
+  return E2E_LISTING_SELLER_NAMES[e2eListingProject(projectName)];
+}
+
+export function listingFixtureId(slug: string, projectName: string): string {
+  return `e2e-${slug}-${e2eListingProject(projectName)}`;
+}
+
+export function listingFixtureTitle(label: string, projectName: string): string {
+  return `${label} — ${listingSellerName(projectName)}`;
+}
+
+// Public, read-only fixtures.
+export const E2E_PUBLIC_SELLER_EMAIL = "vendeur-public@souk.test";
+export const E2E_PUBLIC_SELLER_NAME = "Amina Vendeuse";
+export const E2E_PUBLIC_BUYER_EMAIL = "acheteur-public@souk.test";
+
+export const E2E_LISTING_HOME_ID = "e2e-public-home";
+export const E2E_LISTING_HOME_TITLE = "Tapis berbère ancien";
+
+export const E2E_LISTING_PRICE_DROP_ID = "e2e-public-price-drop";
+export const E2E_LISTING_PRICE_DROP_TITLE = "Sac en cuir de Fès";
+
+export const E2E_LISTING_MIN_EQUALS_ASK_ID = "e2e-public-min-equals-ask";
+export const E2E_LISTING_MIN_EQUALS_ASK_TITLE = "Lampe artisanale en laiton";
+
+export const E2E_LISTING_XSS_ID = "e2e-public-xss";
+export const E2E_LISTING_XSS_TITLE = "Chaise <script>alert(1)</script> ancienne";
+export const E2E_LISTING_XSS_DESCRIPTION =
+  "Belle chaise <script>alert(1)</script> à restaurer, bois massif.";

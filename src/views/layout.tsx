@@ -31,6 +31,12 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, children }) => 
           </a>
           <nav aria-label="Navigation principale">
             <ul class="nav-list">
+              <li>
+                <a href="/annonces">Explorer</a>
+              </li>
+              <li>
+                <a href="/vendre">Vendre</a>
+              </li>
               {user === null ? (
                 <>
                   <li>

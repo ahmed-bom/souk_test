@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { auditLog, ledgerTransactions, listings, offers, orders } from "../../src/db/schema.js";
 import { seedDatabase } from "../../src/db/seed.js";
+import { AppError, type ErrorCode } from "../../src/domain/errors.js";
+import { createListingService } from "../../src/services/listing.service.js";
 import {
   type AuthSessionCookies,
   countRows,
@@ -41,6 +43,8 @@ import {
 //   releases the full hold backing a cancelled buyer offer or a cancelled counter's
 //   parent offer, credits 1 AM per cancelled row from platform revenue to the buyer,
 //   and leaves COUNTERED parents terminal. Orders block removal with no state change.
+// - ListingService.getRemovalQuote applies the same owner/status/order guards as remove
+//   and returns the exact fee and pending cancellation count without mutating data.
 // - Admin remove allows ACTIVE/PAUSED/EXPIRED, takes a trimmed 3..500 reason, charges
 //   the seller nothing, applies the same cancellations/credits, sets removal_reason,
 //   and writes an audit_log row.
@@ -1000,6 +1004,172 @@ describe("POST /api/v1/listings/:id/resume", () => {
     expect(replay.status).toBe(200);
     expect(await replay.json()).toEqual(firstBody);
     expect(readListing(listing.id)?.status).toBe("ACTIVE");
+  });
+});
+
+function listingService() {
+  return createListingService({
+    client: harness.client,
+    clock: harness.clock,
+    config: harness.config,
+    crypto: harness.crypto,
+  });
+}
+
+function expectServiceAppError(run: () => unknown, code: ErrorCode): AppError {
+  let thrown: unknown;
+  try {
+    run();
+  } catch (error) {
+    thrown = error;
+  }
+  expect(thrown).toBeInstanceOf(AppError);
+  if (!(thrown instanceof AppError)) {
+    throw new Error("Expected an AppError");
+  }
+  expect(thrown.code).toBe(code);
+  return thrown;
+}
+
+describe("ListingService.getRemovalQuote", () => {
+  it("returns NOT_FOUND (404) for an unknown listing", () => {
+    expectServiceAppError(
+      () => listingService().getRemovalQuote(seller.id, "listing_missing"),
+      "NOT_FOUND",
+    );
+  });
+
+  it("returns FORBIDDEN (403) for a non-owner without changing the listing", () => {
+    const listing = addListing();
+    const otherSeller = createKycUser(harness.client, {
+      email: `${nextId("quote-other-seller")}@example.com`,
+    });
+    const before = readListing(listing.id);
+
+    expectServiceAppError(
+      () => listingService().getRemovalQuote(otherSeller.id, listing.id),
+      "FORBIDDEN",
+    );
+
+    expect(readListing(listing.id)).toEqual(before);
+  });
+
+  it("returns CONFLICT (409) for a SOLD listing", () => {
+    const listing = addListing({ status: "SOLD" });
+
+    expectServiceAppError(
+      () => listingService().getRemovalQuote(seller.id, listing.id),
+      "CONFLICT",
+    );
+    expect(readListing(listing.id)?.status).toBe("SOLD");
+  });
+
+  it("returns CONFLICT (409) when any order row blocks removal", () => {
+    const listing = addListing();
+    insertOrderRow(listing);
+    const before = readListing(listing.id);
+
+    expectServiceAppError(
+      () => listingService().getRemovalQuote(seller.id, listing.id),
+      "CONFLICT",
+    );
+
+    expect(readListing(listing.id)).toEqual(before);
+  });
+
+  it("quotes 2 AM with no pending offers and does not mutate state", () => {
+    const listing = addListing();
+    const service = listingService();
+    const listingBefore = readListing(listing.id);
+    const ledgerBefore = countRows(harness.client, "ledger_transactions");
+
+    expect(service.getRemovalQuote(seller.id, listing.id)).toEqual({
+      fee_am: REMOVAL_FEE_NO_PENDING,
+      cancelled_offer_count: 0,
+    });
+    expect(service.getRemovalQuote(seller.id, listing.id)).toEqual({
+      fee_am: REMOVAL_FEE_NO_PENDING,
+      cancelled_offer_count: 0,
+    });
+
+    expect(readListing(listing.id)).toEqual(listingBefore);
+    expect(readOffers(listing.id)).toEqual([]);
+    expect(countRows(harness.client, "ledger_transactions")).toBe(ledgerBefore);
+  });
+
+  it("quotes 10 AM and counts every pending buyer offer", () => {
+    const listing = addListing();
+    const first = createHeldBuyerOffer(listing);
+    const second = createHeldBuyerOffer(listing);
+    const service = listingService();
+    const offersBefore = readOffers(listing.id);
+    const ledgerBefore = countRows(harness.client, "ledger_transactions");
+    const firstHoldBefore = balances(first.buyer.id);
+    const secondHoldBefore = balances(second.buyer.id);
+
+    expect(service.getRemovalQuote(seller.id, listing.id)).toEqual({
+      fee_am: REMOVAL_FEE_PENDING,
+      cancelled_offer_count: 2,
+    });
+
+    expect(readOffers(listing.id)).toEqual(offersBefore);
+    expect(balances(first.buyer.id)).toEqual(firstHoldBefore);
+    expect(balances(second.buyer.id)).toEqual(secondHoldBefore);
+    expect(countRows(harness.client, "ledger_transactions")).toBe(ledgerBefore);
+  });
+
+  it("quotes 10 AM for a pending seller counter", () => {
+    const listing = addListing();
+    const { offer: parent } = createHeldBuyerOffer(listing);
+    const counter = createPendingSellerCounter(listing, parent);
+    const offersBefore = readOffers(listing.id);
+
+    expect(listingService().getRemovalQuote(seller.id, listing.id)).toEqual({
+      fee_am: REMOVAL_FEE_PENDING,
+      cancelled_offer_count: 1,
+    });
+
+    expect(readOffers(listing.id)).toEqual(offersBefore);
+    expect(readOffers(listing.id)).toContainEqual(
+      expect.objectContaining({ id: parent.id, status: "COUNTERED" }),
+    );
+    expect(readOffers(listing.id)).toContainEqual(
+      expect.objectContaining({ id: counter.id, status: "PENDING" }),
+    );
+  });
+
+  it("counts mixed pending buyer offers and counters and ignores rejected offers", () => {
+    const listing = addListing();
+    const simple = createHeldBuyerOffer(listing);
+    const { offer: parent } = createHeldBuyerOffer(listing);
+    const counter = createPendingSellerCounter(listing, parent);
+    const rejected = createOffer(harness.client, {
+      listing,
+      buyer: createFundedBuyer(),
+      status: "REJECTED",
+    });
+    const offersBefore = readOffers(listing.id);
+    const ledgerBefore = countRows(harness.client, "ledger_transactions");
+
+    expect(listingService().getRemovalQuote(seller.id, listing.id)).toEqual({
+      fee_am: REMOVAL_FEE_PENDING,
+      cancelled_offer_count: 2,
+    });
+
+    expect(readOffers(listing.id)).toEqual(offersBefore);
+    expect(readOffers(listing.id)).toContainEqual(
+      expect.objectContaining({ id: simple.offer.id, status: "PENDING" }),
+    );
+    expect(readOffers(listing.id)).toContainEqual(
+      expect.objectContaining({ id: parent.id, status: "COUNTERED" }),
+    );
+    expect(readOffers(listing.id)).toContainEqual(
+      expect.objectContaining({ id: counter.id, status: "PENDING" }),
+    );
+    expect(readOffers(listing.id)).toContainEqual(
+      expect.objectContaining({ id: rejected.id, status: "REJECTED" }),
+    );
+    expect(countRows(harness.client, "ledger_transactions")).toBe(ledgerBefore);
   });
 });
 

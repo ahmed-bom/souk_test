@@ -177,6 +177,11 @@ export type ListingRemovalResult = {
   transaction_id: string;
 };
 
+export type ListingRemovalQuote = {
+  fee_am: number;
+  cancelled_offer_count: number;
+};
+
 export type ListingAdminRemovalResult = {
   listing: ListingDetail;
   cancelled_offer_count: number;
@@ -205,6 +210,7 @@ export type ListingService = {
   applyPaidOffer(listingId: string): { ask_am: number; offer_count: number };
   pause(ownerId: string, listingId: string): ListingDetail;
   resume(ownerId: string, listingId: string): ListingDetail;
+  getRemovalQuote(ownerId: string, listingId: string): ListingRemovalQuote;
   remove(ownerId: string, listingId: string): ListingRemovalResult;
   adminRemove(adminId: string, listingId: string, reason: string): ListingAdminRemovalResult;
   search(query: ListingSearchQuery): ListingListPage;
@@ -859,6 +865,22 @@ export function createListingService({
         .where(eq(listings.id, listing.id))
         .run();
       return detailOrThrow(listing.id);
+    },
+
+    getRemovalQuote(ownerId, listingId) {
+      const listing = requireListing(listingId);
+      if (listing.sellerId !== ownerId) {
+        throw appError("FORBIDDEN");
+      }
+      if (!canSellerRemove(listing.status as ListingStatus, hasOrder(listing.id))) {
+        throw appError("CONFLICT");
+      }
+
+      const cancellations = pendingCancellations(listing.id);
+      return {
+        fee_am: removalFeeAm(cancellations.length > 0),
+        cancelled_offer_count: cancellations.length,
+      };
     },
 
     remove(ownerId, listingId) {

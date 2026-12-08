@@ -538,6 +538,377 @@ tbody tr:last-child td {
   min-width: 0;
 }
 
+.hero {
+  margin-bottom: 32px;
+}
+
+.listing-section {
+  margin-top: 8px;
+}
+
+.listing-more {
+  margin-top: 24px;
+}
+
+.listing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.listing-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.listing-card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.listing-card-link:hover {
+  color: inherit;
+}
+
+.listing-card-image,
+.listing-image-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--border);
+}
+
+.listing-card-image {
+  object-fit: cover;
+}
+
+.listing-card-body {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+}
+
+.listing-card-title {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.listing-price {
+  margin: 0;
+  color: var(--primary-dark);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.listing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.listing-meta .listing-city::before {
+  content: "· ";
+}
+
+.filter-panel {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+}
+
+.filter-submit .button {
+  width: 100%;
+}
+
+.result-count {
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.breadcrumb {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.listing-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.listing-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.gallery-item {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.gallery-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.listing-description {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.price-block,
+.seller-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.seller-card {
+  margin-top: 16px;
+}
+
+.price-ask {
+  margin: 0 0 8px;
+  color: var(--primary-dark);
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.price-drop {
+  margin: 0 0 16px;
+  color: var(--secondary);
+  font-weight: 700;
+}
+
+.price-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.price-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.price-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.price-row dt {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.price-row dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.offer-actions .button {
+  flex: 1 1 180px;
+}
+
+.offer-notice {
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border-left: 4px solid var(--secondary);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.seller-name {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.seller-rating {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.listing-form-card {
+  max-width: 760px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.checkbox-field label {
+  font-weight: 600;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  margin-top: 4px;
+  accent-color: var(--primary-dark);
+}
+
+.fee-line {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.image-tile {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+
+.image-tile img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.image-tile figcaption {
+  padding: 8px 12px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.image-tile form {
+  padding: 8px 12px 12px;
+}
+
+.inline-form {
+  display: inline;
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.listing-table-city {
+  margin: 2px 0 0;
+}
+
+.button-compact {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.badge-listing-active {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.badge-listing-paused {
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.badge-listing-sold {
+  border-color: var(--secondary);
+  color: var(--secondary);
+}
+
+.badge-listing-expired {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.badge-listing-removed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+@media (min-width: 600px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 768px) {
   .container {
     padding-inline: 24px;
@@ -551,6 +922,18 @@ tbody tr:last-child td {
   .card {
     padding: 32px;
   }
+
+  .filter-panel {
+    padding: 24px;
+  }
+
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 900px) {
@@ -561,6 +944,11 @@ tbody tr:last-child td {
 
   .details dd {
     margin-bottom: 0;
+  }
+
+  .listing-detail {
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    align-items: start;
   }
 }
 
