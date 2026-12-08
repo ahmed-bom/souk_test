@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
-import { type DbClient, withTransaction } from "../db/client.js";
+import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
 import { listings, offers } from "../db/schema.js";
 import { appError } from "../domain/errors.js";
-import { FEE_AM } from "../domain/fees.js";
+import { FEE_AM, feeCreditAm } from "../domain/fees.js";
 import type { LedgerAccountRef } from "../domain/ledger.js";
 import {
   applyPaidOfferPriceDrop,
@@ -10,6 +10,7 @@ import {
   type ListingStatus,
 } from "../domain/listing.js";
 import {
+  canRejectBuyerOffer,
   decodeListingSnapshot,
   encodeListingSnapshot,
   OFFER_TTL_MS,
@@ -92,10 +93,18 @@ export type OfferDetail = OfferListItem & {
   listing: OfferListingSnapshot;
 };
 
+export type OfferActionDto = {
+  offer: OfferDetail;
+  hold_released_am: number;
+  credited_am: number;
+};
+
 export type OfferService = {
   create(buyerId: string, listingId: string, input: CreateOfferInput): OfferCreateDto;
   list(viewer: OfferViewer, query: OfferListQuery): OfferListPage;
   get(viewer: OfferViewer, offerId: string): OfferDetail;
+  withdraw(buyerId: string, offerId: string): OfferActionDto;
+  reject(sellerId: string, offerId: string): OfferActionDto;
 };
 
 export type CreateOfferServiceOptions = {
@@ -142,12 +151,121 @@ function toListItem(row: OfferRow, counterOfferId: string | null): OfferListItem
   };
 }
 
+function counterOfferIdFor(db: SoukDb, row: OfferRow): string | null {
+  if (row.kind !== "BUYER_OFFER") {
+    return null;
+  }
+  const child = db
+    .select({ id: offers.id })
+    .from(offers)
+    .where(and(eq(offers.parentOfferId, row.id), eq(offers.kind, "SELLER_COUNTER")))
+    .orderBy(desc(offers.createdAt), desc(offers.id))
+    .limit(1)
+    .get();
+  return child?.id ?? null;
+}
+
+function toDetail(db: SoukDb, row: OfferRow): OfferDetail {
+  return {
+    ...toListItem(row, counterOfferIdFor(db, row)),
+    buyer_id: row.buyerId,
+    seller_id: row.sellerId,
+    parent_offer_id: row.parentOfferId,
+    responded_at: row.respondedAt,
+    listing: decodeListingSnapshot(row.listingSnapshotJson),
+  };
+}
+
 export function createOfferService({
   client,
   clock,
   crypto,
 }: CreateOfferServiceOptions): OfferService {
   const ledger = createLedgerService(client);
+
+  function settleBuyerOffer(
+    actorId: string,
+    offerId: string,
+    action: "withdraw" | "reject",
+  ): OfferActionDto {
+    const now = clock.now();
+
+    return withTransaction(client, (db) => {
+      const row = db.select().from(offers).where(eq(offers.id, offerId)).get();
+      if (row === undefined) {
+        throw appError("NOT_FOUND");
+      }
+      if (action === "withdraw" ? row.buyerId !== actorId : row.sellerId !== actorId) {
+        throw appError("FORBIDDEN");
+      }
+      if (row.kind !== "BUYER_OFFER" || row.status !== "PENDING") {
+        throw appError("CONFLICT");
+      }
+      if (action === "reject") {
+        const listing = db
+          .select({ status: listings.status, expiresAt: listings.expiresAt })
+          .from(listings)
+          .where(eq(listings.id, row.listingId))
+          .get();
+        if (listing === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (!canRejectBuyerOffer(listing, now)) {
+          throw appError("CONFLICT");
+        }
+      }
+
+      const holdAm = row.amountAm + row.shippingAm;
+      const creditAm = feeCreditAm(
+        action === "withdraw" ? "BUYER_WITHDRAW_OFFER" : "SELLER_REJECT_OFFER",
+      );
+
+      const updated = db
+        .update(offers)
+        .set({
+          status: action === "withdraw" ? "WITHDRAWN" : "REJECTED",
+          respondedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(offers.id, row.id))
+        .returning()
+        .get();
+      if (updated === undefined) {
+        throw appError("INTERNAL_ERROR");
+      }
+
+      ledger.post({
+        type: "OFFER_HOLD_RELEASE",
+        referenceType: "OFFER",
+        referenceId: row.id,
+        description:
+          action === "withdraw"
+            ? "Libération de la retenue d'offre retirée"
+            : "Libération de la retenue d'offre refusée",
+        createdBy: actorId,
+        lines: [
+          { account: userAmAvailable(row.buyerId), amount: holdAm },
+          { account: userAmHeld(row.buyerId), amount: -holdAm },
+        ],
+      });
+      ledger.post({
+        type: "FEE_CREDIT",
+        referenceType: "OFFER",
+        referenceId: row.id,
+        description:
+          action === "withdraw"
+            ? "Crédit de frais d'offre retirée"
+            : "Crédit de frais d'offre refusée",
+        createdBy: actorId,
+        lines: [
+          { account: PLATFORM_AM_REVENUE, amount: -creditAm },
+          { account: userAmAvailable(row.buyerId), amount: creditAm },
+        ],
+      });
+
+      return { offer: toDetail(db, updated), hold_released_am: holdAm, credited_am: creditAm };
+    });
+  }
 
   return {
     create(buyerId, listingId, input) {
@@ -368,27 +486,15 @@ export function createOfferService({
       if (viewer.role !== "ADMIN" && row.buyerId !== viewer.id && row.sellerId !== viewer.id) {
         throw appError("FORBIDDEN");
       }
+      return toDetail(client.db, row);
+    },
 
-      let counterOfferId: string | null = null;
-      if (row.kind === "BUYER_OFFER") {
-        const child = client.db
-          .select({ id: offers.id })
-          .from(offers)
-          .where(and(eq(offers.parentOfferId, row.id), eq(offers.kind, "SELLER_COUNTER")))
-          .orderBy(desc(offers.createdAt), desc(offers.id))
-          .limit(1)
-          .get();
-        counterOfferId = child?.id ?? null;
-      }
+    withdraw(buyerId, offerId) {
+      return settleBuyerOffer(buyerId, offerId, "withdraw");
+    },
 
-      return {
-        ...toListItem(row, counterOfferId),
-        buyer_id: row.buyerId,
-        seller_id: row.sellerId,
-        parent_offer_id: row.parentOfferId,
-        responded_at: row.respondedAt,
-        listing: decodeListingSnapshot(row.listingSnapshotJson),
-      };
+    reject(sellerId, offerId) {
+      return settleBuyerOffer(sellerId, offerId, "reject");
     },
   };
 }

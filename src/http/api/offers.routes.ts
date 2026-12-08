@@ -67,4 +67,24 @@ export function registerOfferRoutes(app: Hono, deps: OfferRouteDeps): void {
       );
     },
   );
+
+  app.post(
+    "/api/v1/offers/:id/withdraw",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "offers.withdraw" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: offers.withdraw(user.id, c.req.param("id")) });
+    },
+  );
+
+  app.post(
+    "/api/v1/offers/:id/reject",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "offers.reject" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: offers.reject(user.id, c.req.param("id")) });
+    },
+  );
 }

@@ -544,11 +544,15 @@ Buyer, seller, or admin only. Response `200` with `{ "data": { "offer": { ... } 
 
 ### `POST /api/v1/offers/:id/withdraw` — Buyer
 
-Only the buyer's original buyer offer in `PENDING`. Releases the hold and credits 1 AM. Response `200`.
+Only the buyer's original buyer offer in `PENDING`. Releases the full hold and credits 1 AM from platform revenue. No rate limit; `Idempotency-Key` required. Unknown id -> `NOT_FOUND`; wrong actor -> `FORBIDDEN`; a seller counter or a non-pending offer -> `CONFLICT`.
+
+Response `200`: `{ "data": { "offer": { ...offer detail... }, "hold_released_am": <amount + shipping>, "credited_am": 100 } }`.
 
 ### `POST /api/v1/offers/:id/reject` — Seller
 
-Only the buyer's original buyer offer in `PENDING`. The listing may be `ACTIVE`, `PAUSED`, or `EXPIRED` inside the grace window. Releases the hold and credits 1 AM. A seller counter is rejected by the buyer with `counter-reject`. Response `200`.
+Only the seller's original buyer offer in `PENDING`. The listing may be `ACTIVE`, `PAUSED`, or `EXPIRED` inside the 24-hour grace. Releases the full hold and credits 1 AM from platform revenue. No rate limit; `Idempotency-Key` required. A seller counter is rejected by the buyer with `counter-reject`. Unknown id -> `NOT_FOUND`; wrong actor -> `FORBIDDEN`; wrong kind or a non-pending offer -> `CONFLICT`.
+
+Response `200`: `{ "data": { "offer": { ...offer detail... }, "hold_released_am": <amount + shipping>, "credited_am": 100 } }`.
 
 ### `POST /api/v1/offers/:id/accept` — Seller
 

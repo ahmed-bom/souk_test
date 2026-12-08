@@ -308,10 +308,11 @@
   Test gate: Integration tests for roles, pagination, filters, and IDOR.
   Evidence: `offer.service.ts` `list`/`get` with buyer/seller/admin scoping (omitted role = own buyer-or-seller rows; non-admin `role=admin` forbidden), lowercase status/kind labels, newest-first pagination, snapshot-derived listing title, counter child link, and exact detail snapshot. `GET /api/v1/offers` + `GET /api/v1/offers/:id` wired with `requireAuth`; unknown 404, non-party 403. 43 new tests green (34 integration + 9 security); full suite 1160 Vitest + 86 Playwright green; coverage exits 0 (global 96.75/95.35/100/96.71); `make check` green.
 
-- [ ] **M5-03 — Offer withdraw, reject, and expire**
+- [x] **M5-03 — Offer withdraw, reject, and expire**
   Owner: Backend · Depends: M5-01
   Acceptance: Buyer withdraw: hold released, 1 AM credit. Seller reject: hold released, 1 AM credit. Expiry: hold released, 2 AM credit. Notifications.
   Test gate: Integration tests for each path, exact ledger, forbidden actors, and double action.
+  Evidence: `POST /api/v1/offers/:id/withdraw` and `/reject` (requireAuth, CSRF, UUID idempotency, no rate limit) settle one transaction: full `OFFER_HOLD_RELEASE` plus exact 1 AM `FEE_CREDIT`, status WITHDRAWN/REJECTED, `responded_at`, M5-02 detail response. Reject allows ACTIVE/PAUSED and EXPIRED inside the 24h grace; SOLD/REMOVED/past-grace/wrong-kind/non-pending -> CONFLICT; actor 403 and unknown 404. Expiry already ships in the M4-07 sweep (full hold + 2 AM credit) and is proven end-to-end here. 39 new tests green; full suite 1199 Vitest + 86 Playwright green; coverage exits 0 (global 96.66/95.25/100/96.62); `make check` green. Notifications for these events remain M7-01 per the task board; no notification/outbox rows added.
 
 - [ ] **M5-04 — Counters**
   Owner: Backend · Depends: M5-03

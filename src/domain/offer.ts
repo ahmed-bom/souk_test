@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { appError } from "./errors.js";
 
 export const OFFER_TTL_MS = 48 * 60 * 60 * 1000;
+export const LISTING_GRACE_MS = 24 * 60 * 60 * 1000;
 
 export const OFFER_STATUS_LABELS = [
   "pending",
@@ -43,6 +44,21 @@ export function offerStatusLabel(status: string): OfferStatusLabel {
 
 export function offerKindLabel(kind: string): OfferKindLabel {
   return kind.toLowerCase() as OfferKindLabel;
+}
+
+/**
+ * A seller may reject a pending buyer offer while the listing is live, or after
+ * it expires but still inside the 24-hour grace window.
+ */
+export function canRejectBuyerOffer(
+  listing: { status: string; expiresAt: number },
+  now: number,
+): boolean {
+  return (
+    listing.status === "ACTIVE" ||
+    listing.status === "PAUSED" ||
+    (listing.status === "EXPIRED" && now <= listing.expiresAt + LISTING_GRACE_MS)
+  );
 }
 
 export type OfferAmountInput = {
