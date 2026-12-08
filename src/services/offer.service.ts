@@ -11,6 +11,7 @@ import {
 } from "../domain/listing.js";
 import {
   COUNTER_TTL_MS,
+  canAcceptBuyerOffer,
   canAcceptCounterOnListing,
   canCounterOnListing,
   canRejectBuyerOffer,
@@ -117,6 +118,7 @@ export type OfferService = {
   get(viewer: OfferViewer, offerId: string): OfferDetail;
   withdraw(buyerId: string, offerId: string): OfferActionDto;
   reject(sellerId: string, offerId: string): OfferActionDto;
+  accept(sellerId: string, offerId: string): OrderDto;
   counter(sellerId: string, offerId: string, input: CreateOfferInput): OfferDetail;
   acceptCounter(buyerId: string, counterId: string): OrderDto;
   rejectCounter(buyerId: string, counterId: string): OfferActionDto;
@@ -551,6 +553,85 @@ export function createOfferService({
           .get() as OfferRow;
 
         return toDetail(db, counter);
+      });
+    },
+
+    accept(sellerId, offerId) {
+      const now = clock.now();
+
+      return withTransaction(client, (db) => {
+        const offer = db.select().from(offers).where(eq(offers.id, offerId)).get();
+        if (offer === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (offer.sellerId !== sellerId) {
+          throw appError("FORBIDDEN");
+        }
+        if (offer.kind !== "BUYER_OFFER" || offer.status !== "PENDING") {
+          throw appError("CONFLICT");
+        }
+
+        const listing = db
+          .select()
+          .from(listings)
+          .where(eq(listings.id, offer.listingId))
+          .get() as typeof listings.$inferSelect;
+        if (!canAcceptBuyerOffer(listing, now)) {
+          throw appError("CONFLICT");
+        }
+
+        const contractAm = Math.min(offer.amountAm, listing.askAm);
+        const shippingAm = offer.shippingAm;
+        const targetHoldAm = contractAm + shippingAm;
+        const releaseAm = offer.amountAm + shippingAm - targetHoldAm;
+        if (releaseAm > 0) {
+          ledger.post({
+            type: "OFFER_HOLD_DIFFERENCE",
+            referenceType: "OFFER",
+            referenceId: offer.id,
+            description: "Libération du surplus de retenue d'offre acceptée",
+            createdBy: sellerId,
+            lines: [
+              { account: userAmAvailable(offer.buyerId), amount: releaseAm },
+              { account: userAmHeld(offer.buyerId), amount: -releaseAm },
+            ],
+          });
+        }
+
+        ledger.post({
+          type: "OFFER_HOLD_TO_ESCROW",
+          referenceType: "OFFER",
+          referenceId: offer.id,
+          description: "Retenue d'offre acceptée vers le séquestre",
+          createdBy: sellerId,
+          lines: [
+            { account: userAmHeld(offer.buyerId), amount: -targetHoldAm },
+            { account: PLATFORM_AM_ESCROW, amount: targetHoldAm },
+          ],
+        });
+
+        const order = insertFundedOrder(db, crypto, {
+          listingId: listing.id,
+          offerId: offer.id,
+          buyerId: offer.buyerId,
+          sellerId: offer.sellerId,
+          itemPriceAm: contractAm,
+          shippingAm,
+          feeAm: offer.feeAm,
+          now,
+        });
+
+        db.update(offers)
+          .set({ status: "ACCEPTED", respondedAt: now, updatedAt: now })
+          .where(eq(offers.id, offer.id))
+          .run();
+        db.update(listings)
+          .set({ status: "SOLD", soldAt: now, updatedAt: now })
+          .where(eq(listings.id, listing.id))
+          .run();
+        cancelOtherPendingOffers(client, listing.id, offer.id, now, sellerId);
+
+        return order;
       });
     },
 

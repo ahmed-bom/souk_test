@@ -47,11 +47,7 @@ export function offerKindLabel(kind: string): OfferKindLabel {
   return kind.toLowerCase() as OfferKindLabel;
 }
 
-/**
- * A seller may reject a pending buyer offer while the listing is live, or after
- * it expires but still inside the 24-hour grace window.
- */
-export function canRejectBuyerOffer(
+function canSellerSettleBuyerOffer(
   listing: { status: string; expiresAt: number },
   now: number,
 ): boolean {
@@ -60,6 +56,28 @@ export function canRejectBuyerOffer(
     listing.status === "PAUSED" ||
     (listing.status === "EXPIRED" && now <= listing.expiresAt + LISTING_GRACE_MS)
   );
+}
+
+/**
+ * A seller may reject a pending buyer offer while the listing is live, or after
+ * it expires but still inside the 24-hour grace window.
+ */
+export function canRejectBuyerOffer(
+  listing: { status: string; expiresAt: number },
+  now: number,
+): boolean {
+  return canSellerSettleBuyerOffer(listing, now);
+}
+
+/**
+ * A seller may accept a pending buyer offer while the listing is live, or after
+ * it expires but still inside the 24-hour grace window.
+ */
+export function canAcceptBuyerOffer(
+  listing: { status: string; expiresAt: number },
+  now: number,
+): boolean {
+  return canSellerSettleBuyerOffer(listing, now);
 }
 
 export type OfferAmountInput = {

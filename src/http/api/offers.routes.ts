@@ -90,6 +90,16 @@ export function registerOfferRoutes(app: Hono, deps: OfferRouteDeps): void {
   );
 
   app.post(
+    "/api/v1/offers/:id/accept",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "offers.accept" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: { order: offers.accept(user.id, c.req.param("id")) } }, 201);
+    },
+  );
+
+  app.post(
     "/api/v1/offers/:id/counter",
     requireAuth(),
     idempotencyMiddleware({ client, clock, endpoint: "offers.counter" }),

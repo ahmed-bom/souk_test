@@ -320,10 +320,11 @@
   Test gate: Integration tests for counter bounds, price match on acceptance, additional hold, excess release, insufficient funds for the difference, accept/reject/expire, and authz.
   Evidence: `POST /offers/:id/counter` (seller-only, ACTIVE/PAUSED, integer `> offer` and `<= ask`, 24h, fee 0, parent COUNTERED, no money movement), `/counter-accept` (buyer-only, contract `min(counter, ask)`, `OFFER_HOLD_DIFFERENCE` add/release, escrow, funded order with parent fee and 3-business-day ship-by, SOLD, other pending rows cancelled with full hold release + 1 AM each), `/counter-reject` (parent hold release + 1 AM, counter REJECTED, parent terminal). Shared `order.service.ts` funded-order/cancellation helper introduced for M5-05/M5-06. Counter expiry remains in the M4-07 sweep. 69 new tests green; full suite 1268 Vitest + 86 Playwright green; coverage exits 0 (global 97.04/96.1/100/97; services branches 96.9); `make check` green. Notifications remain M7-01.
 
-- [ ] **M5-05 — Accept offer, price match, and auto-reject others**
+- [x] **M5-05 — Accept offer, price match, and auto-reject others**
   Owner: Backend · Depends: M5-04, M4-06
   Acceptance: Accept creates a funded order at `min(offer, current ask)`. Difference released. Held amount moves to escrow. Listing becomes `SOLD` from `ACTIVE`, `PAUSED`, or `EXPIRED` inside the grace. Every other pending buyer offer and pending seller counter is cancelled with 1 AM credit and released hold; original `COUNTERED` rows stay terminal. Notifications.
   Test gate: Integration tests for price match, no price match, escrow, acceptance from paused and expired-within-grace listings, other offers, ledger invariants, and idempotency.
+  Evidence: `POST /api/v1/offers/:id/accept` (seller-only, UUID idempotency, no rate limit) uses `canAcceptBuyerOffer` for ACTIVE/PAUSED/EXPIRED-within-grace, releases the price-match `OFFER_HOLD_DIFFERENCE`, escrows `contract+shipping`, inserts the FUNDED order via the shared helper, marks the offer ACCEPTED and listing SOLD, and cancels all other pending rows with full hold release + 1 AM each via the shared helper. SOLD/REMOVED/past-grace/wrong-kind/non-pending -> CONFLICT; 403/404 authz. 27 new tests green; full suite 1295 Vitest + 86 Playwright green; coverage exits 0 (global 97.09/96.17/100/97.06); `make check` green. Notifications remain M7-01; the exact grace deadline is enforced by the sweep expiring the clamped offer.
 
 - [ ] **M5-06 — Buy Now**
   Owner: Backend · Depends: M4-03, M3-03

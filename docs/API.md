@@ -556,9 +556,9 @@ Response `200`: `{ "data": { "offer": { ...offer detail... }, "hold_released_am"
 
 ### `POST /api/v1/offers/:id/accept` — Seller
 
-Only the buyer's original buyer offer in `PENDING`. The listing may be `ACTIVE`, `PAUSED`, or `EXPIRED` inside the grace window. The seller cannot accept their own counter; the buyer uses `counter-accept`. Contract price is `min(offer, current ask)`. Releases the price-match difference, moves the rest to escrow, creates a `FUNDED` order, marks the listing `SOLD`, and cancels every other pending buyer offer and pending seller counter with a 50% credit each.
+Only the buyer's original buyer offer in `PENDING`. The listing may be `ACTIVE`, `PAUSED`, or `EXPIRED` while `now <= listing.expires_at + 24h`; `SOLD`/`REMOVED` or `EXPIRED` past the grace -> `CONFLICT`. The seller cannot accept their own counter; the buyer uses `counter-accept`. Contract price is `min(offer, current ask)`. Releases the price-match difference, moves contract price plus shipping to escrow, creates a `FUNDED` order, marks the offer `ACCEPTED`, marks the listing `SOLD`, and cancels every other pending buyer offer and pending seller counter with a 1 AM credit and released hold each; original `COUNTERED` rows stay terminal. Unknown id -> `NOT_FOUND`; wrong actor -> `FORBIDDEN`; wrong kind or non-pending -> `CONFLICT`. `Idempotency-Key` required.
 
-Response `201` with the order.
+Response `201`: `{ "data": { "order": { ...order... } } }`.
 
 ### `POST /api/v1/offers/:id/counter` — Seller
 
