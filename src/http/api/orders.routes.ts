@@ -7,6 +7,7 @@ import { currentUser, requireAdmin, requireAuth } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import {
   AdminOrderListQuerySchema,
+  CancelOrderSchema,
   decodeInput,
   ORDERS_DEFAULT_LIMIT,
   ORDERS_DEFAULT_PAGE,
@@ -71,6 +72,16 @@ export function registerOrderRoutes(app: Hono, deps: OrderRouteDeps): void {
     },
   );
 
+  app.post(
+    "/api/v1/orders/:id/cancel",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "orders.cancel" }),
+    (c) => {
+      const user = currentUser(c);
+      return c.json({ data: { order: orders.cancel(user, c.req.param("id")) } });
+    },
+  );
+
   app.get("/api/v1/admin/orders", requireAuth(), requireAdmin(), (c) => {
     const user = currentUser(c);
     const query = decodeInput(AdminOrderListQuerySchema, c.req.query());
@@ -83,4 +94,18 @@ export function registerOrderRoutes(app: Hono, deps: OrderRouteDeps): void {
       }),
     );
   });
+
+  app.post(
+    "/api/v1/admin/orders/:id/cancel",
+    requireAuth(),
+    requireAdmin(),
+    idempotencyMiddleware({ client, clock, endpoint: "admin.orders.cancel" }),
+    async (c) => {
+      const user = currentUser(c);
+      const input = decodeInput(CancelOrderSchema, await readJsonBody(c));
+      return c.json({
+        data: { order: orders.cancelAdmin(user, c.req.param("id"), input.reason) },
+      });
+    },
+  );
 }

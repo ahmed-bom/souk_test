@@ -62,6 +62,7 @@ import { postBuyAmSetup, postWelcomeBonus } from "../helpers/wallet.js";
 
 const AM = 100;
 const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 const ASK = 50_000;
 const MIN_OFFER = 25_000;
 const SHIPPING = 3_000;
@@ -193,6 +194,10 @@ function readOrder(id: string): OrderRow {
     throw new Error(`expected order ${id} to exist`);
   }
   return row;
+}
+
+function futureShipByAt(): number {
+  return harness.clock.now() + DAY_MS;
 }
 
 function listOfferIds(): string[] {
@@ -623,12 +628,14 @@ describe("order creation from accepted offers, counters, and Buy Now", () => {
 describe("order list item contract and scoping", () => {
   it("returns the exact list fields with names and title but no contact e-mails", async () => {
     const createdAt = 1_700_000_000_000;
+    const shipByAt = futureShipByAt();
     const listing = addListing(seller, { title: "Vélo contrat de liste" });
     const order = createOrder(harness.client, {
       listing,
       buyer,
       now: createdAt,
       createdAt,
+      shipByAt,
     });
 
     const page = await listOrders(buyerSession, { role: "buyer", limit: 50 });
@@ -655,7 +662,7 @@ describe("order list item contract and scoping", () => {
       total_am: ASK + SHIPPING,
       fee_am: BUY_NOW_FEE,
       status: "funded",
-      ship_by_at: addBusinessDays(createdAt, 3),
+      ship_by_at: shipByAt,
       created_at: createdAt,
     } satisfies OrderListItem);
 
@@ -682,18 +689,21 @@ describe("order list item contract and scoping", () => {
       buyer,
       now: 1_700_000_001_000,
       createdAt: 1_700_000_001_000,
+      shipByAt: futureShipByAt(),
     });
     const sellerOrder = createOrder(harness.client, {
       listing: addListing(buyer, { title: "Commande vendeur" }),
       buyer: otherBuyer,
       now: 1_700_000_002_000,
       createdAt: 1_700_000_002_000,
+      shipByAt: futureShipByAt(),
     });
     const foreignOrder = createOrder(harness.client, {
       listing: addListing(otherSeller, { title: "Commande étrangère" }),
       buyer: otherBuyer,
       now: 1_700_000_003_000,
       createdAt: 1_700_000_003_000,
+      shipByAt: futureShipByAt(),
     });
 
     const buyerRows = await listOrders(buyerSession, { role: "buyer", limit: 50 });
@@ -734,18 +744,21 @@ describe("order list item contract and scoping", () => {
       buyer: both,
       now: 1_700_000_001_000,
       createdAt: 1_700_000_001_000,
+      shipByAt: futureShipByAt(),
     });
     const sold = createOrder(harness.client, {
       listing: addListing(both, { title: "Vente du mixte" }),
       buyer: otherBuyer,
       now: 1_700_000_002_000,
       createdAt: 1_700_000_002_000,
+      shipByAt: futureShipByAt(),
     });
     const unrelated = createOrder(harness.client, {
       listing: addListing(otherSeller, { title: "Commande non liée" }),
       buyer: otherBuyer,
       now: 1_700_000_003_000,
       createdAt: 1_700_000_003_000,
+      shipByAt: futureShipByAt(),
     });
 
     const union = await listOrders(bothSession, { limit: 50 });
@@ -768,6 +781,7 @@ describe("order list item contract and scoping", () => {
       buyer,
       now: 1_700_000_001_000,
       createdAt: 1_700_000_001_000,
+      shipByAt: futureShipByAt(),
     });
 
     const asBuyer = await listOrders(adminSession, { role: "buyer" });
@@ -789,6 +803,7 @@ describe("order list item contract and scoping", () => {
       status: "FUNDED",
       now: 1_700_000_001_000,
       createdAt: 1_700_000_001_000,
+      shipByAt: futureShipByAt(),
     });
     const shipped = createOrder(harness.client, {
       listing: addListing(seller, { title: "Commande expédiée" }),
@@ -832,6 +847,7 @@ describe("order list item contract and scoping", () => {
         buyer,
         now: createdAt,
         createdAt,
+        shipByAt: futureShipByAt(),
       });
     });
     const newestFirst = [...created].reverse().map((order) => order.id);
@@ -893,6 +909,7 @@ describe("order detail read contract", () => {
       buyer,
       now: 1_700_000_000_000,
       createdAt: 1_700_000_000_000,
+      shipByAt: futureShipByAt(),
     });
 
     const { body } = await readOrderDetail(buyerSession, order.id);
@@ -920,6 +937,7 @@ describe("order detail read contract", () => {
       status,
       now: createdAt,
       createdAt,
+      ...(status === "FUNDED" ? { shipByAt: futureShipByAt() } : {}),
     });
 
     const { detail } = await readOrderDetail(buyerSession, order.id);
@@ -947,6 +965,7 @@ describe("order detail read contract", () => {
       buyer,
       now: 1_700_000_000_000,
       createdAt: 1_700_000_000_000,
+      shipByAt: futureShipByAt(),
     });
 
     for (const session of [buyerSession, sellerSession, adminSession]) {
@@ -976,6 +995,7 @@ describe("order detail read contract", () => {
       buyer,
       now: 1_700_000_000_000,
       createdAt: 1_700_000_000_000,
+      shipByAt: futureShipByAt(),
     });
 
     const { detail } = await readOrderDetail(buyerSession, order.id);
@@ -990,6 +1010,7 @@ describe("order detail read contract", () => {
       buyer,
       now: 1_700_000_000_000,
       createdAt: 1_700_000_000_000,
+      shipByAt: futureShipByAt(),
     });
 
     const { detail } = await readOrderDetail(buyerSession, order.id);
@@ -1009,12 +1030,14 @@ describe("admin order list", () => {
       buyer,
       now: 1_700_000_001_000,
       createdAt: 1_700_000_001_000,
+      shipByAt: futureShipByAt(),
     });
     const newer = createOrder(harness.client, {
       listing: addListing(seller, { title: "Commande admin récente" }),
       buyer,
       now: 1_700_000_002_000,
       createdAt: 1_700_000_002_000,
+      shipByAt: futureShipByAt(),
     });
 
     const page = await listAdminOrders(adminSession);
@@ -1057,6 +1080,7 @@ describe("admin order list", () => {
       status: "FUNDED",
       now: 1_700_000_001_000,
       createdAt: 1_700_000_001_000,
+      shipByAt: futureShipByAt(),
     });
     const beta = createOrder(harness.client, {
       listing: addListing(betaSeller, { title: "Titre Beta Unique" }),

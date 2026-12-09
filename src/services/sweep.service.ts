@@ -6,6 +6,7 @@ import type { LedgerAccountRef } from "../domain/ledger.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
+import { postEscrowRefund } from "./order.service.js";
 
 const DAY_MS = 86_400_000;
 const EXPIRED_LISTING_STATUSES = ["ACTIVE", "PAUSED"] as const;
@@ -178,7 +179,54 @@ export function createListingSweepTasks(client: DbClient): SweepTask[] {
   return [expireListings, expireOffers];
 }
 
-export function createOrderSweepTasks(crypto: Crypto): SweepTask[] {
+export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTask[] {
+  const ledger = createLedgerService(client);
+
+  function autoCancelUnshippedOrders(db: SoukDb, now: number): number {
+    const due = db
+      .select({
+        id: orders.id,
+        buyerId: orders.buyerId,
+        totalAm: orders.totalAm,
+        shipByAt: orders.shipByAt,
+      })
+      .from(orders)
+      .where(and(eq(orders.status, "FUNDED"), lte(orders.shipByAt, now)))
+      .all();
+
+    let processed = 0;
+    for (const order of due) {
+      db.update(orders)
+        .set({
+          status: "CANCELLED",
+          cancelledAt: order.shipByAt,
+          cancelReason: "SHIP_DEADLINE_MISSED",
+          updatedAt: now,
+        })
+        .where(eq(orders.id, order.id))
+        .run();
+      postEscrowRefund(
+        ledger,
+        { id: order.id, buyerId: order.buyerId, totalAm: order.totalAm },
+        null,
+      );
+      db.insert(auditLog)
+        .values({
+          id: crypto.randomUuid(),
+          actorId: null,
+          action: "ORDER_AUTO_CANCELLED",
+          entityType: "ORDER",
+          entityId: order.id,
+          metadataJson: null,
+          createdAt: now,
+        })
+        .run();
+      processed += 1;
+    }
+
+    return processed;
+  }
+
   function autoConfirmOrders(db: SoukDb, now: number): number {
     const due = db
       .select({ id: orders.id, autoConfirmAt: orders.autoConfirmAt })
@@ -218,7 +266,7 @@ export function createOrderSweepTasks(crypto: Crypto): SweepTask[] {
     return processed;
   }
 
-  return [autoConfirmOrders];
+  return [autoCancelUnshippedOrders, autoConfirmOrders];
 }
 
 export function runSweep(

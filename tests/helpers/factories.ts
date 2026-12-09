@@ -505,6 +505,8 @@ export type CreateOrderOptions = {
   deliveredAt?: number | null;
   autoConfirmAt?: number | null;
   disputeWindowEndsAt?: number | null;
+  cancelledAt?: number | null;
+  cancelReason?: string | null;
 };
 
 export function createOrder(client: DbClient, options: CreateOrderOptions): OrderRow {
@@ -554,6 +556,8 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
           deliveredAt: options.deliveredAt ?? null,
           autoConfirmAt: options.autoConfirmAt ?? null,
           disputeWindowEndsAt: options.disputeWindowEndsAt ?? null,
+          cancelledAt: options.cancelledAt ?? null,
+          cancelReason: options.cancelReason ?? null,
           ...(createdAt === undefined ? {} : { createdAt, updatedAt: createdAt }),
         })
         .returning()

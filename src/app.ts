@@ -127,7 +127,7 @@ export function createApp(options: CreateAppOptions): Hono {
     }
   });
 
-  const sweepTasks = [...createListingSweepTasks(client), ...createOrderSweepTasks(crypto)];
+  const sweepTasks = [...createListingSweepTasks(client), ...createOrderSweepTasks(client, crypto)];
   app.use("*", async (_c, next) => {
     runSweep(client, clock, sweepTasks);
     await next();

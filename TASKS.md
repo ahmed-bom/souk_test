@@ -360,10 +360,11 @@
   Test gate: Time-travel integration tests for ship, confirm, auto-confirm, late ship, and invalid transitions.
   Evidence: added seller `POST /orders/:id/ship` and buyer `POST /orders/:id/confirm-delivery` with trimmed carrier 1–80 / tracking 1–120, party checks, FUNDED-before-deadline and SHIPPED-only guards, idempotency, and full-detail responses. Shipping sets `shipped_at` and `auto_confirm_at = +14d`, writes `ORDER_SHIPPED`; manual confirmation sets `delivered_at` and a `+7d` dispute window and writes `ORDER_DELIVERED`. Added the idempotent request-start auto-confirm sweep: at `auto_confirm_at` it sets DELIVERED with `delivered_at = auto_confirm_at`, a `+7d` window, and `ORDER_AUTO_CONFIRMED` (null actor, sweep time). No ledger movement. 29 integration + 7 security tests; full suite 1403 Vitest (60 files) / 118 Playwright green; coverage 96.92/95.45/99.38/96.89 with thresholds passing. Manager reviewed the diff and gate. Tester + Manager signed 2026-12-09.
 
-- [ ] **M6-03 — Cancellation and no-ship**
+- [x] **M6-03 — Cancellation and no-ship**
   Owner: Backend · Depends: M6-01
   Acceptance: Buyer can cancel before shipment; escrow refunded; fee kept. Sweep auto-cancels if the seller misses the three-business-day deadline; escrow refunded; fee kept. Admin can cancel a `FUNDED` order with a reason.
   Test gate: Integration tests for each path, exact ledger, notifications, and forbidden states.
+  Evidence: added buyer `POST /orders/:id/cancel` (FUNDED only, `BUYER_CANCELLED`, `ORDER_CANCELLED`), admin `POST /admin/orders/:id/cancel` (trimmed reason 1–200, `ORDER_ADMIN_CANCELLED` with metadata), and the no-ship sweep (FUNDED at `ship_by_at` -> CANCELLED with `cancelled_at = ship_by_at`, `SHIP_DEADLINE_MISSED`, `ORDER_AUTO_CANCELLED` at sweep time). Every path posts one balanced `ESCROW_REFUND` (escrow -total, buyer +total, reference ORDER) and keeps the fee; idempotency and forbidden states covered. Notifications remain deferred to M7-01. 27 integration + 8 security tests; full suite 1438 Vitest (62 files) / 118 Playwright green; coverage 97/95.53/99.39/96.97 with thresholds passing. Tester fixed stale M6-01 FUNDED fixtures to future ship-by dates; manager reviewed the diff and gate. Tester + Manager signed 2026-12-09.
 
 - [ ] **M6-04 — Escrow release**
   Owner: Backend · Depends: M6-02

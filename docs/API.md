@@ -679,7 +679,7 @@ Buyer, seller, or admin only. Unknown order -> `NOT_FOUND`; another user's order
 }
 ```
 
-`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
+`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. Buyer cancellation writes `ORDER_CANCELLED` (buyer); admin cancellation writes `ORDER_ADMIN_CANCELLED` (admin, metadata `{reason}`); the no-ship sweep writes `ORDER_AUTO_CANCELLED` (actor null, `at` = sweep time, `cancelled_at = ship_by_at`). `cancel_reason` is `BUYER_CANCELLED`, `SHIP_DEADLINE_MISSED`, or the admin's reason. `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
 
 ### `POST /api/v1/orders/:id/ship` — Seller
 
@@ -695,7 +695,11 @@ Response `200`: `{ "data": { "order": { ...order detail... } } }`.
 
 ### `POST /api/v1/orders/:id/cancel` — Buyer
 
-Only `FUNDED` and before shipment. Refunds escrow to the buyer; the fee is kept. Response `200`.
+Only `FUNDED`. Refunds `total_am` from `PLATFORM_AM_ESCROW` to the buyer's available AM in one balanced `ESCROW_REFUND` transaction with reference type `ORDER` and the order ID; the fee is kept. Sets `CANCELLED`, `cancelled_at = now`, and `cancel_reason = "BUYER_CANCELLED"`. Requires `Idempotency-Key`.
+
+Response `200`: `{ "data": { "order": { ...order detail... } } }`.
+
+The request-start sweep auto-cancels a `FUNDED` order at `now >= ship_by_at`: same refund, `cancelled_at = ship_by_at`, `cancel_reason = "SHIP_DEADLINE_MISSED"`, `ORDER_AUTO_CANCELLED` audit.
 
 ### `POST /api/v1/orders/:id/dispute` — Buyer
 
@@ -731,8 +735,9 @@ Query: `status`, `q`, `page`, `limit` (default 20, max 50). `q` searches order I
 
 ### `POST /api/v1/admin/orders/:id/cancel` — Admin
 
-Body: `{ "reason": "..." }`  
-Only `FUNDED`. Refunds escrow; the fee is kept.
+Body: `{ "reason": "..." }`, trimmed, 1–200 characters. Only `FUNDED`. Refunds `total_am` from escrow to the buyer in one `ESCROW_REFUND` transaction with reference type `ORDER` and the order ID; the fee is kept. Sets `CANCELLED`, `cancelled_at = now`, `cancel_reason = reason`, and an `ORDER_ADMIN_CANCELLED` audit with metadata `{reason}`. Requires `Idempotency-Key`.
+
+Response `200`: `{ "data": { "order": { ...order detail... } } }`.
 
 ---
 

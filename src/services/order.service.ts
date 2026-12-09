@@ -16,7 +16,7 @@ import {
 import { addBusinessDays } from "../domain/business-days.js";
 import { appError } from "../domain/errors.js";
 import { feeCreditAm } from "../domain/fees.js";
-import type { LedgerAccountRef } from "../domain/ledger.js";
+import type { LedgerAccountRef, LedgerService } from "../domain/ledger.js";
 import {
   type OrderStatusLabel,
   orderEscrowAm,
@@ -39,6 +39,13 @@ const PLATFORM_AM_REVENUE: LedgerAccountRef = {
   currency: "AM",
 };
 
+const PLATFORM_AM_ESCROW: LedgerAccountRef = {
+  ownerType: "PLATFORM",
+  ownerId: "PLATFORM",
+  kind: "PLATFORM_AM_ESCROW",
+  currency: "AM",
+};
+
 function userAmAvailable(userId: string): LedgerAccountRef {
   return {
     ownerType: "USER",
@@ -55,6 +62,25 @@ function userAmHeld(userId: string): LedgerAccountRef {
     kind: "USER_AM_HELD",
     currency: "AM",
   };
+}
+
+/** Refund an order's whole escrow to the buyer; the platform keeps the fee. */
+export function postEscrowRefund(
+  ledger: LedgerService,
+  order: { id: string; buyerId: string; totalAm: number },
+  createdBy: string | null,
+): void {
+  ledger.post({
+    type: "ESCROW_REFUND",
+    referenceType: "ORDER",
+    referenceId: order.id,
+    description: "Remboursement du séquestre de la commande",
+    ...(createdBy === null ? {} : { createdBy }),
+    lines: [
+      { account: PLATFORM_AM_ESCROW, amount: -order.totalAm },
+      { account: userAmAvailable(order.buyerId), amount: order.totalAm },
+    ],
+  });
 }
 
 export type OrderDto = {
@@ -176,6 +202,8 @@ export type OrderService = {
   get(viewer: OrderViewer, orderId: string): OrderDetail;
   ship(viewer: OrderViewer, orderId: string, input: ShipOrderInput): OrderDetail;
   confirmDelivery(viewer: OrderViewer, orderId: string): OrderDetail;
+  cancel(viewer: OrderViewer, orderId: string): OrderDetail;
+  cancelAdmin(viewer: OrderViewer, orderId: string, reason: string): OrderDetail;
   listAdmin(viewer: OrderViewer, query: AdminOrderListQuery): OrderListPage;
 };
 
@@ -422,6 +450,8 @@ export function createOrderService({
   clock: Clock;
   crypto: Crypto;
 }): OrderService {
+  const ledger = createLedgerService(client);
+
   function listPage(conditions: SQL[], page: number, limit: number): OrderListPage {
     const where = conditions.length === 0 ? undefined : and(...conditions);
 
@@ -647,6 +677,106 @@ export function createOrderService({
             entityType: "ORDER",
             entityId: orderId,
             metadataJson: null,
+            createdAt: now,
+          })
+          .run();
+      });
+
+      return detail(orderId);
+    },
+
+    cancel(viewer, orderId) {
+      const now = clock.now();
+      withTransaction(client, (db) => {
+        const row = db
+          .select({ buyerId: orders.buyerId, totalAm: orders.totalAm, status: orders.status })
+          .from(orders)
+          .where(eq(orders.id, orderId))
+          .get();
+        if (row === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (row.buyerId !== viewer.id) {
+          throw appError("FORBIDDEN");
+        }
+        if (row.status !== "FUNDED") {
+          throw appError("CONFLICT");
+        }
+
+        db.update(orders)
+          .set({
+            status: "CANCELLED",
+            cancelledAt: now,
+            cancelReason: "BUYER_CANCELLED",
+            updatedAt: now,
+          })
+          .where(eq(orders.id, orderId))
+          .run();
+
+        postEscrowRefund(
+          ledger,
+          { id: orderId, buyerId: row.buyerId, totalAm: row.totalAm },
+          viewer.id,
+        );
+
+        db.insert(auditLog)
+          .values({
+            id: crypto.randomUuid(),
+            actorId: viewer.id,
+            action: "ORDER_CANCELLED",
+            entityType: "ORDER",
+            entityId: orderId,
+            metadataJson: null,
+            createdAt: now,
+          })
+          .run();
+      });
+
+      return detail(orderId);
+    },
+
+    cancelAdmin(viewer, orderId, reason) {
+      if (viewer.role !== "ADMIN") {
+        throw appError("FORBIDDEN");
+      }
+      const now = clock.now();
+      withTransaction(client, (db) => {
+        const row = db
+          .select({ buyerId: orders.buyerId, totalAm: orders.totalAm, status: orders.status })
+          .from(orders)
+          .where(eq(orders.id, orderId))
+          .get();
+        if (row === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (row.status !== "FUNDED") {
+          throw appError("CONFLICT");
+        }
+
+        db.update(orders)
+          .set({
+            status: "CANCELLED",
+            cancelledAt: now,
+            cancelReason: reason,
+            updatedAt: now,
+          })
+          .where(eq(orders.id, orderId))
+          .run();
+
+        postEscrowRefund(
+          ledger,
+          { id: orderId, buyerId: row.buyerId, totalAm: row.totalAm },
+          viewer.id,
+        );
+
+        db.insert(auditLog)
+          .values({
+            id: crypto.randomUuid(),
+            actorId: viewer.id,
+            action: "ORDER_ADMIN_CANCELLED",
+            entityType: "ORDER",
+            entityId: orderId,
+            metadataJson: JSON.stringify({ reason }),
             createdAt: now,
           })
           .run();

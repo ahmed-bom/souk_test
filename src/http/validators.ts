@@ -210,6 +210,15 @@ export const ShipOrderSchema = Schema.Struct({
   tracking_number: TrackingNumberSchema,
 });
 
+const CANCEL_REASON_MIN = 1;
+const CANCEL_REASON_MAX = 200;
+
+export const CancelOrderSchema = Schema.Struct({
+  reason: Schema.Trim.pipe(
+    Schema.check(Schema.isMinLength(CANCEL_REASON_MIN), Schema.isMaxLength(CANCEL_REASON_MAX)),
+  ),
+});
+
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(
     Schema.makeFilter(
