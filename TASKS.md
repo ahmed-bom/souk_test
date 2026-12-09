@@ -354,10 +354,11 @@
   Test gate: Integration tests for creation, contact details, totals, roles, pagination, and IDOR.
   Evidence: added `GET /api/v1/orders`, `GET /api/v1/orders/:id`, and `GET /api/v1/admin/orders` with the pinned docs/API.md §8 shape, buyer/seller/admin scoping, status/role filters, pagination (20 default, 50 max), admin q search, contact e-mails, escrow, first-image path, dispute/review placeholders, and audit timeline. Order creation now writes one `ORDER_FUNDED` audit event inside the funding transaction with actor = seller for accepted offers, buyer for accepted counters/Buy Now. 25 integration + 13 security tests; full suite 1367 Vitest / 118 Playwright green; coverage 96.97/95.61/99.37/96.93 with thresholds passing; manager review fixed lowercase dispute status/resolution. Tester + Manager signed 2026-12-08.
 
-- [ ] **M6-02 — Ship, confirm, and auto-confirm**
+- [x] **M6-02 — Ship, confirm, and auto-confirm**
   Owner: Backend · Depends: M6-01
   Acceptance: Seller ships with carrier and tracking before the deadline; buyer confirms; auto-confirm after 14 days; delivery starts the seven-day dispute window. Invalid states rejected.
   Test gate: Time-travel integration tests for ship, confirm, auto-confirm, late ship, and invalid transitions.
+  Evidence: added seller `POST /orders/:id/ship` and buyer `POST /orders/:id/confirm-delivery` with trimmed carrier 1–80 / tracking 1–120, party checks, FUNDED-before-deadline and SHIPPED-only guards, idempotency, and full-detail responses. Shipping sets `shipped_at` and `auto_confirm_at = +14d`, writes `ORDER_SHIPPED`; manual confirmation sets `delivered_at` and a `+7d` dispute window and writes `ORDER_DELIVERED`. Added the idempotent request-start auto-confirm sweep: at `auto_confirm_at` it sets DELIVERED with `delivered_at = auto_confirm_at`, a `+7d` window, and `ORDER_AUTO_CONFIRMED` (null actor, sweep time). No ledger movement. 29 integration + 7 security tests; full suite 1403 Vitest (60 files) / 118 Playwright green; coverage 96.92/95.45/99.38/96.89 with thresholds passing. Manager reviewed the diff and gate. Tester + Manager signed 2026-12-09.
 
 - [ ] **M6-03 — Cancellation and no-ship**
   Owner: Backend · Depends: M6-01

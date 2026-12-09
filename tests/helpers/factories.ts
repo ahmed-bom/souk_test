@@ -499,6 +499,12 @@ export type CreateOrderOptions = {
   now?: number;
   createdAt?: number;
   shipByAt?: number;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+  shippedAt?: number | null;
+  deliveredAt?: number | null;
+  autoConfirmAt?: number | null;
+  disputeWindowEndsAt?: number | null;
 };
 
 export function createOrder(client: DbClient, options: CreateOrderOptions): OrderRow {
@@ -542,6 +548,12 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
           feeAm: offer?.feeAm ?? am(1),
           status: options.status ?? "FUNDED",
           shipByAt: options.shipByAt ?? addBusinessDays(now, 3),
+          carrier: options.carrier ?? null,
+          trackingNumber: options.trackingNumber ?? null,
+          shippedAt: options.shippedAt ?? null,
+          deliveredAt: options.deliveredAt ?? null,
+          autoConfirmAt: options.autoConfirmAt ?? null,
+          disputeWindowEndsAt: options.disputeWindowEndsAt ?? null,
           ...(createdAt === undefined ? {} : { createdAt, updatedAt: createdAt }),
         })
         .returning()

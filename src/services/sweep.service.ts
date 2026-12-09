@@ -1,9 +1,10 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
-import { listings, offers } from "../db/schema.js";
+import { auditLog, listings, offers, orders } from "../db/schema.js";
 import { feeCreditAm } from "../domain/fees.js";
 import type { LedgerAccountRef } from "../domain/ledger.js";
 import type { Clock } from "../lib/clock.js";
+import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
 
 const DAY_MS = 86_400_000;
@@ -175,6 +176,49 @@ export function createListingSweepTasks(client: DbClient): SweepTask[] {
   }
 
   return [expireListings, expireOffers];
+}
+
+export function createOrderSweepTasks(crypto: Crypto): SweepTask[] {
+  function autoConfirmOrders(db: SoukDb, now: number): number {
+    const due = db
+      .select({ id: orders.id, autoConfirmAt: orders.autoConfirmAt })
+      .from(orders)
+      .where(and(eq(orders.status, "SHIPPED"), lte(orders.autoConfirmAt, now)))
+      .all();
+
+    let processed = 0;
+    for (const order of due) {
+      if (order.autoConfirmAt === null) {
+        continue;
+      }
+      const deliveredAt = order.autoConfirmAt;
+      db.update(orders)
+        .set({
+          status: "DELIVERED",
+          deliveredAt,
+          disputeWindowEndsAt: deliveredAt + 7 * DAY_MS,
+          updatedAt: now,
+        })
+        .where(eq(orders.id, order.id))
+        .run();
+      db.insert(auditLog)
+        .values({
+          id: crypto.randomUuid(),
+          actorId: null,
+          action: "ORDER_AUTO_CONFIRMED",
+          entityType: "ORDER",
+          entityId: order.id,
+          metadataJson: null,
+          createdAt: now,
+        })
+        .run();
+      processed += 1;
+    }
+
+    return processed;
+  }
+
+  return [autoConfirmOrders];
 }
 
 export function runSweep(

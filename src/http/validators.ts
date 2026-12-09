@@ -199,6 +199,17 @@ export const AdminOrderListQuerySchema = Schema.Struct({
 export const ORDERS_DEFAULT_PAGE = 1;
 export const ORDERS_DEFAULT_LIMIT = 20;
 
+const CarrierSchema = Schema.Trim.pipe(Schema.check(Schema.isMinLength(1), Schema.isMaxLength(80)));
+
+const TrackingNumberSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
+);
+
+export const ShipOrderSchema = Schema.Struct({
+  carrier: CarrierSchema,
+  tracking_number: TrackingNumberSchema,
+});
+
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(
     Schema.makeFilter(

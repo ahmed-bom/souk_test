@@ -2,7 +2,7 @@ import path from "node:path";
 import { and, asc, desc, eq, ne, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { Schema } from "effect";
-import type { DbClient, SoukDb } from "../db/client.js";
+import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
 import {
   auditLog,
   disputes,
@@ -23,10 +23,14 @@ import {
   orderStatusLabel,
   storedOrderStatus,
 } from "../domain/order.js";
+import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
 
 const SHIP_BY_BUSINESS_DAYS = 3;
+const DAY_MS = 86_400_000;
+const AUTO_CONFIRM_AFTER_MS = 14 * DAY_MS;
+const DISPUTE_WINDOW_MS = 7 * DAY_MS;
 
 const PLATFORM_AM_REVENUE: LedgerAccountRef = {
   ownerType: "PLATFORM",
@@ -162,9 +166,16 @@ export type AdminOrderListQuery = {
   limit: number;
 };
 
+export type ShipOrderInput = {
+  carrier: string;
+  trackingNumber: string;
+};
+
 export type OrderService = {
   list(viewer: OrderViewer, query: OrderListQuery): OrderListPage;
   get(viewer: OrderViewer, orderId: string): OrderDetail;
+  ship(viewer: OrderViewer, orderId: string, input: ShipOrderInput): OrderDetail;
+  confirmDelivery(viewer: OrderViewer, orderId: string): OrderDetail;
   listAdmin(viewer: OrderViewer, query: AdminOrderListQuery): OrderListPage;
 };
 
@@ -402,7 +413,15 @@ function toReviewDto(row: typeof reviews.$inferSelect): OrderReviewDto {
   };
 }
 
-export function createOrderService({ client }: { client: DbClient }): OrderService {
+export function createOrderService({
+  client,
+  clock,
+  crypto,
+}: {
+  client: DbClient;
+  clock: Clock;
+  crypto: Crypto;
+}): OrderService {
   function listPage(conditions: SQL[], page: number, limit: number): OrderListPage {
     const where = conditions.length === 0 ? undefined : and(...conditions);
 
@@ -477,6 +496,40 @@ export function createOrderService({ client }: { client: DbClient }): OrderServi
       }));
   }
 
+  function detailFromRow(row: OrderListRow): OrderDetail {
+    const orderId = row.order.id;
+    const disputeRow = client.db.select().from(disputes).where(eq(disputes.orderId, orderId)).get();
+    const reviewRow = client.db.select().from(reviews).where(eq(reviews.orderId, orderId)).get();
+
+    return {
+      ...toListItem(row),
+      listing_image_path: listingImagePath(row.order.listingId),
+      buyer: row.buyer,
+      seller: row.seller,
+      escrow_am: orderEscrowAm(row.order.status, row.order.totalAm),
+      carrier: row.order.carrier,
+      tracking_number: row.order.trackingNumber,
+      shipped_at: row.order.shippedAt,
+      delivered_at: row.order.deliveredAt,
+      auto_confirm_at: row.order.autoConfirmAt,
+      dispute_window_ends_at: row.order.disputeWindowEndsAt,
+      completed_at: row.order.completedAt,
+      cancelled_at: row.order.cancelledAt,
+      cancel_reason: row.order.cancelReason,
+      dispute: disputeRow === undefined ? null : toDisputeDto(disputeRow),
+      review: reviewRow === undefined ? null : toReviewDto(reviewRow),
+      timeline: timeline(orderId),
+    };
+  }
+
+  function detail(orderId: string): OrderDetail {
+    const row = loadOrderRow(orderId);
+    if (row === undefined) {
+      throw appError("NOT_FOUND");
+    }
+    return detailFromRow(row);
+  }
+
   return {
     list(viewer, query) {
       const conditions: SQL[] = [];
@@ -505,33 +558,101 @@ export function createOrderService({ client }: { client: DbClient }): OrderServi
       ) {
         throw appError("FORBIDDEN");
       }
+      return detailFromRow(row);
+    },
 
-      const disputeRow = client.db
-        .select()
-        .from(disputes)
-        .where(eq(disputes.orderId, orderId))
-        .get();
-      const reviewRow = client.db.select().from(reviews).where(eq(reviews.orderId, orderId)).get();
+    ship(viewer, orderId, input) {
+      const now = clock.now();
+      withTransaction(client, (db) => {
+        const row = db
+          .select({
+            sellerId: orders.sellerId,
+            status: orders.status,
+            shipByAt: orders.shipByAt,
+          })
+          .from(orders)
+          .where(eq(orders.id, orderId))
+          .get();
+        if (row === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (row.sellerId !== viewer.id) {
+          throw appError("FORBIDDEN");
+        }
+        if (row.status !== "FUNDED" || now >= row.shipByAt) {
+          throw appError("CONFLICT");
+        }
 
-      return {
-        ...toListItem(row),
-        listing_image_path: listingImagePath(row.order.listingId),
-        buyer: row.buyer,
-        seller: row.seller,
-        escrow_am: orderEscrowAm(row.order.status, row.order.totalAm),
-        carrier: row.order.carrier,
-        tracking_number: row.order.trackingNumber,
-        shipped_at: row.order.shippedAt,
-        delivered_at: row.order.deliveredAt,
-        auto_confirm_at: row.order.autoConfirmAt,
-        dispute_window_ends_at: row.order.disputeWindowEndsAt,
-        completed_at: row.order.completedAt,
-        cancelled_at: row.order.cancelledAt,
-        cancel_reason: row.order.cancelReason,
-        dispute: disputeRow === undefined ? null : toDisputeDto(disputeRow),
-        review: reviewRow === undefined ? null : toReviewDto(reviewRow),
-        timeline: timeline(orderId),
-      };
+        db.update(orders)
+          .set({
+            status: "SHIPPED",
+            carrier: input.carrier,
+            trackingNumber: input.trackingNumber,
+            shippedAt: now,
+            autoConfirmAt: now + AUTO_CONFIRM_AFTER_MS,
+            updatedAt: now,
+          })
+          .where(eq(orders.id, orderId))
+          .run();
+
+        db.insert(auditLog)
+          .values({
+            id: crypto.randomUuid(),
+            actorId: viewer.id,
+            action: "ORDER_SHIPPED",
+            entityType: "ORDER",
+            entityId: orderId,
+            metadataJson: null,
+            createdAt: now,
+          })
+          .run();
+      });
+
+      return detail(orderId);
+    },
+
+    confirmDelivery(viewer, orderId) {
+      const now = clock.now();
+      withTransaction(client, (db) => {
+        const row = db
+          .select({ buyerId: orders.buyerId, status: orders.status })
+          .from(orders)
+          .where(eq(orders.id, orderId))
+          .get();
+        if (row === undefined) {
+          throw appError("NOT_FOUND");
+        }
+        if (row.buyerId !== viewer.id) {
+          throw appError("FORBIDDEN");
+        }
+        if (row.status !== "SHIPPED") {
+          throw appError("CONFLICT");
+        }
+
+        db.update(orders)
+          .set({
+            status: "DELIVERED",
+            deliveredAt: now,
+            disputeWindowEndsAt: now + DISPUTE_WINDOW_MS,
+            updatedAt: now,
+          })
+          .where(eq(orders.id, orderId))
+          .run();
+
+        db.insert(auditLog)
+          .values({
+            id: crypto.randomUuid(),
+            actorId: viewer.id,
+            action: "ORDER_DELIVERED",
+            entityType: "ORDER",
+            entityId: orderId,
+            metadataJson: null,
+            createdAt: now,
+          })
+          .run();
+      });
+
+      return detail(orderId);
     },
 
     listAdmin(viewer, query) {

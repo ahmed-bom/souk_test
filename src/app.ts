@@ -31,7 +31,11 @@ import { createRateLimiter, type RateLimiter } from "./lib/rate-limit.js";
 import { type AuthService, createAuthService } from "./services/auth.service.js";
 import { createEmailTokenService, type EmailTokenService } from "./services/email-token.service.js";
 import { createKycService, type KycService } from "./services/kyc.service.js";
-import { createListingSweepTasks, runSweep } from "./services/sweep.service.js";
+import {
+  createListingSweepTasks,
+  createOrderSweepTasks,
+  runSweep,
+} from "./services/sweep.service.js";
 import { createWalletService } from "./services/wallet.service.js";
 
 const CONTENT_SECURITY_POLICY =
@@ -123,7 +127,7 @@ export function createApp(options: CreateAppOptions): Hono {
     }
   });
 
-  const sweepTasks = createListingSweepTasks(client);
+  const sweepTasks = [...createListingSweepTasks(client), ...createOrderSweepTasks(crypto)];
   app.use("*", async (_c, next) => {
     runSweep(client, clock, sweepTasks);
     await next();
@@ -135,7 +139,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerCategoryRoutes(app, { client });
   registerListingRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerOfferRoutes(app, { config, client, clock, crypto, rateLimiter });
-  registerOrderRoutes(app, { client });
+  registerOrderRoutes(app, { client, clock, crypto });
   registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });

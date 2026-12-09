@@ -679,20 +679,19 @@ Buyer, seller, or admin only. Unknown order -> `NOT_FOUND`; another user's order
 }
 ```
 
-`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
+`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
 
 ### `POST /api/v1/orders/:id/ship` — Seller
 
-Body: `{ "carrier": "Amana", "tracking_number": "..." }`  
-Only `FUNDED` and before the ship-by deadline. Sets `SHIPPED`, `shipped_at`, and `auto_confirm_at = shipped_at + 14 days`.
+Body: `{ "carrier": "Amana", "tracking_number": "..." }`. Both fields are trimmed; carrier is 1–80 characters and tracking number is 1–120. Only `FUNDED` and `now < ship_by_at`. Sets `SHIPPED`, `shipped_at = now`, and `auto_confirm_at = shipped_at + 14 days`. At or after the ship-by deadline -> `CONFLICT` (M6-03 then auto-cancels it). Requires `Idempotency-Key`.
 
-Response `200`.
+Response `200`: `{ "data": { "order": { ...order detail... } } }`.
 
 ### `POST /api/v1/orders/:id/confirm-delivery` — Buyer
 
-Only `SHIPPED`. Sets `DELIVERED`, `delivered_at`, and `dispute_window_ends_at = delivered_at + 7 days`.
+Only `SHIPPED`. Sets `DELIVERED`, `delivered_at = now`, and `dispute_window_ends_at = delivered_at + 7 days`. Any other status -> `CONFLICT`. Requires `Idempotency-Key`.
 
-Response `200`.
+Response `200`: `{ "data": { "order": { ...order detail... } } }`.
 
 ### `POST /api/v1/orders/:id/cancel` — Buyer
 
