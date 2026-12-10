@@ -1,4 +1,13 @@
 import { Schema } from "effect";
+import {
+  DISPUTE_DESCRIPTION_MAX,
+  DISPUTE_DESCRIPTION_MIN,
+  DISPUTE_NOTE_MAX,
+  DISPUTE_NOTE_MIN,
+  DISPUTE_REASONS,
+  DISPUTE_RESOLUTIONS,
+  DISPUTE_STATUS_LABELS,
+} from "../domain/dispute.js";
 import { appError } from "../domain/errors.js";
 import { TRANSACTION_TYPES } from "../domain/ledger.js";
 import { LISTING_CONDITIONS } from "../domain/listing.js";
@@ -218,6 +227,37 @@ export const CancelOrderSchema = Schema.Struct({
     Schema.check(Schema.isMinLength(CANCEL_REASON_MIN), Schema.isMaxLength(CANCEL_REASON_MAX)),
   ),
 });
+
+const DisputeDescriptionSchema = Schema.Trim.pipe(
+  Schema.check(
+    Schema.isMinLength(DISPUTE_DESCRIPTION_MIN),
+    Schema.isMaxLength(DISPUTE_DESCRIPTION_MAX),
+  ),
+);
+
+const DisputeNoteSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isMinLength(DISPUTE_NOTE_MIN), Schema.isMaxLength(DISPUTE_NOTE_MAX)),
+);
+
+export const DisputeCreateSchema = Schema.Struct({
+  reason: Schema.Literals(DISPUTE_REASONS),
+  description: DisputeDescriptionSchema,
+});
+
+export const DisputeResolveSchema = Schema.Struct({
+  resolution: Schema.Literals(DISPUTE_RESOLUTIONS),
+  note: DisputeNoteSchema,
+});
+
+export const DisputeListQuerySchema = Schema.Struct({
+  status: Schema.optionalKey(Schema.Literals(DISPUTE_STATUS_LABELS)),
+  role: Schema.optionalKey(Schema.Literals(["buyer", "seller"])),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const DISPUTES_DEFAULT_PAGE = 1;
+export const DISPUTES_DEFAULT_LIMIT = 20;
 
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(

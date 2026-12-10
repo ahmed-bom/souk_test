@@ -679,7 +679,7 @@ Buyer, seller, or admin only. Unknown order -> `NOT_FOUND`; another user's order
 }
 ```
 
-`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. Buyer cancellation writes `ORDER_CANCELLED` (buyer); admin cancellation writes `ORDER_ADMIN_CANCELLED` (admin, metadata `{reason}`); the no-ship sweep writes `ORDER_AUTO_CANCELLED` (actor null, `at` = sweep time, `cancelled_at = ship_by_at`). `cancel_reason` is `BUYER_CANCELLED`, `SHIP_DEADLINE_MISSED`, or the admin's reason. When a `DELIVERED` order's dispute window closes with no open dispute, the request-start sweep moves `total_am` from escrow to the seller's available AM in one balanced `ESCROW_RELEASE`, sets `COMPLETED` with `completed_at = dispute_window_ends_at`, and writes `ORDER_COMPLETED` (actor null, `at` = sweep time). No release happens while a dispute is open. `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
+`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. Buyer cancellation writes `ORDER_CANCELLED` (buyer); admin cancellation writes `ORDER_ADMIN_CANCELLED` (admin, metadata `{reason}`); the no-ship sweep writes `ORDER_AUTO_CANCELLED` (actor null, `at` = sweep time, `cancelled_at = ship_by_at`). `cancel_reason` is `BUYER_CANCELLED`, `SHIP_DEADLINE_MISSED`, or the admin's reason. When a `DELIVERED` order's dispute window closes with no open dispute, the request-start sweep moves `total_am` from escrow to the seller's available AM in one balanced `ESCROW_RELEASE`, sets `COMPLETED` with `completed_at = dispute_window_ends_at`, and writes `ORDER_COMPLETED` (actor null, `at` = sweep time). No release happens while a dispute is open. Opening a dispute writes `ORDER_DISPUTED` (buyer, metadata `{reason}`); an admin resolution writes `DISPUTE_RESOLVED` (admin, metadata `{resolution}`). `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
 
 ### `POST /api/v1/orders/:id/ship` — Seller
 
@@ -703,7 +703,7 @@ The request-start sweep auto-cancels a `FUNDED` order at `now >= ship_by_at`: sa
 
 ### `POST /api/v1/orders/:id/dispute` — Buyer
 
-Only `DELIVERED` and within the seven-day window. Body:
+Only the order's buyer, only `DELIVERED`, and only while `now < dispute_window_ends_at`; at or after the boundary the request-start sweep has already completed the order, so the route returns `CONFLICT`. Requires `Idempotency-Key`. Body:
 
 ```json
 {
@@ -712,10 +712,11 @@ Only `DELIVERED` and within the seven-day window. Body:
 }
 ```
 
-Reasons: `NOT_AS_DESCRIBED`, `DAMAGED`, `NOT_RECEIVED`, `OTHER`.  
-Creates one open dispute, freezes escrow, sets the order `DISPUTED`.
+Reasons: `NOT_AS_DESCRIBED`, `DAMAGED`, `NOT_RECEIVED`, `OTHER`. `description` is trimmed and 10–2,000 characters.
 
-Response `201` with the dispute.
+Creates the single open dispute (duplicate or unopenable order -> `CONFLICT`), freezes escrow, sets the order `DISPUTED`, and writes an `ORDER_DISPUTED` audit with the buyer as actor and metadata `{reason}`. No ledger movement. `GET /api/v1/orders/:id` then shows the dispute.
+
+Response `201`: `{ "data": { "dispute": { ...dispute... } } }`.
 
 ### `POST /api/v1/orders/:id/review` — Buyer
 
@@ -743,17 +744,58 @@ Response `200`: `{ "data": { "order": { ...order detail... } } }`.
 
 ## 9. Disputes
 
+The dispute object is:
+
+```json
+{
+  "id": "uuid",
+  "order_id": "uuid",
+  "reason": "NOT_AS_DESCRIBED",
+  "description": "...",
+  "status": "open",
+  "resolution": null,
+  "resolution_note": null,
+  "opened_by": "uuid",
+  "opened_at": 1760000000000,
+  "resolved_by": null,
+  "resolved_at": null,
+  "order": {
+    "id": "uuid",
+    "listing_id": "uuid",
+    "listing_title": "Vélo de ville",
+    "buyer_id": "uuid",
+    "seller_id": "uuid",
+    "buyer_name": "Yasmine",
+    "seller_name": "Omar",
+    "item_price_am": 50000,
+    "shipping_am": 3000,
+    "total_am": 53000,
+    "fee_am": 100,
+    "status": "disputed",
+    "created_at": 1760000000000,
+    "delivered_at": 1760400000000,
+    "dispute_window_ends_at": 1761004800000
+  }
+}
+```
+
+`reason` is the stored uppercase value; `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`); `resolution` is lowercase (`refund`, `release`, `split`) or `null`.
+
 ### `GET /api/v1/disputes` — Auth
 
-Buyers and sellers see their own disputes; admins see all.
+Query: `status`, `role` (`buyer` or `seller`), `page`, `limit` (default 20, max 50). Newest first. Buyers and sellers see only disputes where they are the order's buyer or seller (optionally filtered by `role`); admins see all disputes. Response `200`:
+
+```json
+{ "data": [ { ...dispute... } ], "page": 1, "limit": 20, "total": 1 }
+```
 
 ### `GET /api/v1/disputes/:id` — Auth
 
-Owner or admin only.
+Buyer, seller, or admin only. Unknown dispute -> `NOT_FOUND`; another user's dispute -> `FORBIDDEN`. Response `200`: `{ "data": { "dispute": { ...dispute... } } }`.
 
 ### `POST /api/v1/admin/disputes/:id/resolve` — Admin
 
-Body:
+Requires `Idempotency-Key`. Only an `OPEN` dispute on a `DISPUTED` order; any other state -> `CONFLICT`. Body:
 
 ```json
 {
@@ -762,15 +804,19 @@ Body:
 }
 ```
 
-Resolutions:
+`note` is trimmed and 1–500 characters. Resolutions:
 
-- `refund` — escrow to buyer; order `REFUNDED`; dispute `RESOLVED_REFUND`.
-- `release` — escrow to seller; order `COMPLETED`; dispute `RESOLVED_RELEASE`.
-- `split` — 50/50; buyer gets the floor half, seller the remainder; order `SPLIT`; dispute `RESOLVED_SPLIT`.
+- `refund` — one balanced `ESCROW_REFUND` with reference type `ORDER` and the order ID: escrow `-total_am`, buyer available AM `+total_am`. Order `REFUNDED`; `completed_at` stays `null`; dispute `RESOLVED_REFUND`.
+- `release` — one balanced `ESCROW_RELEASE`: escrow `-total_am`, seller available AM `+total_am`. Order `COMPLETED`; `completed_at = now`; dispute `RESOLVED_RELEASE`.
+- `split` — one balanced `ESCROW_SPLIT`: escrow `-total_am`, buyer available AM `+floor(total_am / 2)`, seller available AM `+total_am - floor(total_am / 2)`. Order `SPLIT`; `completed_at = now`; dispute `RESOLVED_SPLIT`.
 
-The offer fee is never returned.
+Every resolution sets the dispute's `resolution`, `resolution_note = note`, `resolved_by`, and `resolved_at = now`, and writes a `DISPUTE_RESOLVED` audit on the order with the admin as actor and metadata `{resolution}` (lowercase). The offer fee is never returned and no fee credit is created.
 
-Response `200` with the updated dispute and order.
+Response `200`:
+
+```json
+{ "data": { "dispute": { ...dispute... }, "order": { ...order detail... } } }
+```
 
 ---
 

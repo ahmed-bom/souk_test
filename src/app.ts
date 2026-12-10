@@ -9,6 +9,7 @@ import { appError } from "./domain/errors.js";
 import { registerAdminLedgerRoutes } from "./http/api/admin-ledger.routes.js";
 import { registerAuthRoutes } from "./http/api/auth.routes.js";
 import { registerCategoryRoutes } from "./http/api/categories.routes.js";
+import { registerDisputeRoutes } from "./http/api/disputes.routes.js";
 import { registerKycRoutes } from "./http/api/kyc.routes.js";
 import { registerListingRoutes } from "./http/api/listings.routes.js";
 import { registerOfferRoutes } from "./http/api/offers.routes.js";
@@ -140,6 +141,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerListingRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerOfferRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerOrderRoutes(app, { client, clock, crypto });
+  registerDisputeRoutes(app, { client, clock, crypto });
   registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });

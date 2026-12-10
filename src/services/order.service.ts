@@ -14,6 +14,7 @@ import {
   users,
 } from "../db/schema.js";
 import { addBusinessDays } from "../domain/business-days.js";
+import { splitEscrowAm } from "../domain/dispute.js";
 import { appError } from "../domain/errors.js";
 import { feeCreditAm } from "../domain/fees.js";
 import type { LedgerAccountRef, LedgerService } from "../domain/ledger.js";
@@ -810,15 +811,38 @@ export function createOrderService({
 export function postEscrowRelease(
   ledger: LedgerService,
   order: { id: string; sellerId: string; totalAm: number },
+  createdBy?: string | null,
 ): void {
   ledger.post({
     type: "ESCROW_RELEASE",
     referenceType: "ORDER",
     referenceId: order.id,
     description: "Versement du séquestre au vendeur",
+    ...(createdBy === undefined || createdBy === null ? {} : { createdBy }),
     lines: [
       { account: PLATFORM_AM_ESCROW, amount: -order.totalAm },
       { account: userAmAvailable(order.sellerId), amount: order.totalAm },
+    ],
+  });
+}
+
+/** Split an order's escrow: buyer floor half, seller remainder; the platform keeps the fee. */
+export function postEscrowSplit(
+  ledger: LedgerService,
+  order: { id: string; buyerId: string; sellerId: string; totalAm: number },
+  createdBy?: string | null,
+): void {
+  const { buyerAm, sellerAm } = splitEscrowAm(order.totalAm);
+  ledger.post({
+    type: "ESCROW_SPLIT",
+    referenceType: "ORDER",
+    referenceId: order.id,
+    description: "Partage du séquestre de la commande",
+    ...(createdBy === undefined || createdBy === null ? {} : { createdBy }),
+    lines: [
+      { account: PLATFORM_AM_ESCROW, amount: -order.totalAm },
+      { account: userAmAvailable(order.buyerId), amount: buyerAm },
+      { account: userAmAvailable(order.sellerId), amount: sellerAm },
     ],
   });
 }
