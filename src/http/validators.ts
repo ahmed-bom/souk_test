@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, SchemaGetter } from "effect";
 import {
   DISPUTE_DESCRIPTION_MAX,
   DISPUTE_DESCRIPTION_MIN,
@@ -242,6 +242,27 @@ const DisputeNoteSchema = Schema.Trim.pipe(
 export const DisputeCreateSchema = Schema.Struct({
   reason: Schema.Literals(DISPUTE_REASONS),
   description: DisputeDescriptionSchema,
+});
+
+const REVIEW_RATING_MIN = 1;
+const REVIEW_RATING_MAX = 5;
+const REVIEW_COMMENT_MAX = 500;
+
+const ReviewCommentSchema = Schema.Trim.pipe(
+  Schema.check(Schema.isMaxLength(REVIEW_COMMENT_MAX)),
+  Schema.decodeTo(Schema.NullOr(Schema.String), {
+    decode: SchemaGetter.transform((comment) => (comment === "" ? null : comment)),
+    encode: SchemaGetter.transform((comment) => comment ?? ""),
+  }),
+);
+
+export const ReviewCreateSchema = Schema.Struct({
+  rating: Schema.Number.check(
+    Schema.isInt(),
+    Schema.isGreaterThanOrEqualTo(REVIEW_RATING_MIN),
+    Schema.isLessThanOrEqualTo(REVIEW_RATING_MAX),
+  ),
+  comment: Schema.optionalKey(Schema.NullOr(ReviewCommentSchema)),
 });
 
 export const DisputeResolveSchema = Schema.Struct({

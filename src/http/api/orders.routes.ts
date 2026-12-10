@@ -3,6 +3,7 @@ import type { DbClient } from "../../db/client.js";
 import type { Clock } from "../../lib/clock.js";
 import type { Crypto } from "../../lib/crypto.js";
 import { createOrderService } from "../../services/order.service.js";
+import { createReviewService } from "../../services/review.service.js";
 import { currentUser, requireAdmin, requireAuth } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import {
@@ -12,6 +13,7 @@ import {
   ORDERS_DEFAULT_LIMIT,
   ORDERS_DEFAULT_PAGE,
   OrderListQuerySchema,
+  ReviewCreateSchema,
   ShipOrderSchema,
 } from "../validators.js";
 import { readJsonBody } from "./helpers.js";
@@ -25,6 +27,7 @@ export type OrderRouteDeps = {
 export function registerOrderRoutes(app: Hono, deps: OrderRouteDeps): void {
   const { client, clock } = deps;
   const orders = createOrderService(deps);
+  const reviewService = createReviewService(deps);
 
   app.get("/api/v1/orders", requireAuth(), (c) => {
     const user = currentUser(c);
@@ -79,6 +82,27 @@ export function registerOrderRoutes(app: Hono, deps: OrderRouteDeps): void {
     (c) => {
       const user = currentUser(c);
       return c.json({ data: { order: orders.cancel(user, c.req.param("id")) } });
+    },
+  );
+
+  app.post(
+    "/api/v1/orders/:id/review",
+    requireAuth(),
+    idempotencyMiddleware({ client, clock, endpoint: "orders.review" }),
+    async (c) => {
+      const user = currentUser(c);
+      const input = decodeInput(ReviewCreateSchema, await readJsonBody(c));
+      return c.json(
+        {
+          data: {
+            review: reviewService.create(user, c.req.param("id"), {
+              rating: input.rating,
+              comment: input.comment ?? null,
+            }),
+          },
+        },
+        201,
+      );
     },
   );
 

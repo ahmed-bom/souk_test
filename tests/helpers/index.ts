@@ -4,3 +4,4 @@ export * from "./disputes.js";
 export * from "./factories.js";
 export * from "./http.js";
 export * from "./orders.js";
+export * from "./reviews.js";

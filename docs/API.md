@@ -679,7 +679,7 @@ Buyer, seller, or admin only. Unknown order -> `NOT_FOUND`; another user's order
 }
 ```
 
-`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. Buyer cancellation writes `ORDER_CANCELLED` (buyer); admin cancellation writes `ORDER_ADMIN_CANCELLED` (admin, metadata `{reason}`); the no-ship sweep writes `ORDER_AUTO_CANCELLED` (actor null, `at` = sweep time, `cancelled_at = ship_by_at`). `cancel_reason` is `BUYER_CANCELLED`, `SHIP_DEADLINE_MISSED`, or the admin's reason. When a `DELIVERED` order's dispute window closes with no open dispute, the request-start sweep moves `total_am` from escrow to the seller's available AM in one balanced `ESCROW_RELEASE`, sets `COMPLETED` with `completed_at = dispute_window_ends_at`, and writes `ORDER_COMPLETED` (actor null, `at` = sweep time). No release happens while a dispute is open. Opening a dispute writes `ORDER_DISPUTED` (buyer, metadata `{reason}`); an admin resolution writes `DISPUTE_RESOLVED` (admin, metadata `{resolution}`). `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
+`escrow_am` is `total_am` while the order is `FUNDED`, `SHIPPED`, `DELIVERED`, or `DISPUTED`; otherwise `0`. The timeline is the order's audit events, oldest first. `type` is the audit action, `actor_id` may be null for system events, and `metadata` is always an object. Order creation writes `ORDER_FUNDED`; the actor is the seller for an accepted buyer offer, the buyer for an accepted seller counter or Buy Now. Shipping writes `ORDER_SHIPPED` (seller); manual confirmation writes `ORDER_DELIVERED` (buyer); the auto-confirm sweep writes `ORDER_AUTO_CONFIRMED` (actor null, `at` = sweep time). Auto-confirm sets `delivered_at = auto_confirm_at` and `dispute_window_ends_at = auto_confirm_at + 7 days`. Buyer cancellation writes `ORDER_CANCELLED` (buyer); admin cancellation writes `ORDER_ADMIN_CANCELLED` (admin, metadata `{reason}`); the no-ship sweep writes `ORDER_AUTO_CANCELLED` (actor null, `at` = sweep time, `cancelled_at = ship_by_at`). `cancel_reason` is `BUYER_CANCELLED`, `SHIP_DEADLINE_MISSED`, or the admin's reason. When a `DELIVERED` order's dispute window closes with no open dispute, the request-start sweep moves `total_am` from escrow to the seller's available AM in one balanced `ESCROW_RELEASE`, sets `COMPLETED` with `completed_at = dispute_window_ends_at`, and writes `ORDER_COMPLETED` (actor null, `at` = sweep time). No release happens while a dispute is open. Opening a dispute writes `ORDER_DISPUTED` (buyer, metadata `{reason}`); an admin resolution writes `DISPUTE_RESOLVED` (admin, metadata `{resolution}`); writing a review adds `REVIEW_RECEIVED` (buyer, metadata `{rating}`). `dispute` is `null` or the dispute object (`id`, `reason`, `description`, `status`, `resolution`, `resolution_note`, `opened_at`, `resolved_at`); `status` is lowercase (`open`, `resolved_refund`, `resolved_release`, `resolved_split`) and `resolution` is lowercase (`refund`, `release`, `split`) or `null`. `review` is `null` or the review object (`id`, `rating`, `comment`, `created_at`). `listing_image_path` is the public `/media/listings/<file>` URL of the first image, or `null`.
 
 ### `POST /api/v1/orders/:id/ship` — Seller
 
@@ -720,15 +720,15 @@ Response `201`: `{ "data": { "dispute": { ...dispute... } } }`.
 
 ### `POST /api/v1/orders/:id/review` — Buyer
 
-Only `COMPLETED` or `SPLIT`, once. Body:
+Only the order's buyer, only `COMPLETED` or `SPLIT`, and only once. Unknown order -> `NOT_FOUND`; another user's order -> `FORBIDDEN`; any other status or an existing review -> `CONFLICT`. Requires `Idempotency-Key`. Body:
 
 ```json
 { "rating": 5, "comment": "..." }
 ```
 
-Rating 1–5; comment up to 500 characters.
+`rating` is an integer 1–5. `comment` is optional: omit or `null` for no comment; otherwise it is trimmed, an empty result becomes `null`, and the maximum length is 500. Creates the single buyer-to-seller review for the order and writes a `REVIEW_RECEIVED` audit on the order with the buyer as actor and metadata `{rating}`. The seller's public rating and review count are derived from these rows on the next read.
 
-Response `201` with the review.
+Response `201`: `{ "data": { "review": { "id": "...", "rating": 5, "comment": "...", "created_at": 1760000000000 } } }`.
 
 ### `GET /api/v1/admin/orders` — Admin
 
