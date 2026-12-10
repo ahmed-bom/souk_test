@@ -1,12 +1,12 @@
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, lte, notExists } from "drizzle-orm";
 import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
-import { auditLog, listings, offers, orders } from "../db/schema.js";
+import { auditLog, disputes, listings, offers, orders } from "../db/schema.js";
 import { feeCreditAm } from "../domain/fees.js";
 import type { LedgerAccountRef } from "../domain/ledger.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
-import { postEscrowRefund } from "./order.service.js";
+import { postEscrowRefund, postEscrowRelease } from "./order.service.js";
 
 const DAY_MS = 86_400_000;
 const EXPIRED_LISTING_STATUSES = ["ACTIVE", "PAUSED"] as const;
@@ -266,7 +266,61 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
     return processed;
   }
 
-  return [autoCancelUnshippedOrders, autoConfirmOrders];
+  function releaseEscrow(db: SoukDb, now: number): number {
+    const due = db
+      .select({
+        id: orders.id,
+        sellerId: orders.sellerId,
+        totalAm: orders.totalAm,
+        disputeWindowEndsAt: orders.disputeWindowEndsAt,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.status, "DELIVERED"),
+          lte(orders.disputeWindowEndsAt, now),
+          notExists(
+            db
+              .select({ id: disputes.id })
+              .from(disputes)
+              .where(and(eq(disputes.orderId, orders.id), eq(disputes.status, "OPEN"))),
+          ),
+        ),
+      )
+      .all();
+
+    let processed = 0;
+    for (const order of due) {
+      if (order.disputeWindowEndsAt === null) {
+        continue;
+      }
+      db.update(orders)
+        .set({
+          status: "COMPLETED",
+          completedAt: order.disputeWindowEndsAt,
+          updatedAt: now,
+        })
+        .where(eq(orders.id, order.id))
+        .run();
+      postEscrowRelease(ledger, order);
+      db.insert(auditLog)
+        .values({
+          id: crypto.randomUuid(),
+          actorId: null,
+          action: "ORDER_COMPLETED",
+          entityType: "ORDER",
+          entityId: order.id,
+          metadataJson: null,
+          createdAt: now,
+        })
+        .run();
+      processed += 1;
+    }
+
+    return processed;
+  }
+
+  return [autoCancelUnshippedOrders, autoConfirmOrders, releaseEscrow];
 }
 
 export function runSweep(

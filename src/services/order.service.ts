@@ -805,3 +805,20 @@ export function createOrderService({
     },
   };
 }
+
+/** Release an order's whole escrow to the seller; the platform keeps the fee. */
+export function postEscrowRelease(
+  ledger: LedgerService,
+  order: { id: string; sellerId: string; totalAm: number },
+): void {
+  ledger.post({
+    type: "ESCROW_RELEASE",
+    referenceType: "ORDER",
+    referenceId: order.id,
+    description: "Versement du séquestre au vendeur",
+    lines: [
+      { account: PLATFORM_AM_ESCROW, amount: -order.totalAm },
+      { account: userAmAvailable(order.sellerId), amount: order.totalAm },
+    ],
+  });
+}

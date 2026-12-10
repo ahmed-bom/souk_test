@@ -18,6 +18,8 @@ export type OfferRow = typeof schema.offers.$inferSelect;
 export type OfferStatus = OfferRow["status"];
 export type OrderRow = typeof schema.orders.$inferSelect;
 export type OrderStatus = OrderRow["status"];
+export type DisputeRow = typeof schema.disputes.$inferSelect;
+export type DisputeStatus = DisputeRow["status"];
 export type EmailOutboxRow = typeof schema.emailOutbox.$inferSelect;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -260,6 +262,14 @@ function requireOffer(client: DbClient, ref: Ref<OfferRow>): OfferRow {
   }
   const row = client.db.select().from(schema.offers).where(eq(schema.offers.id, ref)).get();
   return requireRow(row, `offer ${ref}`);
+}
+
+function requireOrder(client: DbClient, ref: Ref<OrderRow>): OrderRow {
+  if (typeof ref !== "string") {
+    return ref;
+  }
+  const row = client.db.select().from(schema.orders).where(eq(schema.orders.id, ref)).get();
+  return requireRow(row, `order ${ref}`);
 }
 
 export type CreateListingOptions = Partial<Omit<NewListing, "sellerId" | "categoryId">> & {
@@ -505,6 +515,7 @@ export type CreateOrderOptions = {
   deliveredAt?: number | null;
   autoConfirmAt?: number | null;
   disputeWindowEndsAt?: number | null;
+  completedAt?: number | null;
   cancelledAt?: number | null;
   cancelReason?: string | null;
 };
@@ -556,6 +567,7 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
           deliveredAt: options.deliveredAt ?? null,
           autoConfirmAt: options.autoConfirmAt ?? null,
           disputeWindowEndsAt: options.disputeWindowEndsAt ?? null,
+          completedAt: options.completedAt ?? null,
           cancelledAt: options.cancelledAt ?? null,
           cancelReason: options.cancelReason ?? null,
           ...(createdAt === undefined ? {} : { createdAt, updatedAt: createdAt }),
@@ -565,6 +577,53 @@ export function createOrder(client: DbClient, options: CreateOrderOptions): Orde
       "order",
     );
   });
+}
+
+export type CreateDisputeOptions = {
+  id?: string;
+  order: Ref<OrderRow>;
+  openedBy: Ref<UserRow>;
+  reason?: DisputeRow["reason"];
+  description?: string;
+  status?: DisputeStatus;
+  resolution?: DisputeRow["resolution"];
+  resolutionNote?: string | null;
+  resolvedBy?: Ref<UserRow> | null;
+  resolvedAt?: number | null;
+  createdAt?: number;
+};
+
+/**
+ * Insert a dispute precondition directly. The dispute flow (M6-05) is not part of the
+ * behavior under test here; the release sweep only needs to observe the row.
+ */
+export function createDispute(client: DbClient, options: CreateDisputeOptions): DisputeRow {
+  const order = requireOrder(client, options.order);
+  const value = nextSequence();
+
+  return requireRow(
+    client.db
+      .insert(schema.disputes)
+      .values({
+        id: options.id ?? nextId("dispute", value),
+        orderId: order.id,
+        openedBy: refId(options.openedBy),
+        reason: options.reason ?? "NOT_AS_DESCRIBED",
+        description: options.description ?? `Litige de test ${value}`,
+        status: options.status ?? "OPEN",
+        resolution: options.resolution ?? null,
+        resolutionNote: options.resolutionNote ?? null,
+        resolvedBy:
+          options.resolvedBy === undefined || options.resolvedBy === null
+            ? null
+            : refId(options.resolvedBy),
+        resolvedAt: options.resolvedAt ?? null,
+        ...(options.createdAt === undefined ? {} : { createdAt: options.createdAt }),
+      })
+      .returning()
+      .get(),
+    "dispute",
+  );
 }
 
 export function getOutbox(client: DbClient): EmailOutboxRow[] {

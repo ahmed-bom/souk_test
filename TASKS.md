@@ -366,10 +366,11 @@
   Test gate: Integration tests for each path, exact ledger, notifications, and forbidden states.
   Evidence: added buyer `POST /orders/:id/cancel` (FUNDED only, `BUYER_CANCELLED`, `ORDER_CANCELLED`), admin `POST /admin/orders/:id/cancel` (trimmed reason 1–200, `ORDER_ADMIN_CANCELLED` with metadata), and the no-ship sweep (FUNDED at `ship_by_at` -> CANCELLED with `cancelled_at = ship_by_at`, `SHIP_DEADLINE_MISSED`, `ORDER_AUTO_CANCELLED` at sweep time). Every path posts one balanced `ESCROW_REFUND` (escrow -total, buyer +total, reference ORDER) and keeps the fee; idempotency and forbidden states covered. Notifications remain deferred to M7-01. 27 integration + 8 security tests; full suite 1438 Vitest (62 files) / 118 Playwright green; coverage 97/95.53/99.39/96.97 with thresholds passing. Tester fixed stale M6-01 FUNDED fixtures to future ship-by dates; manager reviewed the diff and gate. Tester + Manager signed 2026-12-09.
 
-- [ ] **M6-04 — Escrow release**
+- [x] **M6-04 — Escrow release**
   Owner: Backend · Depends: M6-02
   Acceptance: Sweep releases escrow after the seven-day dispute window if no open dispute. Order becomes `COMPLETED`. Seller AM available increases. No release while disputed.
   Test gate: Time-travel tests for release, no early release, disputed order, and double sweep.
+  Evidence: `tests/integration/order-escrow-release.test.ts` (13 tests) covers the early guard, the exact dispute-window boundary plus idempotence, late release (`completed_at = dispute_window_ends_at`, audit at sweep time), same-sweep late auto-confirm + release, DISPUTED and DELIVERED-with-OPEN-dispute guards, six non-DELIVERED statuses, and a three-order multi-release sweep; all release flows use the real Hono app, real services, real temporary SQLite, real ledger, and injected clock, with factory disputes/orders only as preconditions and no mocks or sleeps. Temp-copy mutation checks: removing `releaseEscrow` fails 4 tests, removing the OPEN-dispute `NOT EXISTS` fails the DELIVERED+open-dispute test, and `lte` -> `lt` fails the boundary test. Tester fixed one flaky assertion: same-sweep timeline events share `at` and their random UUID tie-break is unspecified, so ties are normalized by type before the exact event check. Gate: `npm run test:unit` 63 files / 1451 tests green; `npm run test:security` 18 files / 193 tests green; `npm run test:e2e` 118 green; `npm run coverage` exits 0 (global 97.02/95.67/99.7/96.99; services 97.76/96.13/99.54/97.74; sweep.service 97.22 lines / 71.42 branches, uncovered lines 240/295 are unreachable null guards); typecheck and lint green; no `.skip`/`.only`/`todo` or test mocks found. Notifications remain M7-01. Manager reviewed the sweep diff (task order cancel → confirm → release, OPEN-dispute `NOT EXISTS`, `completed_at = dispute_window_ends_at`, null-actor audit) and ran `make check` green. Tester + Manager signed 2026-12-10.
 
 - [ ] **M6-05 — Disputes**
   Owner: Backend · Depends: M6-02, M6-04
@@ -726,8 +727,8 @@
 | M2 Auth and KYC | Done | Tester + Manager, 2026-12-07 |
 | M3 Wallet | Done | Tester + Manager, 2026-12-07 |
 | M4 Listings | Done | Tester + Manager, 2026-12-08 |
-| M5 Offers | Not started | — |
-| M6 Orders | Not started | — |
+| M5 Offers | Done | Tester + Manager, 2026-12-08 |
+| M6 Orders | In progress | M6-01 through M6-04 signed |
 | M7 Admin and demo | Not started | — |
 | M8 Public UI | Not started | — |
 | M9 Buyer/seller UI | Not started | — |
