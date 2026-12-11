@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M5 complete, M6 in progress
+**Status:** Approved 2026-12-02; M0–M6 complete, M7 next
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -396,10 +396,11 @@
   Test gate: Playwright tests for open dispute, admin resolve refund/release/split, review submit, and validation.
   Evidence: `src/http/pages/disputes.pages.tsx` + `src/views/disputes.tsx` ship `/commandes/:id/litige`, `/litiges/:id`, admin refund/release/split resolution, `/commandes/:id/avis`, French reason/resolution labels, window guidance, server-side validation with retained values, idempotent resolve, seller aggregate rating, and order-detail dispute/review panels. `tests/e2e/disputes-reviews.spec.ts` (16 scenarios × 2 projects) covers anonymous redirects, dispute validation and creation, party scoping, admin resolutions incl. odd split, review flow, ineligible refusals, no-JS dispute, and overflow. `make check` green.
 
-- [ ] **M6-09 — M6 test suite and gate**
+- [x] **M6-09 — M6 test suite and gate**
   Owner: Tester · Depends: M6-01 through M6-08
   Acceptance: Order lifecycle, deadlines, escrow, cancellation, disputes, reviews, and authz tests pass.
   Test gate: `make check`; manager review; commit `feat: add orders, shipping, disputes, and reviews`; tag `v0.6.0`.
+  Evidence: M6 audit found the milestone acceptance paths covered by real-SQLite integration/security tests: order creation from accepted offers, counters, and Buy Now; ship/confirm/auto-confirm deadlines and windows; buyer/admin/no-ship cancellation with fee kept; escrow release and idempotence; dispute window, duplicate, all three resolutions including the odd split remainder; review eligibility, bounds, duplicate, and seller/listing aggregate; and order/dispute/review IDOR. Added `tests/security/order-pages-authz.test.ts` (4 tests) for the one real gap: the new SSR page action routes were only exercised positively in E2E. It covers anonymous redirects on all seven M6 pages, non-party 403 reads without leaking order/dispute data, forged wrong-party/outsider page POSTs with no order/dispute/review/audit/ledger change, and missing-CSRF `CSRF_INVALID` with no side effects. `make check` green (68 Vitest files / 1511 tests; 21 security files / 212 tests; 164 Playwright tests). `npm run coverage` exits 0: global 97.07/95.61/100/97.04, domain 97.76/96.19/100/97.74, services 97.94/96.38/100/97.93 (statements/branches/functions/lines). No `.skip`/`.only`/`test.todo`, domain/service/db mocks, sleeps, threshold changes, or removed assertions; thresholds are unchanged from HEAD. Mutation spot-checks in a temp worktree: changing `splitEscrowAm` from floor to ceil failed one split-remainder test, and dropping the SPLIT review guard failed one SPLIT review test; both restored and the main tree is clean. Tester signed 2026-12-11; Manager reviewed ownership and the diff, re-ran `make check` and coverage green, and signed 2026-12-11.
 
 ---
 
@@ -732,7 +733,7 @@
 | M3 Wallet | Done | Tester + Manager, 2026-12-07 |
 | M4 Listings | Done | Tester + Manager, 2026-12-08 |
 | M5 Offers | Done | Tester + Manager, 2026-12-08 |
-| M6 Orders | In progress | M6-01 through M6-08 signed; M6-09 pending |
+| M6 Orders | Done | Tester + Manager, 2026-12-11 |
 | M7 Admin and demo | Not started | — |
 | M8 Public UI | Not started | — |
 | M9 Buyer/seller UI | Not started | — |
