@@ -186,3 +186,102 @@ export function offerUserEmail(role: string, slug: string, projectName: string):
 export function offerUserName(role: string, slug: string, projectName: string): string {
   return `Offres ${role} ${slug} ${OFFERS_PROJECT_LABELS[e2eOffersProject(projectName)]}`;
 }
+
+// M6-07/M6-08 order, dispute, and review fixtures. Every test starts from a
+// fully seeded database, so each mutating flow gets its own project-specific
+// order and accounts. Chromium and mobile can then run in parallel without
+// racing on the same rows.
+export const E2E_ORDERS_PASSWORD = "Demo1234!";
+export const E2E_ORDERS_PROJECTS = ["chromium", "mobile"] as const;
+export type E2EOrdersProject = (typeof E2E_ORDERS_PROJECTS)[number];
+
+const ORDERS_PROJECT_LABELS: Record<E2EOrdersProject, string> = {
+  chromium: "Chromium",
+  mobile: "Mobile",
+};
+
+const ORDER_SCENARIO_TITLES = {
+  "badge-funded": "Commande sous séquestre",
+  "badge-shipped": "Commande expédiée",
+  "badge-delivered": "Commande livrée",
+  "badge-disputed": "Commande en litige",
+  "badge-completed": "Commande terminée et évaluée",
+  "badge-refunded": "Commande remboursée",
+  "badge-split": "Commande partagée",
+  "badge-cancelled": "Commande annulée",
+  "resolved-release": "Commande versée au vendeur",
+  ship: "Commande à expédier",
+  "nojs-ship": "Commande à expédier sans JavaScript",
+  confirm: "Commande à réceptionner",
+  cancel: "Commande à annuler",
+  dispute: "Commande pour litige",
+  "nojs-dispute": "Commande pour litige sans JavaScript",
+  review: "Commande à évaluer",
+  rated: "Commande déjà évaluée",
+  "admin-refund": "Commande pour remboursement",
+  "admin-release": "Commande pour versement au vendeur",
+  "admin-split": "Commande pour partage",
+  "review-forbidden": "Commande terminée sans avis",
+} as const;
+
+export type E2EOrderScenario = keyof typeof ORDER_SCENARIO_TITLES;
+
+export function e2eOrdersProject(projectName: string): E2EOrdersProject {
+  if (projectName === "chromium" || projectName === "mobile") {
+    return projectName;
+  }
+  throw new Error(`Unknown Playwright project for order fixtures: ${projectName}`);
+}
+
+export function orderFixtureId(slug: E2EOrderScenario, projectName: string): string {
+  return `e2e-order-${slug}-${e2eOrdersProject(projectName)}`;
+}
+
+export function orderListingId(slug: E2EOrderScenario, projectName: string): string {
+  return `e2e-order-listing-${slug}-${e2eOrdersProject(projectName)}`;
+}
+
+export function orderListingTitle(slug: E2EOrderScenario, projectName: string): string {
+  const project = e2eOrdersProject(projectName);
+  return `${ORDER_SCENARIO_TITLES[slug]} — ${ORDERS_PROJECT_LABELS[project]}`;
+}
+
+export function disputeFixtureId(slug: E2EOrderScenario, projectName: string): string {
+  return `e2e-dispute-${slug}-${e2eOrdersProject(projectName)}`;
+}
+
+export function orderSellerEmail(projectName: string): string {
+  return `commandes-vendeur-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderSellerName(projectName: string): string {
+  return `Vendeur Commandes ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
+}
+
+export function orderBuyerEmail(projectName: string): string {
+  return `commandes-acheteur-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderBuyerName(projectName: string): string {
+  return `Acheteur Commandes ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
+}
+
+export function orderReviewSellerEmail(projectName: string): string {
+  return `commandes-vendeur-avis-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderReviewSellerName(projectName: string): string {
+  return `Vendeur Avis ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
+}
+
+export function orderIntruderEmail(projectName: string): string {
+  return `commandes-intrus-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderEmptyBuyerEmail(projectName: string): string {
+  return `commandes-acheteur-vide-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderEmptySellerEmail(projectName: string): string {
+  return `commandes-vendeur-vide-${e2eOrdersProject(projectName)}@souk.test`;
+}

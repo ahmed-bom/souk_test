@@ -384,15 +384,17 @@
   Test gate: Integration tests for allowed/forbidden orders, duplicate review, rating bounds, average, and authz.
   Evidence: `src/services/review.service.ts` + `POST /api/v1/orders/:id/review` (requireAuth, UUID Idempotency-Key, `ReviewCreateSchema`) implement docs/API.md §8: buyer-only, COMPLETED/SPLIT only, one review per order, integer rating 1–5, optional trimmed comment (empty -> null, max 500), transaction inserts the review with the order's buyer/seller and writes `REVIEW_RECEIVED` on ORDER (actor buyer, metadata `{rating}`), returns the §8 review object with the injected clock. Seller aggregates need no denormalization: listing/seller reads already derive rating and review_count from `reviews`. `tests/integration/order-reviews.test.ts` (13) + `tests/security/review-authz.test.ts` (4) cover real-flow COMPLETED and SPLIT, the full forbidden-status matrix, duplicate and idempotent replay without extra rows/audits, rating/comment boundaries and normalization, order-detail/timeline integration, seller average 4.5, authz/IDOR/CSRF/key failures, and no side effects on rejection. One initial red assertion was a tester fixture bug (precondition REFUNDED/CANCELLED orders legitimately raise `sold_count`); tester rebaselined after the preconditions and strengthened the rejection snapshots. Manager gate (tester full-gate session cancels on the free-model runtime): `make check` green incl. 118 Playwright; `npm run coverage` exits 0 (global 97.01/95.49/100/96.98; services 97.84/94.52/100/97.81; review.service 100/92.85/100/100); no `.skip/.only/.todo` or test mocks. Notifications remain M7-01. Manager signed 2026-12-10.
 
-- [ ] **M6-07 — Order pages**
+- [x] **M6-07 — Order pages**
   Owner: Frontend · Depends: M6-01 through M6-04
   Acceptance: Buyer and seller order lists, order detail, timeline, ship form, confirm button, cancel confirmation, and escrow status. French copy. Responsive.
   Test gate: Playwright tests for ship, confirm, cancel, timeline, and mobile layout.
+  Evidence: `src/http/pages/orders.pages.tsx` + `src/views/orders.tsx` ship `/commandes`, `/vendre/commandes`, `/commandes/:id`, ship/confirm/cancel actions, French status badges/timeline, contact e-mails, escrow amounts, CSRF + UUID idempotency fields, and 390 px layouts. `tests/e2e/orders.spec.ts` (15 scenarios × 2 projects) covers anonymous redirects, buyer/seller lists and empty states, each status badge, ship/confirm/cancel, non-party 403, no-JS shipping, and overflow. `make check` green with 164 Playwright tests.
 
-- [ ] **M6-08 — Dispute and review pages**
+- [x] **M6-08 — Dispute and review pages**
   Owner: Frontend · Depends: M6-05, M6-06
   Acceptance: Dispute form with reason, description, and window guidance; dispute status page; admin resolution form; review form with star rating and comment; seller rating display.
   Test gate: Playwright tests for open dispute, admin resolve refund/release/split, review submit, and validation.
+  Evidence: `src/http/pages/disputes.pages.tsx` + `src/views/disputes.tsx` ship `/commandes/:id/litige`, `/litiges/:id`, admin refund/release/split resolution, `/commandes/:id/avis`, French reason/resolution labels, window guidance, server-side validation with retained values, idempotent resolve, seller aggregate rating, and order-detail dispute/review panels. `tests/e2e/disputes-reviews.spec.ts` (16 scenarios × 2 projects) covers anonymous redirects, dispute validation and creation, party scoping, admin resolutions incl. odd split, review flow, ineligible refusals, no-JS dispute, and overflow. `make check` green.
 
 - [ ] **M6-09 — M6 test suite and gate**
   Owner: Tester · Depends: M6-01 through M6-08
@@ -730,7 +732,7 @@
 | M3 Wallet | Done | Tester + Manager, 2026-12-07 |
 | M4 Listings | Done | Tester + Manager, 2026-12-08 |
 | M5 Offers | Done | Tester + Manager, 2026-12-08 |
-| M6 Orders | In progress | M6-01 through M6-04 signed |
+| M6 Orders | In progress | M6-01 through M6-08 signed; M6-09 pending |
 | M7 Admin and demo | Not started | — |
 | M8 Public UI | Not started | — |
 | M9 Buyer/seller UI | Not started | — |

@@ -20,9 +20,11 @@ import { toHttpError } from "./http/middleware/error-handler.js";
 import { sessionMiddleware } from "./http/middleware/session.js";
 import { registerAdminPages } from "./http/pages/admin.pages.js";
 import { registerAuthPages } from "./http/pages/auth.pages.js";
+import { registerDisputePages } from "./http/pages/disputes.pages.js";
 import { registerKycPages } from "./http/pages/kyc.pages.js";
 import { registerListingPages } from "./http/pages/listings.pages.js";
 import { registerOfferPages } from "./http/pages/offers.pages.js";
+import { registerOrderPages } from "./http/pages/orders.pages.js";
 import { registerSellerPages } from "./http/pages/seller.pages.js";
 import { registerWalletPages } from "./http/pages/wallet.pages.js";
 import { type Clock, createClock } from "./lib/clock.js";
@@ -148,6 +150,9 @@ export function createApp(options: CreateAppOptions): Hono {
   registerKycPages(app, { config, kyc, rateLimiter });
   registerListingPages(app, { config, client, clock });
   registerOfferPages(app, { config, client, clock, crypto, rateLimiter });
+
+  registerOrderPages(app, { config, client, clock, crypto });
+  registerDisputePages(app, { config, client, clock, crypto });
   registerSellerPages(app, { config, client, clock, rateLimiter });
   registerAdminPages(app, { config, kyc });
   registerWalletPages(app, { config, wallet, rateLimiter, client, clock });

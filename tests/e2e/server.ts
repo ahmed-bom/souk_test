@@ -6,14 +6,22 @@ import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { closeDatabase, openDatabase } from "../../src/db/client.js";
 import { migrateDatabase } from "../../src/db/migrate.js";
-import { categories, kycSubmissions, listingImages, users } from "../../src/db/schema.js";
+import { auditLog, categories, kycSubmissions, listingImages, users } from "../../src/db/schema.js";
 import { seedDatabase } from "../../src/db/seed.js";
 import { createCrypto } from "../../src/lib/crypto.js";
 import type { RateLimiter } from "../../src/lib/rate-limit.js";
 import { assertOutsideRepositoryData } from "../helpers/db.js";
-import { createListing, createOffer } from "../helpers/factories.js";
+import {
+  createDispute,
+  createListing,
+  createOffer,
+  createOrder,
+  createReview,
+  type OrderStatus,
+} from "../helpers/factories.js";
 import { postBuyAmSetup, postOfferHold, postWelcomeBonus } from "../helpers/wallet.js";
 import {
+  disputeFixtureId,
   E2E_ADMIN_EMAIL,
   E2E_ADMIN_PASSWORD,
   E2E_DIR,
@@ -35,6 +43,8 @@ import {
   E2E_OFFERS_NON_KYC_EMAIL,
   E2E_OFFERS_PASSWORD,
   E2E_OFFERS_PROJECTS,
+  E2E_ORDERS_PASSWORD,
+  E2E_ORDERS_PROJECTS,
   E2E_PUBLIC_BUYER_EMAIL,
   E2E_PUBLIC_SELLER_EMAIL,
   E2E_PUBLIC_SELLER_NAME,
@@ -44,6 +54,8 @@ import {
   E2E_WALLET_NON_KYC_EMAIL,
   E2E_WALLET_PASSWORD,
   type E2EOfferScenario,
+  type E2EOrderScenario,
+  type E2EOrdersProject,
   KYC_DOCUMENT_PATH,
   listingFixtureId,
   listingFixtureTitle,
@@ -55,6 +67,18 @@ import {
   offerSellerName,
   offerUserEmail,
   offerUserName,
+  orderBuyerEmail,
+  orderBuyerName,
+  orderEmptyBuyerEmail,
+  orderEmptySellerEmail,
+  orderFixtureId,
+  orderIntruderEmail,
+  orderListingId,
+  orderListingTitle,
+  orderReviewSellerEmail,
+  orderReviewSellerName,
+  orderSellerEmail,
+  orderSellerName,
 } from "./env.js";
 
 const ADMIN_KYC_DOCUMENT_PATH = "kyc/admin-e2e.jpg";
@@ -148,7 +172,7 @@ function seedWalletUsers(client: ReturnType<typeof openDatabase>): void {
   }
 }
 
-function seedAdmin(client: ReturnType<typeof openDatabase>): void {
+function seedAdmin(client: ReturnType<typeof openDatabase>): string {
   const crypto = createCrypto();
   const now = Date.now();
   const adminId = crypto.randomUuid();
@@ -186,6 +210,8 @@ function seedAdmin(client: ReturnType<typeof openDatabase>): void {
       createdAt: now,
     })
     .run();
+
+  return adminId;
 }
 
 function writeListingImageFixtures(uploadDir: string): void {
@@ -906,6 +932,483 @@ function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
   );
 }
 
+type OrderFixtureOptions = {
+  slug: E2EOrderScenario;
+  project: E2EOrdersProject;
+  status: OrderStatus;
+  askAm: number;
+  shippingAm?: number;
+  createdAt: number;
+  seller?: string;
+  buyer?: string;
+  shipByAt?: number;
+  shippedAt?: number | null;
+  deliveredAt?: number | null;
+  autoConfirmAt?: number | null;
+  disputeWindowEndsAt?: number | null;
+  completedAt?: number | null;
+  cancelledAt?: number | null;
+  cancelReason?: string | null;
+  dispute?: {
+    status?: "OPEN" | "RESOLVED_REFUND" | "RESOLVED_RELEASE" | "RESOLVED_SPLIT";
+    reason?: "NOT_AS_DESCRIBED" | "DAMAGED" | "NOT_RECEIVED" | "OTHER";
+    description?: string;
+    resolution?: "REFUND" | "RELEASE" | "SPLIT" | null;
+    resolutionNote?: string | null;
+  } | null;
+  review?: { rating: number; comment: string | null } | null;
+};
+
+/**
+ * Order pages need known buyers, sellers, and orders without driving product
+ * flows before the test. Rows are inserted directly so the UI spec starts from
+ * an exact status. Each mutating flow gets its own project-specific order.
+ */
+function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: string): void {
+  const crypto = createCrypto();
+  const now = Date.now();
+  const categoryRows = client.db.select().from(categories).all();
+  const categoryBySlug = new Map(categoryRows.map((row) => [row.slug, row]));
+
+  const category = (slug: string) => {
+    const row = categoryBySlug.get(slug);
+    if (row === undefined) {
+      throw new Error(`Missing seeded category: ${slug}`);
+    }
+    return row;
+  };
+
+  const seedUser = (email: string, name: string): string =>
+    seedFixtureUser(
+      client,
+      crypto,
+      {
+        email,
+        name,
+        kycStatus: "APPROVED",
+        password: E2E_ORDERS_PASSWORD,
+      },
+      now,
+    );
+
+  for (const project of E2E_ORDERS_PROJECTS) {
+    const sellerId = seedUser(orderSellerEmail(project), orderSellerName(project));
+    const buyerId = seedUser(orderBuyerEmail(project), orderBuyerName(project));
+    const reviewSellerId = seedUser(
+      orderReviewSellerEmail(project),
+      orderReviewSellerName(project),
+    );
+    seedUser(orderIntruderEmail(project), `Intrus Commandes ${project}`);
+    seedUser(orderEmptyBuyerEmail(project), `Acheteur Commandes Vide ${project}`);
+    seedUser(orderEmptySellerEmail(project), `Vendeur Commandes Vide ${project}`);
+
+    const addAudit = (
+      orderId: string,
+      action: string,
+      actorId: string | null,
+      at: number,
+      metadata: Record<string, unknown> | null = null,
+    ): void => {
+      client.db
+        .insert(auditLog)
+        .values({
+          id: randomUUID(),
+          actorId,
+          action,
+          entityType: "ORDER",
+          entityId: orderId,
+          metadataJson: metadata === null ? null : JSON.stringify(metadata),
+          createdAt: at,
+        })
+        .run();
+    };
+
+    const createScenario = (options: OrderFixtureOptions) => {
+      const seller = options.seller ?? sellerId;
+      const buyer = options.buyer ?? buyerId;
+      const shippingAm = options.shippingAm ?? 3_000;
+      const title = orderListingTitle(options.slug, project);
+      const listing = createListing(client, {
+        id: orderListingId(options.slug, project),
+        seller,
+        category: category("maison"),
+        title,
+        description: `Description de test pour « ${title} », en bon état.`,
+        condition: "BON_ETAT",
+        city: "Casablanca",
+        askAm: options.askAm,
+        minOfferAm: Math.ceil(options.askAm / 2_000) * 1_000,
+        shippingAm,
+        initialAskAm: options.askAm,
+        offerCount: 0,
+        priceDropEnabled: 0,
+        status: "SOLD",
+        expiresAt: now + 30 * DAY_MS,
+        createdAt: options.createdAt,
+        updatedAt: options.createdAt,
+      });
+
+      const order = createOrder(client, {
+        id: orderFixtureId(options.slug, project),
+        listing,
+        buyer,
+        status: options.status,
+        createdAt: options.createdAt,
+        shipByAt: options.shipByAt ?? now + 3 * DAY_MS,
+        shippedAt: options.shippedAt ?? null,
+        deliveredAt: options.deliveredAt ?? null,
+        autoConfirmAt: options.autoConfirmAt ?? null,
+        disputeWindowEndsAt: options.disputeWindowEndsAt ?? null,
+        completedAt: options.completedAt ?? null,
+        cancelledAt: options.cancelledAt ?? null,
+        cancelReason: options.cancelReason ?? null,
+      });
+
+      addAudit(order.id, "ORDER_FUNDED", seller, options.createdAt);
+      if (options.shippedAt !== null && options.shippedAt !== undefined) {
+        addAudit(order.id, "ORDER_SHIPPED", seller, options.shippedAt);
+      }
+      if (options.deliveredAt !== null && options.deliveredAt !== undefined) {
+        addAudit(order.id, "ORDER_DELIVERED", buyer, options.deliveredAt);
+      }
+      if (options.status === "COMPLETED") {
+        addAudit(order.id, "ORDER_COMPLETED", null, options.completedAt ?? options.createdAt);
+      }
+      if (options.status === "CANCELLED") {
+        addAudit(order.id, "ORDER_CANCELLED", buyer, options.cancelledAt ?? options.createdAt);
+      }
+
+      if (options.dispute !== null && options.dispute !== undefined) {
+        const dispute = createDispute(client, {
+          id: disputeFixtureId(options.slug, project),
+          order,
+          openedBy: buyer,
+          reason: options.dispute.reason ?? "NOT_AS_DESCRIBED",
+          description:
+            options.dispute.description ??
+            `Litige de test pour « ${title} », décrit pour la page de litige.`,
+          status: options.dispute.status ?? "OPEN",
+          resolution: options.dispute.resolution ?? null,
+          resolutionNote: options.dispute.resolutionNote ?? null,
+          resolvedBy: (options.dispute.status ?? "OPEN") === "OPEN" ? null : adminId,
+          resolvedAt:
+            (options.dispute.status ?? "OPEN") === "OPEN"
+              ? null
+              : (options.completedAt ?? now - DAY_MS),
+          createdAt: options.deliveredAt ?? options.createdAt,
+        });
+        addAudit(order.id, "ORDER_DISPUTED", buyer, dispute.createdAt, {
+          reason: dispute.reason,
+        });
+        if (dispute.status !== "OPEN") {
+          addAudit(order.id, "DISPUTE_RESOLVED", adminId, dispute.resolvedAt ?? now, {
+            resolution: (dispute.resolution ?? "").toLowerCase(),
+          });
+        }
+      }
+
+      if (options.review !== null && options.review !== undefined) {
+        const review = createReview(client, {
+          id: `e2e-review-${options.slug}-${project}`,
+          order,
+          rating: options.review.rating,
+          comment: options.review.comment,
+          createdAt: options.createdAt + 1_000,
+        });
+        addAudit(order.id, "REVIEW_RECEIVED", buyer, review.createdAt, {
+          rating: review.rating,
+        });
+      }
+
+      return order;
+    };
+
+    const day = DAY_MS;
+    const at = (offsetMs: number) => now - offsetMs;
+
+    // Stable rows for status badges and read-only assertions.
+    createScenario({
+      slug: "badge-funded",
+      project,
+      status: "FUNDED",
+      askAm: 45_000,
+      createdAt: at(1_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "badge-shipped",
+      project,
+      status: "SHIPPED",
+      askAm: 46_000,
+      createdAt: at(2_000),
+      shipByAt: at(4 * day),
+      shippedAt: at(2 * day),
+      autoConfirmAt: now + 12 * day,
+    });
+    createScenario({
+      slug: "badge-delivered",
+      project,
+      status: "DELIVERED",
+      askAm: 47_000,
+      createdAt: at(3_000),
+      shipByAt: at(5 * day),
+      shippedAt: at(3 * day),
+      deliveredAt: at(day),
+      autoConfirmAt: now + 11 * day,
+      disputeWindowEndsAt: now + 6 * day,
+    });
+    createScenario({
+      slug: "badge-disputed",
+      project,
+      status: "DISPUTED",
+      askAm: 48_000,
+      createdAt: at(4_000),
+      shipByAt: at(6 * day),
+      shippedAt: at(4 * day),
+      deliveredAt: at(2 * day),
+      autoConfirmAt: now + 10 * day,
+      disputeWindowEndsAt: now + 5 * day,
+      dispute: {
+        reason: "DAMAGED",
+        description: "Le colis est arrivé endommagé, l'article est fissuré sur le côté.",
+      },
+    });
+    createScenario({
+      slug: "badge-completed",
+      project,
+      status: "COMPLETED",
+      askAm: 49_000,
+      createdAt: at(5_000),
+      shipByAt: at(14 * day),
+      shippedAt: at(12 * day),
+      deliveredAt: at(10 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(3 * day),
+      completedAt: at(3 * day),
+      review: { rating: 4, comment: "Très bon échange, article conforme." },
+    });
+    createScenario({
+      slug: "badge-refunded",
+      project,
+      status: "REFUNDED",
+      askAm: 50_000,
+      createdAt: at(6_000),
+      shipByAt: at(13 * day),
+      shippedAt: at(11 * day),
+      deliveredAt: at(9 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(2 * day),
+      dispute: {
+        reason: "NOT_AS_DESCRIBED",
+        description: "L'article reçu ne correspond pas du tout à la description de l'annonce.",
+        status: "RESOLVED_REFUND",
+        resolution: "REFUND",
+        resolutionNote: "Article non conforme, remboursement accepté.",
+      },
+    });
+    createScenario({
+      slug: "badge-split",
+      project,
+      status: "SPLIT",
+      askAm: 51_000,
+      createdAt: at(7_000),
+      shipByAt: at(13 * day),
+      shippedAt: at(11 * day),
+      deliveredAt: at(9 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(2 * day),
+      completedAt: at(2 * day),
+      dispute: {
+        reason: "OTHER",
+        description: "Un défaut mineur a été constaté, les deux parties se sont entendues.",
+        status: "RESOLVED_SPLIT",
+        resolution: "SPLIT",
+        resolutionNote: "Partage du séquestre entre l'acheteur et le vendeur.",
+      },
+    });
+    createScenario({
+      slug: "badge-cancelled",
+      project,
+      status: "CANCELLED",
+      askAm: 52_000,
+      createdAt: at(8_000),
+      shipByAt: now + day,
+      cancelledAt: at(day),
+      cancelReason: "BUYER_CANCELLED",
+    });
+    createScenario({
+      slug: "resolved-release",
+      project,
+      status: "COMPLETED",
+      askAm: 53_000,
+      createdAt: at(9_000),
+      shipByAt: at(17 * day),
+      shippedAt: at(15 * day),
+      deliveredAt: at(12 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(5 * day),
+      completedAt: at(4 * day),
+      dispute: {
+        reason: "DAMAGED",
+        description: "Le vendeur a fourni les photos et le suivi demandés par l'acheteur.",
+        status: "RESOLVED_RELEASE",
+        resolution: "RELEASE",
+        resolutionNote: "Le vendeur a livré conformément.",
+      },
+    });
+
+    // One dedicated order per mutating flow.
+    createScenario({
+      slug: "ship",
+      project,
+      status: "FUNDED",
+      askAm: 54_000,
+      createdAt: at(10_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "nojs-ship",
+      project,
+      status: "FUNDED",
+      askAm: 55_000,
+      createdAt: at(11_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "confirm",
+      project,
+      status: "SHIPPED",
+      askAm: 56_000,
+      createdAt: at(12_000),
+      shipByAt: at(4 * day),
+      shippedAt: at(day),
+      autoConfirmAt: now + 13 * day,
+    });
+    createScenario({
+      slug: "cancel",
+      project,
+      status: "FUNDED",
+      askAm: 57_000,
+      createdAt: at(13_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "dispute",
+      project,
+      status: "DELIVERED",
+      askAm: 58_000,
+      createdAt: at(14_000),
+      shipByAt: at(8 * day),
+      shippedAt: at(6 * day),
+      deliveredAt: at(day),
+      autoConfirmAt: now + 11 * day,
+      disputeWindowEndsAt: now + 6 * day,
+    });
+    createScenario({
+      slug: "nojs-dispute",
+      project,
+      status: "DELIVERED",
+      askAm: 59_000,
+      createdAt: at(15_000),
+      shipByAt: at(8 * day),
+      shippedAt: at(6 * day),
+      deliveredAt: at(day),
+      autoConfirmAt: now + 11 * day,
+      disputeWindowEndsAt: now + 6 * day,
+    });
+    createScenario({
+      slug: "review",
+      project,
+      status: "COMPLETED",
+      askAm: 60_000,
+      createdAt: at(16_000),
+      shipByAt: at(13 * day),
+      shippedAt: at(11 * day),
+      deliveredAt: at(9 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(2 * day),
+      completedAt: at(2 * day),
+      seller: reviewSellerId,
+    });
+    createScenario({
+      slug: "rated",
+      project,
+      status: "COMPLETED",
+      askAm: 61_000,
+      createdAt: at(17_000),
+      shipByAt: at(19 * day),
+      shippedAt: at(17 * day),
+      deliveredAt: at(15 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(8 * day),
+      completedAt: at(8 * day),
+      seller: reviewSellerId,
+      review: { rating: 4, comment: "Vendeur sérieux et livraison rapide." },
+    });
+    createScenario({
+      slug: "admin-refund",
+      project,
+      status: "DISPUTED",
+      askAm: 62_000,
+      createdAt: at(18_000),
+      shipByAt: at(8 * day),
+      shippedAt: at(6 * day),
+      deliveredAt: at(2 * day),
+      autoConfirmAt: now + 10 * day,
+      disputeWindowEndsAt: now + 5 * day,
+      dispute: {
+        reason: "NOT_AS_DESCRIBED",
+        description: "Le meuble reçu est plus petit que les dimensions annoncées.",
+      },
+    });
+    createScenario({
+      slug: "admin-release",
+      project,
+      status: "DISPUTED",
+      askAm: 64_000,
+      createdAt: at(19_000),
+      shipByAt: at(8 * day),
+      shippedAt: at(6 * day),
+      deliveredAt: at(2 * day),
+      autoConfirmAt: now + 10 * day,
+      disputeWindowEndsAt: now + 5 * day,
+      dispute: {
+        reason: "OTHER",
+        description: "Les deux parties ont fourni leurs preuves, le vendeur demande le versement.",
+      },
+    });
+    createScenario({
+      slug: "admin-split",
+      project,
+      status: "DISPUTED",
+      askAm: 45_001,
+      createdAt: at(20_000),
+      shipByAt: at(8 * day),
+      shippedAt: at(6 * day),
+      deliveredAt: at(2 * day),
+      autoConfirmAt: now + 10 * day,
+      disputeWindowEndsAt: now + 5 * day,
+      dispute: {
+        reason: "NOT_RECEIVED",
+        description: "Le colis n'est jamais arrivé, le vendeur affirme l'avoir expédié.",
+      },
+    });
+    createScenario({
+      slug: "review-forbidden",
+      project,
+      status: "COMPLETED",
+      askAm: 63_000,
+      createdAt: at(20_000),
+      shipByAt: at(18 * day),
+      shippedAt: at(16 * day),
+      deliveredAt: at(11 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(4 * day),
+      completedAt: at(4 * day),
+    });
+  }
+}
+
 const config = loadConfig(process.env);
 
 assertOutsideRepositoryData(config.databasePath);
@@ -926,10 +1429,11 @@ writeListingImageFixtures(config.uploadDir);
 const client = openDatabase(config.databasePath);
 migrateDatabase(client);
 seedDatabase(client);
-seedAdmin(client);
+const adminId = seedAdmin(client);
 seedWalletUsers(client);
 seedListingFixtures(client);
 seedOfferFixtures(client);
+seedOrderFixtures(client, adminId);
 
 const app = createApp({ config, client, rateLimiter: permissiveRateLimiter });
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

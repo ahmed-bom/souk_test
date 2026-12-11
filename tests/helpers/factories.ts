@@ -626,6 +626,47 @@ export function createDispute(client: DbClient, options: CreateDisputeOptions): 
   );
 }
 
+export type CreateReviewOptions = {
+  id?: string;
+  order: Ref<OrderRow>;
+  rating: number;
+  comment?: string | null;
+  createdAt?: number;
+};
+
+/**
+ * Insert a review precondition directly. The review flow (M6-06) is not part of
+ * the behavior under test when a page only needs the seller's current rating.
+ */
+export function createReview(
+  client: DbClient,
+  options: CreateReviewOptions,
+): typeof schema.reviews.$inferSelect {
+  const order = requireOrder(client, options.order);
+  assertSafeInteger(options.rating, "rating");
+  if (options.rating < 1 || options.rating > 5) {
+    throw new RangeError("rating must be between 1 and 5");
+  }
+  const value = nextSequence();
+
+  return requireRow(
+    client.db
+      .insert(schema.reviews)
+      .values({
+        id: options.id ?? nextId("review", value),
+        orderId: order.id,
+        buyerId: order.buyerId,
+        sellerId: order.sellerId,
+        rating: options.rating,
+        comment: options.comment ?? null,
+        ...(options.createdAt === undefined ? {} : { createdAt: options.createdAt }),
+      })
+      .returning()
+      .get(),
+    "review",
+  );
+}
+
 export function getOutbox(client: DbClient): EmailOutboxRow[] {
   return client.db.select().from(schema.emailOutbox).orderBy(sql`rowid asc`).all();
 }
