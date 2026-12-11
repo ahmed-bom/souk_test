@@ -406,10 +406,11 @@
 
 ## M7 — Notifications, admin, and demo controls
 
-- [ ] **M7-00 — Source and optimize product photos**
+- [x] **M7-00 — Source and optimize product photos**
   Owner: Frontend · Depends: M4-04
-  Acceptance: Download a curated set of free-license product photos (Unsplash) into `public/img/products/`, convert to WebP and reasonable dimensions, use local files only, and complete `CREDITS.md` with every file, photographer, and source URL. No hotlinks, no unlicensed assets, no SVG placeholders in the final seed.
-  Test gate: All image files exist; the app makes no external image requests; credits table has no `TBD` rows; visual review of the seeded listings.
+  Acceptance: Download a curated set of free-license product photos (Openverse: CC0/CC BY, e.g. Stocksnap/Flickr/Wikimedia; user-approved source change 2026-12-11) into `public/img/products/`, convert to WebP and reasonable dimensions, use local files only, and complete `CREDITS.md` with every file, creator, license, and source URL. No hotlinks, no unlicensed assets, no SVG placeholders in the final seed.
+  Test gate: All image files exist; the app makes no external image requests; credits table has no `TBD` rows; visual review of the photo set against `docs/DEMO.md` §2.2, with the seeded-listing review completed in M7-05.
+  Evidence: 24 WebP photos (568–1200 px long edge, 1.7 MB total) in `public/img/products/`, sourced via Openverse from Stocksnap, Wikimedia Commons, Flickr, the WordPress Photo Directory, and Rawpixel; `CREDITS.md` has 24 rows with creator, license, and https source URL (CC0 1.0, CC BY 2.0/3.0, PDM 1.0), no `TBD`. Tester added `tests/unit/product-assets.test.ts` (6 tests: ≥20 WebP, no forbidden formats, RIFF/WEBP + 10 KB–500 KB bounds, per-file credits, no TBD, no hotlinks). Visual review passed after replacing an iPhone with a Pixel 8 Pro, squash rackets with a tennis racket, and a Shirvan kilim with a Moroccan Berber rug. Manager applied the 24-row `CREDITS.md` table as a small integration fix because the frontend allowlist excludes root files. `make check` green (69 Vitest files / 1517 tests; 164 Playwright); coverage 97.07/95.61/100/97.04. No `src/` or `docs/` changes; the seeded-listing review is M7-05.
 
 - [ ] **M7-01 — Notifications and outbox**
   Owner: Backend · Depends: M2-05, M6-05
@@ -734,7 +735,7 @@
 | M4 Listings | Done | Tester + Manager, 2026-12-08 |
 | M5 Offers | Done | Tester + Manager, 2026-12-08 |
 | M6 Orders | Done | Tester + Manager, 2026-12-11 |
-| M7 Admin and demo | Not started | — |
+| M7 Admin and demo | In progress | — |
 | M8 Public UI | Not started | — |
 | M9 Buyer/seller UI | Not started | — |
 | M10 Admin UI | Not started | — |
