@@ -8,6 +8,7 @@ import type { DbClient } from "./db/client.js";
 import { appError } from "./domain/errors.js";
 import { registerAdminDashboardRoutes } from "./http/api/admin-dashboard.routes.js";
 import { registerAdminLedgerRoutes } from "./http/api/admin-ledger.routes.js";
+import { registerAdminLogsRoutes } from "./http/api/admin-logs.routes.js";
 import { registerAdminUsersRoutes } from "./http/api/admin-users.routes.js";
 import { registerAuthRoutes } from "./http/api/auth.routes.js";
 import { registerCategoryRoutes } from "./http/api/categories.routes.js";
@@ -153,6 +154,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerNotificationRoutes(app, { client, clock });
   registerAdminDashboardRoutes(app, { client });
   registerAdminLedgerRoutes(app, { client });
+  registerAdminLogsRoutes(app, { client });
   registerAdminUsersRoutes(app, { config, client, clock, crypto });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });

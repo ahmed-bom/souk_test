@@ -926,11 +926,11 @@ Returns the transaction and all entries.
 
 ### `GET /api/v1/admin/audit` — Admin
 
-Query: `actor`, `action`, `entity_type`, `entity_id`, `page`, `limit`.
+Query: `actor` (exact `actor_id`), `action` (exact), `entity_type` (exact), `entity_id` (exact), `page` (default 1), `limit` (default 20, maximum 50). Empty-string filter values are ignored (treated as absent); unknown values return `200` with an empty list. Invalid `page`/`limit` → `422 VALIDATION_ERROR`. Response `200`: `{ data, page, limit, total }`, ordered `created_at` desc, `id` desc. Each item is exactly `{ id, actor_id, action, entity_type, entity_id, metadata, ip, created_at }` with `actor_id`/`ip` string-or-null and `metadata` the parsed JSON object or `null`. Read-only: non-GET → admin `404 NOT_FOUND` (anon `401`, non-admin `403`).
 
 ### `GET /api/v1/admin/outbox` — Admin
 
-Query: `page`, `limit`. Returns simulated emails. Tokens are present because this is an admin-only demo tool.
+Query: `page` (default 1), `limit` (default 20, maximum 50); invalid → `422 VALIDATION_ERROR`. Returns simulated emails ordered `created_at` desc, `id` desc, as `{ data, page, limit, total }` with items exactly `{ id, to_email, subject, body, token_link, read_at, created_at }` (`token_link` string-or-null, `read_at` number-or-null). Tokens are present because this is an admin-only demo tool. Read-only: non-GET → admin `404 NOT_FOUND` (anon `401`, non-admin `403`).
 
 ### `POST /api/v1/admin/demo/reset` — Admin + demo mode
 

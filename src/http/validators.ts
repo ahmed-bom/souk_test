@@ -146,6 +146,25 @@ export const AdminLedgerTransactionsQuerySchema = Schema.Struct({
 export const ADMIN_LEDGER_DEFAULT_PAGE = 1;
 export const ADMIN_LEDGER_DEFAULT_LIMIT = 20;
 
+export const AdminAuditQuerySchema = Schema.Struct({
+  actor: Schema.optionalKey(Schema.String),
+  action: Schema.optionalKey(Schema.String),
+  entity_type: Schema.optionalKey(Schema.String),
+  entity_id: Schema.optionalKey(Schema.String),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const AdminOutboxQuerySchema = Schema.Struct({
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const ADMIN_AUDIT_DEFAULT_PAGE = 1;
+export const ADMIN_AUDIT_DEFAULT_LIMIT = 20;
+export const ADMIN_OUTBOX_DEFAULT_PAGE = 1;
+export const ADMIN_OUTBOX_DEFAULT_LIMIT = 20;
+
 const ListingNumberSchema = Schema.NumberFromString.check(Schema.isInt());
 
 export const ListingCreateFormSchema = Schema.Struct({
