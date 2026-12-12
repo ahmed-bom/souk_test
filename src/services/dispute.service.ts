@@ -14,11 +14,18 @@ import {
   storedDisputeStatus,
 } from "../domain/dispute.js";
 import { appError } from "../domain/errors.js";
+import {
+  disputeResolvedNotification,
+  orderCompletedNotification,
+  orderDisputedNotification,
+} from "../domain/notification.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
+import { notify } from "./notification.service.js";
 import {
   createOrderService,
+  listingTitle,
   type OrderDetail,
   postEscrowRefund,
   postEscrowRelease,
@@ -211,6 +218,8 @@ export function createDisputeService({
           .select({
             id: orders.id,
             buyerId: orders.buyerId,
+            sellerId: orders.sellerId,
+            listingId: orders.listingId,
             status: orders.status,
             disputeWindowEndsAt: orders.disputeWindowEndsAt,
           })
@@ -269,6 +278,13 @@ export function createDisputeService({
             createdAt: now,
           })
           .run();
+
+        notify(db, crypto, {
+          userId: order.sellerId,
+          link: `/litiges/${id}`,
+          now,
+          content: orderDisputedNotification(listingTitle(db, order.listingId)),
+        });
 
         return id;
       });
@@ -407,6 +423,36 @@ export function createDisputeService({
             createdAt: now,
           })
           .run();
+
+        const title = listingTitle(db, row.order.listingId);
+        const resolved = disputeResolvedNotification(title, note);
+        notify(db, crypto, {
+          userId: row.order.buyerId,
+          link: `/litiges/${disputeId}`,
+          now,
+          content: resolved,
+        });
+        notify(db, crypto, {
+          userId: row.order.sellerId,
+          link: `/litiges/${disputeId}`,
+          now,
+          content: resolved,
+        });
+        if (resolution === "release") {
+          const completed = orderCompletedNotification(title, row.order.totalAm);
+          notify(db, crypto, {
+            userId: row.order.buyerId,
+            link: `/commandes/${row.order.id}`,
+            now,
+            content: completed,
+          });
+          notify(db, crypto, {
+            userId: row.order.sellerId,
+            link: `/commandes/${row.order.id}`,
+            now,
+            content: completed,
+          });
+        }
 
         return row.order.id;
       });

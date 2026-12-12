@@ -30,10 +30,18 @@ import {
   validateListingEdit,
 } from "../domain/listing.js";
 import { MINOR_PER_AM } from "../domain/money.js";
+import {
+  listingPausedNotification,
+  listingPublishedNotification,
+  listingRemovedNotification,
+  listingResumedNotification,
+  offerRejectedNotification,
+} from "../domain/notification.js";
 import type { Clock } from "../lib/clock.js";
 import { type Crypto, createCrypto } from "../lib/crypto.js";
 import { createFiles, type Files } from "../lib/files.js";
 import { createLedgerService, InsufficientFundsError } from "./ledger.service.js";
+import { notify } from "./notification.service.js";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const LISTING_MEDIA_PREFIX = "listings/";
@@ -325,6 +333,7 @@ function translateInsufficientFunds<T>(fn: () => T): T {
 type PendingCancellation = {
   offerId: string;
   buyerId: string;
+  amountAm: number;
   holdAm: number;
 };
 
@@ -537,6 +546,7 @@ export function createListingService({
     const cancellations: PendingCancellation[] = buyerOffers.map((offer) => ({
       offerId: offer.id,
       buyerId: offer.buyerId,
+      amountAm: offer.amountAm,
       holdAm: offer.amountAm + offer.shippingAm,
     }));
 
@@ -551,6 +561,7 @@ export function createListingService({
       cancellations.push({
         offerId: counter.id,
         buyerId: counter.buyerId,
+        amountAm: parent.amountAm,
         holdAm: parent.amountAm + parent.shippingAm,
       });
     }
@@ -560,6 +571,7 @@ export function createListingService({
 
   function applyCancellations(
     cancellations: PendingCancellation[],
+    listingTitle: string,
     now: number,
     actorId: string,
   ): void {
@@ -591,6 +603,12 @@ export function createListingService({
           { account: PLATFORM_AM_REVENUE, amount: -credit },
           { account: userAmAvailable(cancellation.buyerId), amount: credit },
         ],
+      });
+      notify(client.db, crypto, {
+        userId: cancellation.buyerId,
+        link: `/offres/${cancellation.offerId}`,
+        now,
+        content: offerRejectedNotification(listingTitle, cancellation.amountAm),
       });
     }
   }
@@ -708,6 +726,13 @@ export function createListingService({
               { account: userAmAvailable(sellerId), amount: -FEE_AM.listing },
               { account: PLATFORM_AM_REVENUE, amount: FEE_AM.listing },
             ],
+          });
+
+          notify(db, crypto, {
+            userId: sellerId,
+            link: `/annonces/${listingId}`,
+            now,
+            content: listingPublishedNotification(inserted.title),
           });
 
           return { transactionId, listing: inserted };
@@ -846,11 +871,19 @@ export function createListingService({
       if (!canPause(listing.status as ListingStatus)) {
         throw appError("CONFLICT");
       }
-      client.db
-        .update(listings)
-        .set({ status: "PAUSED", updatedAt: clock.now() })
-        .where(eq(listings.id, listing.id))
-        .run();
+      const now = clock.now();
+      withTransaction(client, (db) => {
+        db.update(listings)
+          .set({ status: "PAUSED", updatedAt: now })
+          .where(eq(listings.id, listing.id))
+          .run();
+        notify(db, crypto, {
+          userId: listing.sellerId,
+          link: "/vendre/annonces",
+          now,
+          content: listingPausedNotification(listing.title),
+        });
+      });
       return detailOrThrow(listing.id);
     },
 
@@ -859,11 +892,19 @@ export function createListingService({
       if (!canResume(listing.status as ListingStatus, listing.expiresAt, clock.now())) {
         throw appError("CONFLICT");
       }
-      client.db
-        .update(listings)
-        .set({ status: "ACTIVE", updatedAt: clock.now() })
-        .where(eq(listings.id, listing.id))
-        .run();
+      const now = clock.now();
+      withTransaction(client, (db) => {
+        db.update(listings)
+          .set({ status: "ACTIVE", updatedAt: now })
+          .where(eq(listings.id, listing.id))
+          .run();
+        notify(db, crypto, {
+          userId: listing.sellerId,
+          link: `/annonces/${listing.id}`,
+          now,
+          content: listingResumedNotification(listing.title),
+        });
+      });
       return detailOrThrow(listing.id);
     },
 
@@ -909,7 +950,7 @@ export function createListingService({
               { account: PLATFORM_AM_REVENUE, amount: fee },
             ],
           });
-          applyCancellations(cancellations, now, ownerId);
+          applyCancellations(cancellations, listing.title, now, ownerId);
           client.db
             .update(listings)
             .set({
@@ -920,6 +961,12 @@ export function createListingService({
             })
             .where(eq(listings.id, listing.id))
             .run();
+          notify(client.db, crypto, {
+            userId: listing.sellerId,
+            link: "/vendre/annonces",
+            now,
+            content: listingRemovedNotification(listing.title),
+          });
           return id;
         }),
       );
@@ -942,7 +989,7 @@ export function createListingService({
       const now = clock.now();
 
       withTransaction(client, () => {
-        applyCancellations(cancellations, now, adminId);
+        applyCancellations(cancellations, listing.title, now, adminId);
         client.db
           .update(listings)
           .set({
@@ -965,6 +1012,12 @@ export function createListingService({
             createdAt: now,
           })
           .run();
+        notify(client.db, crypto, {
+          userId: listing.sellerId,
+          link: "/vendre/annonces",
+          now,
+          content: listingRemovedNotification(listing.title),
+        });
       });
 
       return {

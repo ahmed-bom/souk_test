@@ -3,9 +3,14 @@ import type { Config } from "../config.js";
 import { type DbClient, withTransaction } from "../db/client.js";
 import { emailOutbox, emailTokens, users } from "../db/schema.js";
 import { appError } from "../domain/errors.js";
+import {
+  emailVerificationNotification,
+  passwordResetNotification,
+} from "../domain/notification.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { type AuthService, validatePassword } from "./auth.service.js";
+import { notify } from "./notification.service.js";
 
 const TOKEN_BYTES = 32;
 const DAY_MS = 86_400_000;
@@ -105,7 +110,15 @@ export function createEmailTokenService({
 
         db.update(emailTokens).set({ usedAt: now }).where(eq(emailTokens.id, row.id)).run();
 
-        return { userId: row.userId, granted: auth.markEmailVerified(row.userId).granted };
+        const granted = auth.markEmailVerified(row.userId).granted;
+        notify(db, crypto, {
+          userId: row.userId,
+          link: "/connexion",
+          now,
+          content: emailVerificationNotification(),
+        });
+
+        return { userId: row.userId, granted };
       });
     },
 
@@ -167,6 +180,12 @@ export function createEmailTokenService({
           .where(eq(users.id, row.userId))
           .run();
         auth.revokeAllSessions(row.userId);
+        notify(db, crypto, {
+          userId: row.userId,
+          link: "/connexion",
+          now,
+          content: passwordResetNotification(),
+        });
       });
     },
   };

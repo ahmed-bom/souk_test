@@ -3,10 +3,19 @@ import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
 import { auditLog, disputes, listings, offers, orders } from "../db/schema.js";
 import { feeCreditAm } from "../domain/fees.js";
 import type { LedgerAccountRef } from "../domain/ledger.js";
+import {
+  listingExpiredNotification,
+  offerExpiredNotification,
+  orderCancelledNotification,
+  orderCompletedNotification,
+  orderDeliveredNotification,
+} from "../domain/notification.js";
+import { decodeListingSnapshot } from "../domain/offer.js";
 import type { Clock } from "../lib/clock.js";
-import type { Crypto } from "../lib/crypto.js";
+import { type Crypto, createCrypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
-import { postEscrowRefund, postEscrowRelease } from "./order.service.js";
+import { notify } from "./notification.service.js";
+import { listingTitle, postEscrowRefund, postEscrowRelease } from "./order.service.js";
 
 const DAY_MS = 86_400_000;
 const EXPIRED_LISTING_STATUSES = ["ACTIVE", "PAUSED"] as const;
@@ -43,7 +52,10 @@ function userAmHeld(userId: string): LedgerAccountRef {
   };
 }
 
-export function createListingSweepTasks(client: DbClient): SweepTask[] {
+export function createListingSweepTasks(
+  client: DbClient,
+  crypto: Crypto = createCrypto(),
+): SweepTask[] {
   const ledger = createLedgerService(client);
 
   function expireOffer(offerId: string, buyerId: string, holdAm: number, creditAm: number): void {
@@ -71,7 +83,12 @@ export function createListingSweepTasks(client: DbClient): SweepTask[] {
 
   function expireListings(db: SoukDb, now: number): number {
     const expired = db
-      .select({ id: listings.id, expiresAt: listings.expiresAt })
+      .select({
+        id: listings.id,
+        sellerId: listings.sellerId,
+        title: listings.title,
+        expiresAt: listings.expiresAt,
+      })
       .from(listings)
       .where(and(inArray(listings.status, EXPIRED_LISTING_STATUSES), lte(listings.expiresAt, now)))
       .all();
@@ -82,6 +99,12 @@ export function createListingSweepTasks(client: DbClient): SweepTask[] {
         .set({ status: "EXPIRED", updatedAt: now })
         .where(eq(listings.id, listing.id))
         .run();
+      notify(db, crypto, {
+        userId: listing.sellerId,
+        link: "/vendre/annonces",
+        now,
+        content: listingExpiredNotification(listing.title),
+      });
       processed += 1;
 
       const graceDeadline = listing.expiresAt + DAY_MS;
@@ -136,6 +159,15 @@ export function createListingSweepTasks(client: DbClient): SweepTask[] {
         offer.amountAm + offer.shippingAm,
         feeCreditAm("OFFER_EXPIRED"),
       );
+      notify(db, crypto, {
+        userId: offer.buyerId,
+        link: `/offres/${offer.id}`,
+        now,
+        content: offerExpiredNotification(
+          decodeListingSnapshot(offer.listingSnapshotJson).title,
+          offer.amountAm,
+        ),
+      });
       processed += 1;
     }
 
@@ -170,6 +202,15 @@ export function createListingSweepTasks(client: DbClient): SweepTask[] {
         parent.amountAm + parent.shippingAm,
         feeCreditAm("BUYER_REJECT_COUNTER"),
       );
+      notify(db, crypto, {
+        userId: counter.buyerId,
+        link: `/offres/${counter.id}`,
+        now,
+        content: offerExpiredNotification(
+          decodeListingSnapshot(counter.listingSnapshotJson).title,
+          counter.amountAm,
+        ),
+      });
       processed += 1;
     }
 
@@ -187,6 +228,7 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
       .select({
         id: orders.id,
         buyerId: orders.buyerId,
+        listingId: orders.listingId,
         totalAm: orders.totalAm,
         shipByAt: orders.shipByAt,
       })
@@ -221,6 +263,12 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
           createdAt: now,
         })
         .run();
+      notify(db, crypto, {
+        userId: order.buyerId,
+        link: `/commandes/${order.id}`,
+        now,
+        content: orderCancelledNotification(listingTitle(db, order.listingId), order.totalAm),
+      });
       processed += 1;
     }
 
@@ -229,7 +277,12 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
 
   function autoConfirmOrders(db: SoukDb, now: number): number {
     const due = db
-      .select({ id: orders.id, autoConfirmAt: orders.autoConfirmAt })
+      .select({
+        id: orders.id,
+        sellerId: orders.sellerId,
+        listingId: orders.listingId,
+        autoConfirmAt: orders.autoConfirmAt,
+      })
       .from(orders)
       .where(and(eq(orders.status, "SHIPPED"), lte(orders.autoConfirmAt, now)))
       .all();
@@ -260,6 +313,12 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
           createdAt: now,
         })
         .run();
+      notify(db, crypto, {
+        userId: order.sellerId,
+        link: `/commandes/${order.id}`,
+        now,
+        content: orderDeliveredNotification(listingTitle(db, order.listingId)),
+      });
       processed += 1;
     }
 
@@ -270,7 +329,9 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
     const due = db
       .select({
         id: orders.id,
+        buyerId: orders.buyerId,
         sellerId: orders.sellerId,
+        listingId: orders.listingId,
         totalAm: orders.totalAm,
         disputeWindowEndsAt: orders.disputeWindowEndsAt,
       })
@@ -314,6 +375,22 @@ export function createOrderSweepTasks(client: DbClient, crypto: Crypto): SweepTa
           createdAt: now,
         })
         .run();
+      const completed = orderCompletedNotification(
+        listingTitle(db, order.listingId),
+        order.totalAm,
+      );
+      notify(db, crypto, {
+        userId: order.buyerId,
+        link: `/commandes/${order.id}`,
+        now,
+        content: completed,
+      });
+      notify(db, crypto, {
+        userId: order.sellerId,
+        link: `/commandes/${order.id}`,
+        now,
+        content: completed,
+      });
       processed += 1;
     }
 

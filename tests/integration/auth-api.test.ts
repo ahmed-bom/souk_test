@@ -1026,6 +1026,7 @@ describe("POST /api/v1/auth/resend-verification", () => {
     const token = latestVerificationToken(harness, VALID_REGISTRATION.email);
     const verified = await anonPost(harness, "/api/v1/auth/verify-email", { token });
     expect(verified.status).toBe(200);
+    const outboxAfterVerification = outboxFor(harness, VALID_REGISTRATION.email).length;
 
     const second = await request(harness.app, "/api/v1/auth/resend-verification", {
       method: "POST",
@@ -1035,7 +1036,7 @@ describe("POST /api/v1/auth/resend-verification", () => {
     expect(second.status).toBe(202);
     const secondBody = (await second.json()) as MessageResponse;
     expect(secondBody).toEqual(firstBody);
-    expect(outboxFor(harness, VALID_REGISTRATION.email)).toHaveLength(2);
+    expect(outboxFor(harness, VALID_REGISTRATION.email)).toHaveLength(outboxAfterVerification);
   });
 
   it("returns 401 UNAUTHENTICATED without a session", async () => {

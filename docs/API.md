@@ -822,18 +822,28 @@ Response `200`:
 
 ## 10. Notifications
 
+Notification object: `{ id, user_id, type, title, body, link, read_at, created_at }`. `type` is one of the 28 schema-enum values (`EMAIL_VERIFICATION` … `REVIEW_RECEIVED`); `link` is a string or `null`; `read_at` is `null` until read. Titles and bodies are French and never contain passwords, hashes, session/CSRF tokens, raw e-mail tokens, or KYC document content. Every notification is created inside the triggering mutation's transaction together with exactly one mirrored `email_outbox` row (`to_email` = recipient, `subject` = title, `body` = body, `token_link = null`), so rollbacks and idempotent replays create neither. Token-issuance e-mails (verification / password-reset requests) are the exception: they create only their token outbox row at issuance; the `EMAIL_VERIFICATION` / `PASSWORD_RESET` notifications fire on successful completion.
+
+Event → recipient mapping (`link` in parentheses):
+
+- `EMAIL_VERIFICATION`, `PASSWORD_RESET` → the user on completion (`/connexion`).
+- `KYC_SUBMITTED` / `KYC_APPROVED` / `KYC_REJECTED` → the user (`/kyc`); the rejected body contains the rejection reason.
+- `WALLET_TOPUP` / `AM_PURCHASE` / `AM_REDEMPTION` → the user (`/portefeuille`).
+- `LISTING_PUBLISHED` / `LISTING_RESUMED` → the seller (`/annonces/:listingId`); `LISTING_PAUSED` / `LISTING_REMOVED` / `LISTING_EXPIRED` → the seller (`/vendre/annonces`); `LISTING_SOLD` → the seller when a funded order is created (`/annonces/:listingId`).
+- `OFFER_RECEIVED` / `OFFER_WITHDRAWN` → the seller (`/vendre/offres`); `OFFER_ACCEPTED` → buyer (`/offres/:offerId`) on accept, seller (`/vendre/offres`) on counter-accept; `OFFER_COUNTERED` → buyer (`/offres/:parentOfferId`); `OFFER_REJECTED` → buyer on reject and on auto-cancel (another offer accepted, Buy Now, listing removed), seller on counter-reject; `OFFER_EXPIRED` → buyer on offer expiry and on counter expiry (link `/offres/:counterId`).
+- `ORDER_FUNDED` → buyer and seller (`/commandes/:orderId`); `ORDER_SHIPPED` → buyer; `ORDER_DELIVERED` → seller (manual confirm and auto-confirm sweep); `ORDER_COMPLETED` → buyer and seller on escrow-release sweep and dispute-release resolution only; `ORDER_CANCELLED` → seller on buyer cancel, both on admin cancel, buyer on no-ship sweep; `ORDER_DISPUTED` → seller (`/litiges/:disputeId`); `DISPUTE_RESOLVED` → buyer and seller on any admin resolution (`/litiges/:disputeId`); `REVIEW_RECEIVED` → seller (`/commandes/:orderId`).
+
 ### `GET /api/v1/notifications` — Auth
 
-Query: `page`, `limit`, `unread=true|false`.  
-Returns the current user's notifications only.
+Query: `page` (default 1), `limit` (default 20, maximum 50), `unread=true|false`. Invalid values → `422 VALIDATION_ERROR`. Returns the current user's notifications only, newest first (`created_at` desc, `id` desc). Response `200`: `{ data: [...], page, limit, total }`.
 
 ### `POST /api/v1/notifications/:id/read` — Auth
 
-Owner only. Response `200`.
+Owner only; CSRF required; no idempotency key. Sets `read_at` only if currently `null` (repeat reads are idempotent). Unknown id → `404 NOT_FOUND`; another user's notification → `403 FORBIDDEN`. Response `200`: `{ data: { notification } }`.
 
 ### `POST /api/v1/notifications/read-all` — Auth
 
-Response `200`.
+CSRF required; no idempotency key. Response `200`: `{ data: { updated } }`, counting only previously-unread notifications changed.
 
 ---
 

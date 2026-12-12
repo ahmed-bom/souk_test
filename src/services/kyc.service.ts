@@ -4,9 +4,15 @@ import type { Config } from "../config.js";
 import { type DbClient, type SoukDb, withTransaction } from "../db/client.js";
 import { kycSubmissions, users } from "../db/schema.js";
 import { appError } from "../domain/errors.js";
+import {
+  kycApprovedNotification,
+  kycRejectedNotification,
+  kycSubmittedNotification,
+} from "../domain/notification.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createFiles, type Files } from "../lib/files.js";
+import { notify } from "./notification.service.js";
 
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const FULL_NAME_MIN = 2;
@@ -262,6 +268,13 @@ export function createKycService({
             .where(eq(users.id, userId))
             .run();
 
+          notify(db, crypto, {
+            userId,
+            link: "/kyc",
+            now,
+            content: kycSubmittedNotification(),
+          });
+
           return toView(inserted);
         });
       } catch (error) {
@@ -364,6 +377,13 @@ export function createKycService({
           .where(eq(users.id, row.userId))
           .run();
 
+        notify(db, crypto, {
+          userId: row.userId,
+          link: "/kyc",
+          now,
+          content: kycApprovedNotification(),
+        });
+
         return toView(updated);
       });
     },
@@ -407,6 +427,13 @@ export function createKycService({
           .set({ kycStatus: "REJECTED", updatedAt: now })
           .where(eq(users.id, row.userId))
           .run();
+
+        notify(db, crypto, {
+          userId: row.userId,
+          link: "/kyc",
+          now,
+          content: kycRejectedNotification(rejectionReason),
+        });
 
         return toView(updated);
       });

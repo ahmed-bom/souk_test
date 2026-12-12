@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { Config } from "../../config.js";
 import type { DbClient } from "../../db/client.js";
 import type { Clock } from "../../lib/clock.js";
+import type { Crypto } from "../../lib/crypto.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
 import { createWalletService } from "../../services/wallet.service.js";
 import { currentUser, requireAuth, requireKyc } from "../middleware/authz.js";
@@ -22,12 +23,13 @@ export type WalletRouteDeps = {
   config: Config;
   client: DbClient;
   clock: Clock;
+  crypto: Crypto;
   rateLimiter: RateLimiter;
 };
 
 export function registerWalletRoutes(app: Hono, deps: WalletRouteDeps): void {
-  const { config, client, clock, rateLimiter } = deps;
-  const wallet = createWalletService(client);
+  const { config, client, clock, crypto, rateLimiter } = deps;
+  const wallet = createWalletService(client, clock, crypto);
   const limit = rateLimitMiddleware({
     action: "WALLET_CONVERSION",
     limiter: rateLimiter,

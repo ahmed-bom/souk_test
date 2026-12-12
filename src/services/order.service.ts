@@ -19,6 +19,14 @@ import { appError } from "../domain/errors.js";
 import { feeCreditAm } from "../domain/fees.js";
 import type { LedgerAccountRef, LedgerService } from "../domain/ledger.js";
 import {
+  listingSoldNotification,
+  offerRejectedNotification,
+  orderCancelledNotification,
+  orderDeliveredNotification,
+  orderFundedNotification,
+  orderShippedNotification,
+} from "../domain/notification.js";
+import {
   type OrderStatusLabel,
   orderEscrowAm,
   orderStatusLabel,
@@ -27,6 +35,7 @@ import {
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService } from "./ledger.service.js";
+import { notify } from "./notification.service.js";
 
 const SHIP_BY_BUSINESS_DAYS = 3;
 const DAY_MS = 86_400_000;
@@ -239,6 +248,16 @@ export type FundedOrderInput = {
   now: number;
 };
 
+/** The orders.listing_id foreign key guarantees the listing row exists. */
+export function listingTitle(db: SoukDb, listingId: string): string {
+  const row = db
+    .select({ title: listings.title })
+    .from(listings)
+    .where(eq(listings.id, listingId))
+    .get() as { title: string };
+  return row.title;
+}
+
 /** Insert the single FUNDED order for an accepted offer, an accepted counter, or Buy Now. */
 export function insertFundedOrder(db: SoukDb, crypto: Crypto, input: FundedOrderInput): OrderDto {
   const row = db
@@ -273,12 +292,34 @@ export function insertFundedOrder(db: SoukDb, crypto: Crypto, input: FundedOrder
     })
     .run();
 
+  const title = listingTitle(db, input.listingId);
+  notify(db, crypto, {
+    userId: input.sellerId,
+    link: `/annonces/${input.listingId}`,
+    now: input.now,
+    content: listingSoldNotification(title),
+  });
+  const funded = orderFundedNotification(title, row.totalAm);
+  notify(db, crypto, {
+    userId: input.buyerId,
+    link: `/commandes/${row.id}`,
+    now: input.now,
+    content: funded,
+  });
+  notify(db, crypto, {
+    userId: input.sellerId,
+    link: `/commandes/${row.id}`,
+    now: input.now,
+    content: funded,
+  });
+
   return toOrderDto(row);
 }
 
 type PendingCancellation = {
   offerId: string;
   buyerId: string;
+  amountAm: number;
   holdAm: number;
 };
 
@@ -290,6 +331,7 @@ type PendingCancellation = {
  */
 export function cancelOtherPendingOffers(
   client: DbClient,
+  crypto: Crypto,
   listingId: string,
   exceptOfferId: string | null,
   now: number,
@@ -327,6 +369,7 @@ export function cancelOtherPendingOffers(
   const cancellations: PendingCancellation[] = buyerOffers.map((offer) => ({
     offerId: offer.id,
     buyerId: offer.buyerId,
+    amountAm: offer.amountAm,
     holdAm: offer.amountAm + offer.shippingAm,
   }));
   for (const counter of counters) {
@@ -340,10 +383,12 @@ export function cancelOtherPendingOffers(
     cancellations.push({
       offerId: counter.id,
       buyerId: counter.buyerId,
+      amountAm: parent.amountAm,
       holdAm: parent.amountAm + parent.shippingAm,
     });
   }
 
+  const title = listingTitle(client.db, listingId);
   for (const cancellation of cancellations) {
     client.db
       .update(offers)
@@ -371,6 +416,12 @@ export function cancelOtherPendingOffers(
         { account: PLATFORM_AM_REVENUE, amount: -creditAm },
         { account: userAmAvailable(cancellation.buyerId), amount: creditAm },
       ],
+    });
+    notify(client.db, crypto, {
+      userId: cancellation.buyerId,
+      link: `/offres/${cancellation.offerId}`,
+      now,
+      content: offerRejectedNotification(title, cancellation.amountAm),
     });
   }
 
@@ -598,6 +649,8 @@ export function createOrderService({
         const row = db
           .select({
             sellerId: orders.sellerId,
+            buyerId: orders.buyerId,
+            listingId: orders.listingId,
             status: orders.status,
             shipByAt: orders.shipByAt,
           })
@@ -637,6 +690,13 @@ export function createOrderService({
             createdAt: now,
           })
           .run();
+
+        notify(db, crypto, {
+          userId: row.buyerId,
+          link: `/commandes/${orderId}`,
+          now,
+          content: orderShippedNotification(listingTitle(db, row.listingId), input.carrier),
+        });
       });
 
       return detail(orderId);
@@ -646,7 +706,12 @@ export function createOrderService({
       const now = clock.now();
       withTransaction(client, (db) => {
         const row = db
-          .select({ buyerId: orders.buyerId, status: orders.status })
+          .select({
+            buyerId: orders.buyerId,
+            sellerId: orders.sellerId,
+            listingId: orders.listingId,
+            status: orders.status,
+          })
           .from(orders)
           .where(eq(orders.id, orderId))
           .get();
@@ -681,6 +746,13 @@ export function createOrderService({
             createdAt: now,
           })
           .run();
+
+        notify(db, crypto, {
+          userId: row.sellerId,
+          link: `/commandes/${orderId}`,
+          now,
+          content: orderDeliveredNotification(listingTitle(db, row.listingId)),
+        });
       });
 
       return detail(orderId);
@@ -690,7 +762,13 @@ export function createOrderService({
       const now = clock.now();
       withTransaction(client, (db) => {
         const row = db
-          .select({ buyerId: orders.buyerId, totalAm: orders.totalAm, status: orders.status })
+          .select({
+            buyerId: orders.buyerId,
+            sellerId: orders.sellerId,
+            listingId: orders.listingId,
+            totalAm: orders.totalAm,
+            status: orders.status,
+          })
           .from(orders)
           .where(eq(orders.id, orderId))
           .get();
@@ -731,6 +809,13 @@ export function createOrderService({
             createdAt: now,
           })
           .run();
+
+        notify(db, crypto, {
+          userId: row.sellerId,
+          link: `/commandes/${orderId}`,
+          now,
+          content: orderCancelledNotification(listingTitle(db, row.listingId), row.totalAm),
+        });
       });
 
       return detail(orderId);
@@ -743,7 +828,13 @@ export function createOrderService({
       const now = clock.now();
       withTransaction(client, (db) => {
         const row = db
-          .select({ buyerId: orders.buyerId, totalAm: orders.totalAm, status: orders.status })
+          .select({
+            buyerId: orders.buyerId,
+            sellerId: orders.sellerId,
+            listingId: orders.listingId,
+            totalAm: orders.totalAm,
+            status: orders.status,
+          })
           .from(orders)
           .where(eq(orders.id, orderId))
           .get();
@@ -781,6 +872,20 @@ export function createOrderService({
             createdAt: now,
           })
           .run();
+
+        const cancelled = orderCancelledNotification(listingTitle(db, row.listingId), row.totalAm);
+        notify(db, crypto, {
+          userId: row.buyerId,
+          link: `/commandes/${orderId}`,
+          now,
+          content: cancelled,
+        });
+        notify(db, crypto, {
+          userId: row.sellerId,
+          link: `/commandes/${orderId}`,
+          now,
+          content: cancelled,
+        });
       });
 
       return detail(orderId);

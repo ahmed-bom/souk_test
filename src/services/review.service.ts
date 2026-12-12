@@ -2,8 +2,11 @@ import { eq } from "drizzle-orm";
 import { type DbClient, withTransaction } from "../db/client.js";
 import { auditLog, orders, reviews } from "../db/schema.js";
 import { appError } from "../domain/errors.js";
+import { reviewReceivedNotification } from "../domain/notification.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
+import { notify } from "./notification.service.js";
+import { listingTitle } from "./order.service.js";
 
 export type ReviewViewer = {
   id: string;
@@ -54,6 +57,7 @@ export function createReviewService({
           .select({
             buyerId: orders.buyerId,
             sellerId: orders.sellerId,
+            listingId: orders.listingId,
             status: orders.status,
           })
           .from(orders)
@@ -102,6 +106,13 @@ export function createReviewService({
             createdAt: now,
           })
           .run();
+
+        notify(db, crypto, {
+          userId: order.sellerId,
+          link: `/commandes/${orderId}`,
+          now,
+          content: reviewReceivedNotification(listingTitle(db, order.listingId), input.rating),
+        });
 
         return reviewId;
       });

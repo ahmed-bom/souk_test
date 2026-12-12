@@ -12,6 +12,7 @@ import { registerCategoryRoutes } from "./http/api/categories.routes.js";
 import { registerDisputeRoutes } from "./http/api/disputes.routes.js";
 import { registerKycRoutes } from "./http/api/kyc.routes.js";
 import { registerListingRoutes } from "./http/api/listings.routes.js";
+import { registerNotificationRoutes } from "./http/api/notifications.routes.js";
 import { registerOfferRoutes } from "./http/api/offers.routes.js";
 import { registerOrderRoutes } from "./http/api/orders.routes.js";
 import { registerWalletRoutes } from "./http/api/wallet.routes.js";
@@ -96,7 +97,7 @@ export function createApp(options: CreateAppOptions): Hono {
   const emailTokens =
     options.emailTokens ?? createEmailTokenService({ client, crypto, clock, config, auth });
   const kyc = options.kyc ?? createKycService({ client, clock, config, crypto });
-  const wallet = createWalletService(client);
+  const wallet = createWalletService(client, clock, crypto);
 
   app.use("*", async (c, next) => {
     const requestId = randomUUID();
@@ -130,7 +131,10 @@ export function createApp(options: CreateAppOptions): Hono {
     }
   });
 
-  const sweepTasks = [...createListingSweepTasks(client), ...createOrderSweepTasks(client, crypto)];
+  const sweepTasks = [
+    ...createListingSweepTasks(client, crypto),
+    ...createOrderSweepTasks(client, crypto),
+  ];
   app.use("*", async (_c, next) => {
     runSweep(client, clock, sweepTasks);
     await next();
@@ -138,12 +142,13 @@ export function createApp(options: CreateAppOptions): Hono {
 
   registerAuthRoutes(app, { config, client, auth, emailTokens, rateLimiter });
   registerKycRoutes(app, { config, kyc, rateLimiter });
-  registerWalletRoutes(app, { config, client, clock, rateLimiter });
+  registerWalletRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerCategoryRoutes(app, { client });
   registerListingRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerOfferRoutes(app, { config, client, clock, crypto, rateLimiter });
   registerOrderRoutes(app, { client, clock, crypto });
   registerDisputeRoutes(app, { client, clock, crypto });
+  registerNotificationRoutes(app, { client, clock });
   registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });

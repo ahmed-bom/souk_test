@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M6 complete, M7 next
+**Status:** Approved 2026-12-02; M0–M6 complete, M7 in progress (M7-00, M7-01 done)
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -412,10 +412,11 @@
   Test gate: All image files exist; the app makes no external image requests; credits table has no `TBD` rows; visual review of the photo set against `docs/DEMO.md` §2.2, with the seeded-listing review completed in M7-05.
   Evidence: 24 WebP photos (568–1200 px long edge, 1.7 MB total) in `public/img/products/`, sourced via Openverse from Stocksnap, Wikimedia Commons, Flickr, the WordPress Photo Directory, and Rawpixel; `CREDITS.md` has 24 rows with creator, license, and https source URL (CC0 1.0, CC BY 2.0/3.0, PDM 1.0), no `TBD`. Tester added `tests/unit/product-assets.test.ts` (6 tests: ≥20 WebP, no forbidden formats, RIFF/WEBP + 10 KB–500 KB bounds, per-file credits, no TBD, no hotlinks). Visual review passed after replacing an iPhone with a Pixel 8 Pro, squash rackets with a tennis racket, and a Shirvan kilim with a Moroccan Berber rug. Manager applied the 24-row `CREDITS.md` table as a small integration fix because the frontend allowlist excludes root files. `make check` green (69 Vitest files / 1517 tests; 164 Playwright); coverage 97.07/95.61/100/97.04. No `src/` or `docs/` changes; the seeded-listing review is M7-05.
 
-- [ ] **M7-01 — Notifications and outbox**
+- [x] **M7-01 — Notifications and outbox**
   Owner: Backend · Depends: M2-05, M6-05
   Acceptance: In-app notifications for the events in `PLAN.md` §5.8. Outbox emails with French templates. Read/unread endpoints. No secrets in notifications or logs.
   Test gate: Integration tests for each event, read state, pagination, authz, and outbox privacy.
+  Evidence: `src/domain/notification.ts` (28 types + pure French templates), `src/services/notification.service.ts` (`notify()` inserts the notification plus exactly one mirrored `email_outbox` row inside the triggering transaction; list/markRead/markAllRead), and `src/http/api/notifications.routes.ts` pin the docs/API.md §10 contract (recipient/link mapping for all 28 types, sweep notifications for listing/offer/counter expiry, auto-confirm, no-ship, and escrow release, `OFFER_REJECTED` for auto-cancels, token-issuance e-mails unchanged). Hooks live in the auth-email, KYC, wallet, listing, offer, order, dispute, review, and sweep services, so SSR pages notify too; failures roll back and idempotent replays create nothing. `tests/integration/notifications.test.ts` (62) + `tests/security/notification-authz.test.ts` (9) cover every event on the correct side only, outbox mirroring, rollback/replay, pagination, read state, and IDOR/CSRF/secret scans. Tester adjudicated two test issues without weakening (mirrored-row scan scope; resend-verification outbox delta) and a mutation check confirmed the mirror assertions bite. `make check` green (71 Vitest files / 1588 tests; 164 Playwright); coverage exits 0 (global 97.28/95.69/100/97.25; new domain/service files 100%); thresholds unchanged. Tester + Manager signed 2026-12-12.
 
 - [ ] **M7-02 — Admin dashboard stats**
   Owner: Backend · Depends: M6-09

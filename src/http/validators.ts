@@ -280,6 +280,15 @@ export const DisputeListQuerySchema = Schema.Struct({
 export const DISPUTES_DEFAULT_PAGE = 1;
 export const DISPUTES_DEFAULT_LIMIT = 20;
 
+export const NotificationListQuerySchema = Schema.Struct({
+  unread: Schema.optionalKey(Schema.Literals(["true", "false"])),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const NOTIFICATIONS_DEFAULT_PAGE = 1;
+export const NOTIFICATIONS_DEFAULT_LIMIT = 20;
+
 export const ListingUpdateSchema = ListingPatchFields.pipe(
   Schema.check(
     Schema.makeFilter(

@@ -10,6 +10,13 @@ import {
   type ListingStatus,
 } from "../domain/listing.js";
 import {
+  offerAcceptedNotification,
+  offerCounteredNotification,
+  offerReceivedNotification,
+  offerRejectedNotification,
+  offerWithdrawnNotification,
+} from "../domain/notification.js";
+import {
   COUNTER_TTL_MS,
   canAcceptBuyerOffer,
   canAcceptCounterOnListing,
@@ -30,6 +37,7 @@ import {
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createLedgerService, InsufficientFundsError } from "./ledger.service.js";
+import { notify } from "./notification.service.js";
 import { cancelOtherPendingOffers, insertFundedOrder, type OrderDto } from "./order.service.js";
 
 const PLATFORM_AM_REVENUE: LedgerAccountRef = {
@@ -275,6 +283,23 @@ export function createOfferService({
         ],
       });
 
+      const snapshotTitle = decodeListingSnapshot(row.listingSnapshotJson).title;
+      if (action === "withdraw") {
+        notify(db, crypto, {
+          userId: row.sellerId,
+          link: "/vendre/offres",
+          now,
+          content: offerWithdrawnNotification(snapshotTitle, row.amountAm),
+        });
+      } else {
+        notify(db, crypto, {
+          userId: row.buyerId,
+          link: `/offres/${row.id}`,
+          now,
+          content: offerRejectedNotification(snapshotTitle, row.amountAm),
+        });
+      }
+
       return { offer: toDetail(db, updated), hold_released_am: holdAm, credited_am: creditAm };
     });
   }
@@ -398,6 +423,13 @@ export function createOfferService({
             .where(eq(listings.id, listing.id))
             .run();
 
+          notify(db, crypto, {
+            userId: listing.sellerId,
+            link: "/vendre/offres",
+            now,
+            content: offerReceivedNotification(listing.title, input.amountAm),
+          });
+
           const totalIfAcceptedAm = holdAm + feeAm;
           return {
             offer: {
@@ -440,7 +472,7 @@ export function createOfferService({
           // Release pending holds first so the buyer's own pending offer on this
           // listing can fund the purchase; the whole transaction rolls back on
           // insufficient funds.
-          cancelOtherPendingOffers(client, listing.id, null, now, buyerId);
+          cancelOtherPendingOffers(client, crypto, listing.id, null, now, buyerId);
 
           const totalAm = listing.askAm + listing.shippingAm;
           const feeAm = FEE_AM.buyNow;
@@ -616,6 +648,13 @@ export function createOfferService({
           .returning()
           .get() as OfferRow;
 
+        notify(db, crypto, {
+          userId: parent.buyerId,
+          link: `/offres/${parent.id}`,
+          now,
+          content: offerCounteredNotification(listing.title, input.amountAm),
+        });
+
         return toDetail(db, counter);
       });
     },
@@ -694,7 +733,14 @@ export function createOfferService({
           .set({ status: "SOLD", soldAt: now, updatedAt: now })
           .where(eq(listings.id, listing.id))
           .run();
-        cancelOtherPendingOffers(client, listing.id, offer.id, now, sellerId);
+        cancelOtherPendingOffers(client, crypto, listing.id, offer.id, now, sellerId);
+
+        notify(db, crypto, {
+          userId: offer.buyerId,
+          link: `/offres/${offer.id}`,
+          now,
+          content: offerAcceptedNotification(listing.title, contractAm),
+        });
 
         return order;
       });
@@ -800,7 +846,14 @@ export function createOfferService({
             .set({ status: "SOLD", soldAt: now, updatedAt: now })
             .where(eq(listings.id, listing.id))
             .run();
-          cancelOtherPendingOffers(client, listing.id, counter.id, now, buyerId);
+          cancelOtherPendingOffers(client, crypto, listing.id, counter.id, now, buyerId);
+
+          notify(db, crypto, {
+            userId: counter.sellerId,
+            link: "/vendre/offres",
+            now,
+            content: offerAcceptedNotification(listing.title, contractAm),
+          });
 
           return order;
         });
@@ -868,6 +921,16 @@ export function createOfferService({
             { account: PLATFORM_AM_REVENUE, amount: -creditAm },
             { account: userAmAvailable(counter.buyerId), amount: creditAm },
           ],
+        });
+
+        notify(db, crypto, {
+          userId: counter.sellerId,
+          link: "/vendre/offres",
+          now,
+          content: offerRejectedNotification(
+            decodeListingSnapshot(counter.listingSnapshotJson).title,
+            counter.amountAm,
+          ),
         });
 
         return {

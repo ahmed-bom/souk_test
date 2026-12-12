@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import type { DbClient } from "../db/client.js";
+import { type DbClient, withTransaction } from "../db/client.js";
 import { ledgerAccounts, ledgerEntries, ledgerTransactions, orders } from "../db/schema.js";
 import { appError } from "../domain/errors.js";
 import type {
@@ -9,7 +9,17 @@ import type {
   LedgerService,
   TransactionType,
 } from "../domain/ledger.js";
+import {
+  amPurchaseNotification,
+  amRedemptionNotification,
+  walletTopupNotification,
+} from "../domain/notification.js";
+import type { Clock } from "../lib/clock.js";
+import { createClock } from "../lib/clock.js";
+import type { Crypto } from "../lib/crypto.js";
+import { createCrypto } from "../lib/crypto.js";
 import { createLedgerService, InsufficientFundsError } from "./ledger.service.js";
+import { notify } from "./notification.service.js";
 
 const AM_FEE = 100;
 const ESCROW_ORDER_STATUSES = ["FUNDED", "SHIPPED", "DELIVERED", "DISPUTED"] as const;
@@ -119,7 +129,11 @@ function postOrTranslate(ledger: LedgerService, posting: LedgerPosting): string 
   }
 }
 
-export function createWalletService(client: DbClient): WalletService {
+export function createWalletService(
+  client: DbClient,
+  clock: Clock = createClock(client),
+  crypto: Crypto = createCrypto(),
+): WalletService {
   const ledger = createLedgerService(client);
 
   return {
@@ -198,76 +212,107 @@ export function createWalletService(client: DbClient): WalletService {
     },
 
     topUp(userId, amountMad) {
-      const transactionId = postOrTranslate(ledger, {
-        type: "DEMO_TOPUP_MAD",
-        referenceType: "WALLET_TOPUP",
-        referenceId: randomUUID(),
-        description: "Rechargement de démonstration",
-        createdBy: userId,
-        lines: [
-          { account: userAccount(userId, "USER_MAD"), amount: amountMad },
-          { account: SYSTEM_MAD, amount: -amountMad },
-        ],
-      });
+      const now = clock.now();
 
-      return {
-        mad_available: ledger.getBalancesForUser(userId).mad,
-        transaction_id: transactionId,
-      };
+      return withTransaction(client, (db) => {
+        const transactionId = postOrTranslate(ledger, {
+          type: "DEMO_TOPUP_MAD",
+          referenceType: "WALLET_TOPUP",
+          referenceId: randomUUID(),
+          description: "Rechargement de démonstration",
+          createdBy: userId,
+          lines: [
+            { account: userAccount(userId, "USER_MAD"), amount: amountMad },
+            { account: SYSTEM_MAD, amount: -amountMad },
+          ],
+        });
+
+        notify(db, crypto, {
+          userId,
+          link: "/portefeuille",
+          now,
+          content: walletTopupNotification(amountMad),
+        });
+
+        return {
+          mad_available: ledger.getBalancesForUser(userId).mad,
+          transaction_id: transactionId,
+        };
+      });
     },
 
     buyAm(userId, amountMad) {
-      const amCredited = amountMad - AM_FEE;
-      const transactionId = postOrTranslate(ledger, {
-        type: "BUY_AM",
-        referenceType: "WALLET_CONVERSION",
-        referenceId: randomUUID(),
-        description: "Achat d'AM",
-        createdBy: userId,
-        lines: [
-          { account: userAccount(userId, "USER_MAD"), amount: -amountMad },
-          { account: SYSTEM_MAD, amount: amountMad },
-          { account: userAccount(userId, "USER_AM_AVAILABLE"), amount: amCredited },
-          { account: PLATFORM_AM_REVENUE, amount: AM_FEE },
-          { account: SYSTEM_AM, amount: -amountMad },
-        ],
-      });
+      const now = clock.now();
+      return withTransaction(client, (db) => {
+        const amCredited = amountMad - AM_FEE;
+        const transactionId = postOrTranslate(ledger, {
+          type: "BUY_AM",
+          referenceType: "WALLET_CONVERSION",
+          referenceId: randomUUID(),
+          description: "Achat d'AM",
+          createdBy: userId,
+          lines: [
+            { account: userAccount(userId, "USER_MAD"), amount: -amountMad },
+            { account: SYSTEM_MAD, amount: amountMad },
+            { account: userAccount(userId, "USER_AM_AVAILABLE"), amount: amCredited },
+            { account: PLATFORM_AM_REVENUE, amount: AM_FEE },
+            { account: SYSTEM_AM, amount: -amountMad },
+          ],
+        });
 
-      const balances = ledger.getBalancesForUser(userId);
-      return {
-        am_credited: amCredited,
-        fee_am: AM_FEE,
-        am_available: balances.amAvailable,
-        mad_available: balances.mad,
-        transaction_id: transactionId,
-      };
+        notify(db, crypto, {
+          userId,
+          link: "/portefeuille",
+          now,
+          content: amPurchaseNotification(amountMad, amCredited),
+        });
+
+        const balances = ledger.getBalancesForUser(userId);
+        return {
+          am_credited: amCredited,
+          fee_am: AM_FEE,
+          am_available: balances.amAvailable,
+          mad_available: balances.mad,
+          transaction_id: transactionId,
+        };
+      });
     },
 
     sellAm(userId, amountAm) {
-      const madCredited = amountAm - AM_FEE;
-      const transactionId = postOrTranslate(ledger, {
-        type: "SELL_AM",
-        referenceType: "WALLET_CONVERSION",
-        referenceId: randomUUID(),
-        description: "Vente d'AM",
-        createdBy: userId,
-        lines: [
-          { account: userAccount(userId, "USER_AM_AVAILABLE"), amount: -amountAm },
-          { account: PLATFORM_AM_REVENUE, amount: AM_FEE },
-          { account: SYSTEM_AM, amount: madCredited },
-          { account: userAccount(userId, "USER_MAD"), amount: madCredited },
-          { account: SYSTEM_MAD, amount: -madCredited },
-        ],
-      });
+      const now = clock.now();
+      return withTransaction(client, (db) => {
+        const madCredited = amountAm - AM_FEE;
+        const transactionId = postOrTranslate(ledger, {
+          type: "SELL_AM",
+          referenceType: "WALLET_CONVERSION",
+          referenceId: randomUUID(),
+          description: "Vente d'AM",
+          createdBy: userId,
+          lines: [
+            { account: userAccount(userId, "USER_AM_AVAILABLE"), amount: -amountAm },
+            { account: PLATFORM_AM_REVENUE, amount: AM_FEE },
+            { account: SYSTEM_AM, amount: madCredited },
+            { account: userAccount(userId, "USER_MAD"), amount: madCredited },
+            { account: SYSTEM_MAD, amount: -madCredited },
+          ],
+        });
 
-      const balances = ledger.getBalancesForUser(userId);
-      return {
-        mad_credited: madCredited,
-        fee_am: AM_FEE,
-        am_available: balances.amAvailable,
-        mad_available: balances.mad,
-        transaction_id: transactionId,
-      };
+        notify(db, crypto, {
+          userId,
+          link: "/portefeuille",
+          now,
+          content: amRedemptionNotification(amountAm, madCredited),
+        });
+
+        const balances = ledger.getBalancesForUser(userId);
+        return {
+          mad_credited: madCredited,
+          fee_am: AM_FEE,
+          am_available: balances.amAvailable,
+          mad_available: balances.mad,
+          transaction_id: transactionId,
+        };
+      });
     },
   };
 }
