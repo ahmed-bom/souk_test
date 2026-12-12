@@ -6,8 +6,10 @@ import type { Clock } from "../../lib/clock.js";
 import type { Crypto } from "../../lib/crypto.js";
 import { createDemoService } from "../../services/demo.service.js";
 import type { EmailTokenService } from "../../services/email-token.service.js";
-import { requireAdmin, requireAuth } from "../middleware/authz.js";
+import { currentUser, requireAdmin, requireAuth } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
+import { DemoTimeSchema, decodeInput } from "../validators.js";
+import { readJsonBody } from "./helpers.js";
 
 export type DemoRouteDeps = {
   config: Config;
@@ -28,6 +30,12 @@ export function registerDemoRoutes(app: Hono, deps: DemoRouteDeps): void {
     await next();
   };
   const idempotency = idempotencyMiddleware({ client, clock, endpoint: "admin.demo.reset" });
+  const timeIdempotency = idempotencyMiddleware({
+    client,
+    clock,
+    endpoint: "admin.demo.time",
+    ttlNow: () => clock.realNow(),
+  });
   const handler = (c: Parameters<MiddlewareHandler>[0]) => c.json({ data: demo.resetDemo() });
 
   app.post(
@@ -45,5 +53,17 @@ export function registerDemoRoutes(app: Hono, deps: DemoRouteDeps): void {
     demoModeGuard,
     idempotency,
     handler,
+  );
+  app.post(
+    "/api/v1/admin/demo/time",
+    requireAuth(),
+    requireAdmin(),
+    demoModeGuard,
+    timeIdempotency,
+    async (c) => {
+      const user = currentUser(c);
+      const input = decodeInput(DemoTimeSchema, await readJsonBody(c));
+      return c.json({ data: demo.timeTravel(user.id, input) });
+    },
   );
 }

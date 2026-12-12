@@ -427,6 +427,43 @@ export const UpdateCategorySchema = CategoryPatchFields.pipe(
   ),
 );
 
+const DEMO_TIME_HOUR_MS = 3_600_000;
+const DEMO_TIME_DAY_MS = 86_400_000;
+const DEMO_TIME_MAX_DELTA_MS = 2_592_000_000;
+
+const DemoTimeFields = Schema.Struct({
+  action: Schema.Literals(["advance", "reset"]),
+  hours: Schema.optionalKey(
+    Schema.Number.check(
+      Schema.isInt(),
+      Schema.isGreaterThanOrEqualTo(1),
+      Schema.isLessThanOrEqualTo(720),
+    ),
+  ),
+  days: Schema.optionalKey(
+    Schema.Number.check(
+      Schema.isInt(),
+      Schema.isGreaterThanOrEqualTo(1),
+      Schema.isLessThanOrEqualTo(30),
+    ),
+  ),
+});
+
+export const DemoTimeSchema = DemoTimeFields.pipe(
+  Schema.check(
+    Schema.makeFilter((input: typeof DemoTimeFields.Type) => {
+      if (input.action !== "advance") {
+        return input.hours === undefined && input.days === undefined;
+      }
+      if (input.hours === undefined && input.days === undefined) {
+        return false;
+      }
+      const deltaMs = (input.hours ?? 0) * DEMO_TIME_HOUR_MS + (input.days ?? 0) * DEMO_TIME_DAY_MS;
+      return deltaMs <= DEMO_TIME_MAX_DELTA_MS;
+    }),
+  ),
+);
+
 export function decodeInput<S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
   input: unknown,

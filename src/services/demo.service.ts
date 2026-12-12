@@ -1,7 +1,8 @@
 import { rmSync } from "node:fs";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import type { Config } from "../config.js";
-import type { DbClient } from "../db/client.js";
+import { type DbClient, withTransaction } from "../db/client.js";
 import {
   DEMO_HAMZA_ID,
   DEMO_VERIFIED_EMAILS,
@@ -9,16 +10,43 @@ import {
   seedDemoDatabase,
 } from "../db/demo-seed.js";
 import { migrateDatabase } from "../db/migrate.js";
+import { auditLog, users } from "../db/schema.js";
 import { seedDatabase } from "../db/seed.js";
+import { appError } from "../domain/errors.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createFiles } from "../lib/files.js";
 import type { EmailTokenService } from "./email-token.service.js";
+import { createListingSweepTasks, createOrderSweepTasks } from "./sweep.service.js";
 
 export type { DemoSeedCounts };
 
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+export type DemoTimeInput = {
+  action: "advance" | "reset";
+  hours?: number;
+  days?: number;
+};
+
+export type DemoTimeAffected = {
+  listings_expired: number;
+  offers_expired: number;
+  orders_auto_cancelled: number;
+  orders_auto_confirmed: number;
+  escrow_released: number;
+};
+
+export type DemoTimeResult = {
+  now: number;
+  offset_ms: number;
+  affected: DemoTimeAffected;
+};
+
 export type DemoService = {
   resetDemo(): DemoSeedCounts;
+  timeTravel(userId: string, input: DemoTimeInput): DemoTimeResult;
 };
 
 export type CreateDemoServiceOptions = {
@@ -74,6 +102,10 @@ function clearUploadContents(config: Config): void {
 
 export function createDemoService(options: CreateDemoServiceOptions): DemoService {
   const { client, config, clock, crypto, emailTokens } = options;
+  const sweepTasks = [
+    ...createListingSweepTasks(client, crypto),
+    ...createOrderSweepTasks(client, crypto),
+  ];
 
   return {
     resetDemo() {
@@ -91,6 +123,51 @@ export function createDemoService(options: CreateDemoServiceOptions): DemoServic
         emailTokens.requestPasswordReset(email);
       }
       return counts;
+    },
+
+    timeTravel(userId, input) {
+      return withTransaction(client, (db) => {
+        const actor = db.select({ role: users.role }).from(users).where(eq(users.id, userId)).get();
+        if (actor === undefined || actor.role !== "ADMIN") {
+          throw appError("FORBIDDEN");
+        }
+
+        let deltaMs = 0;
+        let action: string;
+        if (input.action === "advance") {
+          deltaMs = (input.hours ?? 0) * HOUR_MS + (input.days ?? 0) * DAY_MS;
+          clock.advance(deltaMs);
+          action = "DEMO_TIME_ADVANCE";
+        } else {
+          clock.reset();
+          action = "DEMO_TIME_RESET";
+        }
+
+        const now = clock.now();
+        const results = sweepTasks.map((task) => task(db, now));
+        const affected: DemoTimeAffected = {
+          listings_expired: results[0] ?? 0,
+          offers_expired: results[1] ?? 0,
+          orders_auto_cancelled: results[2] ?? 0,
+          orders_auto_confirmed: results[3] ?? 0,
+          escrow_released: results[4] ?? 0,
+        };
+
+        db.insert(auditLog)
+          .values({
+            id: crypto.randomUuid(),
+            actorId: userId,
+            action,
+            entityType: "APP",
+            entityId: "demo",
+            metadataJson:
+              action === "DEMO_TIME_ADVANCE" ? JSON.stringify({ delta_ms: deltaMs }) : null,
+            createdAt: now,
+          })
+          .run();
+
+        return { now, offset_ms: clock.getOffsetMs(), affected };
+      });
     },
   };
 }

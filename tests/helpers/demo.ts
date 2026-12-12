@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import type { DbClient } from "../../src/db/client.js";
-import { users } from "../../src/db/schema.js";
+import { appSettings, users } from "../../src/db/schema.js";
 import type { UserRow } from "./factories.js";
 import {
   type AuthSessionCookies,
@@ -159,6 +159,104 @@ export async function postDemoReset(
     cookies: session.cookies,
     csrf: session.csrfToken,
     idempotencyKey: null,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// M7-06 demo time travel (POST /api/v1/admin/demo/time). Pinned contract:
+// admin + DEMO_MODE=true only, CSRF-protected, UUID Idempotency-Key required
+// (endpoint "admin.demo.time"), body {action:"advance",hours?,days?} |
+// {action:"reset"}, 200 { data: { now, offset_ms, affected } }. The offset is
+// persisted in app_settings under demo_clock_offset_ms (see src/lib/clock.ts);
+// readDemoClockOffsetMs reads that row directly so tests can prove a request
+// left the persisted offset unchanged without trusting any clock cache.
+// ---------------------------------------------------------------------------
+
+export const DEMO_TIME_PATH = "/api/v1/admin/demo/time";
+export const DEMO_CLOCK_OFFSET_KEY = "demo_clock_offset_ms";
+
+export type DemoTimeAffected = {
+  listings_expired: number;
+  offers_expired: number;
+  orders_auto_cancelled: number;
+  orders_auto_confirmed: number;
+  escrow_released: number;
+};
+
+export type DemoTimeData = {
+  now: number;
+  offset_ms: number;
+  affected: DemoTimeAffected;
+};
+
+export type DemoTimeBody = { data: DemoTimeData };
+
+/** Read the persisted demo clock offset straight from app_settings (missing = 0). */
+export function readDemoClockOffsetMs(client: DbClient): number {
+  const row = client.db
+    .select({ valueJson: appSettings.valueJson })
+    .from(appSettings)
+    .where(eq(appSettings.key, DEMO_CLOCK_OFFSET_KEY))
+    .get();
+  if (row === undefined) {
+    return 0;
+  }
+  const parsed: unknown = JSON.parse(row.valueJson);
+  if (typeof parsed !== "number" || !Number.isSafeInteger(parsed)) {
+    throw new Error(`Invalid demo clock offset in app_settings: ${row.valueJson}`);
+  }
+  return parsed;
+}
+
+export type DemoTimeRequestOptions = {
+  cookies?: Record<string, string | undefined>;
+  cookie?: string;
+  csrf?: string;
+  /** Undefined omits the header; null generates a fresh UUID key. */
+  idempotencyKey?: string | null;
+  headers?: Record<string, string>;
+  json?: unknown;
+  raw?: string;
+};
+
+/** POST demo time travel with full control over cookies/CSRF/idempotency/body. */
+export async function rawDemoTime(
+  harness: TestHttpApp,
+  options: DemoTimeRequestOptions = {},
+): Promise<Response> {
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (options.idempotencyKey === null) {
+    headers["Idempotency-Key"] = harness.crypto.randomUuid();
+  } else if (options.idempotencyKey !== undefined) {
+    headers["Idempotency-Key"] = options.idempotencyKey;
+  }
+  const requestOptions: RequestOptions = {
+    method: "POST",
+    headers,
+    ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+    ...(options.cookies === undefined ? {} : { cookies: options.cookies }),
+    ...(options.csrf === undefined ? {} : { csrf: options.csrf }),
+    ...(options.json === undefined ? {} : { json: options.json }),
+    ...(options.raw === undefined ? {} : { raw: options.raw }),
+  };
+  return request(harness.app, DEMO_TIME_PATH, requestOptions);
+}
+
+/**
+ * Standard authenticated demo-time call. A fresh UUID key is generated unless a
+ * string key is passed (replay tests pass the same key twice).
+ */
+export async function postDemoTime(
+  harness: TestHttpApp,
+  session: AuthSessionCookies,
+  json: unknown,
+  idempotencyKey: string | null = null,
+): Promise<Response> {
+  return rawDemoTime(harness, {
+    cookies: session.cookies,
+    csrf: session.csrfToken,
+    json,
+    idempotencyKey,
   });
 }
 

@@ -18,6 +18,7 @@ export type IdempotencyOptions = {
   client: DbClient;
   clock: Clock;
   endpoint: string;
+  ttlNow?: () => number;
 };
 
 type IdempotencyRow = typeof idempotencyKeys.$inferSelect;
@@ -130,7 +131,9 @@ export function idempotencyMiddleware({
   client,
   clock,
   endpoint,
+  ttlNow,
 }: IdempotencyOptions): MiddlewareHandler {
+  const resolveTtlNow = ttlNow ?? (() => clock.now());
   return async (c, next) => {
     const user = c.get("user");
     if (user === null) {
@@ -209,7 +212,7 @@ export function idempotencyMiddleware({
       return { kind: "pending" };
     };
 
-    const now = clock.now();
+    const now = resolveTtlNow();
     client.db.delete(idempotencyKeys).where(lte(idempotencyKeys.expiresAt, now)).run();
 
     const existing = lookup();

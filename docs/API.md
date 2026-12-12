@@ -956,9 +956,15 @@ or
 { "action": "reset" }
 ```
 
-Advances the demo clock, runs the sweep, and returns the simulated date and affected counts.
+Requires an admin session, CSRF token, and UUID `Idempotency-Key` (endpoint `admin.demo.time`); `404 DEMO_DISABLED` when demo mode is off. No rate limiting.
 
-Response `200`.
+For `advance`, at least one of `hours`/`days` is required; each present value is an integer ≥1, `hours ≤ 720`, `days ≤ 30`, and the total delta is ≤ 30 days (2,592,000,000 ms), else `422 VALIDATION_ERROR`. Malformed JSON → `400 MALFORMED_REQUEST`.
+
+In one transaction: `advance` adds the delta to the persisted offset (`app_settings.demo_clock_offset_ms`), `reset` sets it to 0; then the sweep tasks run in order [expireListings, expireOffers, autoCancelUnshippedOrders, autoConfirmOrders, releaseEscrow] at the new now. Writes audit `DEMO_TIME_ADVANCE` (`APP`/`demo`, metadata `{delta_ms}`) or `DEMO_TIME_RESET` (`APP`/`demo`, metadata `null`), actor = admin, ip null.
+
+Response `200`: `{ "data": { "now": <ms>, "offset_ms": <ms>, "affected": { "listings_expired": <n>, "offers_expired": <n>, "orders_auto_cancelled": <n>, "orders_auto_confirmed": <n>, "escrow_released": <n> } } }` — `now`/`offset_ms` after the change; `affected` values are the per-task returns (`listings_expired` includes the grace-clamp count from `expireListings`).
+
+Idempotency TTL for this endpoint is measured on real time, so advancing the simulated clock does not expire its own key; replaying the same key+payload returns the stored response without advancing again or writing a second audit row.
 
 ---
 
