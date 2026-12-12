@@ -228,6 +228,25 @@ export const CancelOrderSchema = Schema.Struct({
   ),
 });
 
+export const SuspendUserSchema = Schema.Struct({
+  reason: Schema.Trim.pipe(
+    Schema.check(Schema.isMinLength(CANCEL_REASON_MIN), Schema.isMaxLength(CANCEL_REASON_MAX)),
+  ),
+});
+
+export const AdminUsersQuerySchema = Schema.Struct({
+  q: Schema.optionalKey(Schema.Trim.pipe(Schema.check(Schema.isMaxLength(CANCEL_REASON_MAX)))),
+  status: Schema.optionalKey(Schema.Literals(["active", "suspended"])),
+  kyc_status: Schema.optionalKey(
+    Schema.Literals(["not_submitted", "pending", "approved", "rejected"]),
+  ),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
+export const ADMIN_USERS_DEFAULT_PAGE = 1;
+export const ADMIN_USERS_DEFAULT_LIMIT = 20;
+
 const DisputeDescriptionSchema = Schema.Trim.pipe(
   Schema.check(
     Schema.isMinLength(DISPUTE_DESCRIPTION_MIN),

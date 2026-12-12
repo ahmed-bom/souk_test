@@ -30,7 +30,7 @@ export type KycRouteDeps = {
   rateLimiter: RateLimiter;
 };
 
-function toKycView(view: KycSubmissionView): {
+export function toKycView(view: KycSubmissionView): {
   id: string;
   user_id: string;
   full_name: string;

@@ -865,20 +865,31 @@ Read-only. No query parameters. Response `200`: `{ "data": { "users": 0, "seller
 
 ### `GET /api/v1/admin/users` — Admin
 
-Query: `q`, `status`, `kyc_status`, `page`, `limit`.
+Query: `q` (case-insensitive substring over name OR email), `status` (`active`|`suspended`), `kyc_status` (`not_submitted`|`pending`|`approved`|`rejected`), `page` (default 1), `limit` (default 20, maximum 50). Invalid values → `422 VALIDATION_ERROR`. Response `200`: `{ data: [userSummary], page, limit, total }`, ordered `created_at` desc, `id` asc. `userSummary` is exactly `{ id, name, email, role, status, email_verified, kyc_status, created_at, updated_at }` with lowercase `role`/`status`/`kyc_status`.
 
 ### `GET /api/v1/admin/users/:id` — Admin
 
-Returns the user, KYC history, listings, offers, orders, wallet summary, and audit summary. Never returns password hashes or session tokens.
+Unknown id → `404 NOT_FOUND`. Response `200`: `{ data: { user, kyc_history, listings, offers, orders, wallet, audit } }`.
+
+- `user`: the user summary above.
+- `kyc_history`: the `GET /admin/kyc` item shape (uppercase `status`, no `document_path`), newest first.
+- `listings`: the public `GET /listings` summary DTO items, all statuses, newest first.
+- `offers`: the `GET /offers` list DTO for rows where the user is buyer OR seller, newest first.
+- `orders`: the `GET /admin/orders` list DTO for rows where the user is buyer OR seller, newest first.
+- `wallet`: exactly `{ mad_available, am_available, am_held, am_escrow }`, derived exactly as `GET /wallet`.
+- `audit`: `{ total, recent }` over rows where `actor_id = user` OR (`entity_type = 'USER'` AND `entity_id = user`); `recent` is capped at 20, newest first, with items `{ id, action, entity_type, entity_id, actor_id, metadata, created_at }` and `metadata` parsed as an object or `null`.
+
+Never returns password hashes, session tokens, or `document_path`.
 
 ### `POST /api/v1/admin/users/:id/suspend` — Admin
 
-Body: `{ "reason": "..." }`  
-Sets `SUSPENDED` and revokes all sessions. If the user is a seller, active listings become `PAUSED`, pending buyer offers and pending seller counters are cancelled with a 50% credit each, and original `COUNTERED` rows stay terminal. If the user is a buyer, pending offers are cancelled with a 0% credit. Funded orders and open disputes remain for the normal deadlines and admin handling.
+CSRF required; UUID `Idempotency-Key` required (missing/malformed → `422 VALIDATION_ERROR`). Body: `{ "reason": "..." }` with the trimmed reason 1–200 characters, else `422`. Unknown id → `404`; self-suspension → `403 FORBIDDEN`; already `SUSPENDED` → `409 CONFLICT`.
+
+In one transaction: sets `SUSPENDED` (with `updated_at`), revokes all target sessions, and pauses the target's `ACTIVE` listings (no pause notification). Pending buyer offers and pending seller counters on the target's listings are cancelled with a full hold release plus a 1 AM (50% of the 2 AM offer fee) `FEE_CREDIT` each to the buyer (original `COUNTERED` rows stay terminal), notifying each buyer with `OFFER_REJECTED` linked to `/offres/<cancelledRowId>`. The target's own pending buyer offers are cancelled with a full hold release and no fee credit, notifying the target with `OFFER_REJECTED` linked to `/offres/<offerId>`. Counters awaiting the target as buyer, funded/shipped/delivered/disputed orders, and open disputes are untouched. Writes a `USER_SUSPENDED` audit row with metadata `{ reason }` (trimmed) and the usual mirrored outbox rows. Response `200`: `{ data: { user } }`.
 
 ### `POST /api/v1/admin/users/:id/unsuspend` — Admin
 
-Sets `ACTIVE`.
+CSRF required; UUID `Idempotency-Key` required. Unknown id → `404`; already `ACTIVE` → `409 CONFLICT`. Sets `ACTIVE` only — no listing resume, offer reopening, or session restoration. Writes a `USER_UNSUSPENDED` audit row with `null` metadata. Response `200`: `{ data: { user } }`.
 
 ### `GET /api/v1/admin/kyc` — Admin
 
