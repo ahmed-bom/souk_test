@@ -12,6 +12,7 @@ import { registerAdminLogsRoutes } from "./http/api/admin-logs.routes.js";
 import { registerAdminUsersRoutes } from "./http/api/admin-users.routes.js";
 import { registerAuthRoutes } from "./http/api/auth.routes.js";
 import { registerCategoryRoutes } from "./http/api/categories.routes.js";
+import { registerDemoRoutes } from "./http/api/demo.routes.js";
 import { registerDisputeRoutes } from "./http/api/disputes.routes.js";
 import { registerKycRoutes } from "./http/api/kyc.routes.js";
 import { registerListingRoutes } from "./http/api/listings.routes.js";
@@ -156,6 +157,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerAdminLedgerRoutes(app, { client });
   registerAdminLogsRoutes(app, { client });
   registerAdminUsersRoutes(app, { config, client, clock, crypto });
+  registerDemoRoutes(app, { config, client, clock, crypto, emailTokens });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
   registerKycPages(app, { config, kyc, rateLimiter });

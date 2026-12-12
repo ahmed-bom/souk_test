@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M6 complete, M7 in progress (M7-00, M7-01 done)
+**Status:** Approved 2026-12-02; M0–M6 complete, M7 in progress (M7-00 through M7-05 done)
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -436,10 +436,11 @@
   Test gate: Integration tests for pagination, filters, and admin-only access.
   Evidence: ledger accounts/transactions/entries already shipped in M3-06; this task adds `src/services/admin-logs.service.ts` + `src/http/api/admin-logs.routes.ts` for `GET /api/v1/admin/audit` (exact `actor`/`action`/`entity_type`/`entity_id` filters, empty strings ignored, parsed metadata, `created_at` desc + `id` desc) and `GET /api/v1/admin/outbox` (token links exposed to admins, mirrored rows `token_link` null), both admin-only with the admin-ledger non-GET 404 fallback — shapes pinned in docs/API.md §11. `tests/integration/admin-audit-outbox.test.ts` (27) + `tests/security/admin-audit-outbox-authz.test.ts` (5) cover real-flow and fixture rows, every filter and combination, tie-break ordering, pagination disjointness, invalid pagination → 422, read-only behavior, and role/method parity. `make check` green (77 Vitest files / 1655 tests; 164 Playwright); coverage exits 0 (global 97.34/95.81/99.76/97.37; `admin-logs.service.ts` 100%). Tester + Manager signed 2026-12-12.
 
-- [ ] **M7-05 — Demo reset and seed**
+- [x] **M7-05 — Demo reset and seed**
   Owner: Backend · Depends: M1-04, M6-09, M7-00
   Acceptance: Admin-only reset wipes data, reruns migrations, and reseeds the full demo dataset from `docs/DEMO.md`, using the local photos from M7-00. Demo mode only. Audit entry.
   Test gate: Integration tests for reset, idempotent reseed, demo-mode guard, and authz.
+  Evidence: `src/db/demo-seed.ts` + `src/services/demo.service.ts` + `src/http/api/demo.routes.ts` implement `POST /api/v1/admin/demo/reset` and its `/api/v1/demo/reset` alias (auth → admin → `DEMO_DISABLED` 404 guard → UUID idempotency → `{users:9, listings:20, offers:16, orders:7}`): FK-safe wipe of all tables, migrate, categories, upload cleanup, then a deterministic fixed-id dataset — 9 users (Hamza unverified with a working verification e-mail; §2.5 final balances solved per user through real ledger postings; platform revenue exactly 7,400), 20 listings (ACTIVE 10 incl. the 7 named with M7-00 photos copied into `uploadDir/listings/`, SOLD 7, PAUSED/EXPIRED/REMOVED 1 each), 16 offers, 7 orders with lifecycle audit rows, KYC queue (Hamza pending, Nadia rejected-then-approved), the pinned notification set with mirrored outbox rows, and working reset links for all 8 demo accounts; the CLI `db:seed` stays categories-only. DEMO.md §2.2/§2.4 counts corrected to the consistent seeded reality (the frozen backend session's implementation was audited complete by a restarted session with zero changes). Tests: `tests/integration/demo-reset.test.ts` (23) + `tests/security/demo-reset-authz.test.ts` (5) cover wipe/session-destruction, exact balances and invariants, determinism across two resets, alias, demo-off guard, and functional token links; tester fixed one session-TTL boundary bug in her own bootstrap (no assertion weakened). `make check` green (79 Vitest files / 1683 tests; 164 Playwright); coverage exits 0 (global 97.27/95.08/99.78/97.37; services branches 96.46). Tester + Manager signed 2026-12-12.
 
 - [ ] **M7-06 — Time travel and sweep**
   Owner: Backend · Depends: M1-07, M6-04

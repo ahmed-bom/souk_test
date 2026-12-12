@@ -48,8 +48,8 @@ Twenty listings across the categories, with French titles, local free-license ph
 
 Statuses:
 
-- 15 `ACTIVE`.
-- 2 `SOLD`.
+- 10 `ACTIVE`.
+- 7 `SOLD`.
 - 1 `PAUSED`.
 - 1 `EXPIRED`.
 - 1 `REMOVED`.
@@ -61,7 +61,7 @@ Example listings used in the script:
 - **Casque Bluetooth à réduction de bruit** — Amina, Casablanca, ask 450 AM, minimum 250 AM, shipping 30 AM, price drop enabled, 2 paid offers.
 - **Montre connectée sport GPS** — Youssef, Rabat, ask 900 AM, minimum 500 AM, shipping 40 AM.
 - **Tapis berbère fait main 200x300** — Salma, Marrakech, ask 1,200 AM, minimum 800 AM, shipping 80 AM.
-- **Smartphone Pixel 8 Pro 128 Go** — Amina, Casablanca, ask 4,500 AM, minimum 3,500 AM, shipping 50 AM.
+- **Smartphone Pixel 8 Pro 128 Go** — Amina, Casablanca, ask 4,500 AM, minimum 3,000 AM, shipping 50 AM.
 - **Enceinte portable étanche** — Youssef, Rabat, ask 350 AM, minimum 200 AM, shipping 30 AM.
 - **Service à thé artisanal 12 pièces** — Salma, Marrakech, ask 280 AM, minimum 180 AM, shipping 40 AM.
 - **Lampe de bureau en bois** — Salma, Marrakech, ask 500 AM, minimum 300 AM, shipping 25 AM.
@@ -84,13 +84,13 @@ Examples:
 
 ### 2.4 Orders
 
-- 3 funded orders:
-  - Awaiting shipment.
-  - Shipped, within the auto-confirm window.
-  - Delivered, within the dispute window.
+Seven orders:
+
+- 1 funded, awaiting shipment.
+- 1 shipped (Buy Now), within the auto-confirm window.
+- 1 disputed (delivered, dispute window still open) — carries the one open dispute.
 - 2 completed orders with reviews.
-- 1 open dispute.
-- 1 cancelled order.
+- 1 cancelled by the buyer before shipment.
 - 1 no-ship auto-cancelled order for the admin timeline.
 
 ### 2.5 Balances
