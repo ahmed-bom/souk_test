@@ -6,6 +6,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { Config } from "./config.js";
 import type { DbClient } from "./db/client.js";
 import { appError } from "./domain/errors.js";
+import { registerAdminDashboardRoutes } from "./http/api/admin-dashboard.routes.js";
 import { registerAdminLedgerRoutes } from "./http/api/admin-ledger.routes.js";
 import { registerAuthRoutes } from "./http/api/auth.routes.js";
 import { registerCategoryRoutes } from "./http/api/categories.routes.js";
@@ -149,6 +150,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerOrderRoutes(app, { client, clock, crypto });
   registerDisputeRoutes(app, { client, clock, crypto });
   registerNotificationRoutes(app, { client, clock });
+  registerAdminDashboardRoutes(app, { client });
   registerAdminLedgerRoutes(app, { client });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });

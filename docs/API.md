@@ -851,15 +851,17 @@ CSRF required; no idempotency key. Response `200`: `{ data: { updated } }`, coun
 
 ### `GET /api/v1/admin/dashboard` — Admin
 
-Returns counts and totals: users, sellers, active listings, offers, orders, GMV, fees, open disputes, pending KYC.
+Read-only. No query parameters. Response `200`: `{ "data": { "users": 0, "sellers": 0, "active_listings": 0, "offers": 0, "orders": 0, "gmv_am": 0, "fees_am": 0, "open_disputes": 0, "pending_kyc": 0 } }` — exactly these nine keys, all integers (minor units for `*_am`).
 
-- Users: all registered users.
-- Sellers: users with at least one listing.
-- Active listings: status `ACTIVE`.
-- GMV: sum of `item_price_am + shipping_am` for orders in `COMPLETED` or `SPLIT`.
-- Fees: the platform AM revenue balance.
-- Open disputes: status `OPEN`.
-- Pending KYC: status `PENDING`.
+- Users: count of all rows in `users`, including the admin caller.
+- Sellers: count of distinct `seller_id` in `listings` (any status).
+- Active listings: `listings` with status `ACTIVE`.
+- Offers: `offers` with kind `BUYER_OFFER` only (all statuses); `SELLER_COUNTER` rows are excluded.
+- Orders: count of all rows in `orders` (all statuses).
+- GMV (`gmv_am`): `coalesce(sum(item_price_am + shipping_am), 0)` for orders in `COMPLETED` or `SPLIT`.
+- Fees (`fees_am`): `coalesce(sum(ledger_entries.amount), 0)` for the platform AM revenue account (`owner_type='PLATFORM'`, `owner_id='PLATFORM'`, `kind='PLATFORM_AM_REVENUE'`, `currency='AM'`); `0` when the account or its entries are absent.
+- Open disputes: `disputes` with status `OPEN`.
+- Pending KYC: `kyc_submissions` with status `PENDING`.
 
 ### `GET /api/v1/admin/users` — Admin
 
