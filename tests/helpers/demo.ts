@@ -2,11 +2,12 @@ import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import type { DbClient } from "../../src/db/client.js";
 import { appSettings, users } from "../../src/db/schema.js";
-import type { UserRow } from "./factories.js";
+import { createAdmin, type UserRow } from "./factories.js";
 import {
   type AuthSessionCookies,
   CSRF_COOKIE,
   cookieHeader,
+  createAuthSession,
   fetchCsrf,
   type RequestOptions,
   request,
@@ -272,5 +273,109 @@ export async function anonCsrfPost(
     cookies: { [CSRF_COOKIE]: csrf.token },
     csrf: csrf.token,
     json,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// M7-07 one-click demo login (POST /api/v1/demo/login/:accountKey). Pinned
+// contract: Anon + DEMO_MODE=true only (DEMO_DISABLED 404 otherwise, checked
+// before key validity), CSRF required, LOGIN rate limit, no body and no
+// Idempotency-Key required. Success is 200 { data: <toApiUser shape> } with
+// the souk_session + refreshed csrf cookies; a presented valid session is
+// rotated (deleted) on issuance. The frozen test clock would otherwise
+// exhaust the 5/min per-IP LOGIN window, so the convenience helper resets
+// the limiter (the one allowed test double); the rate-limit burst test uses
+// rawDemoLogin without resets between attempts.
+// ---------------------------------------------------------------------------
+
+export const DEMO_LOGIN_ACCOUNTS = {
+  admin: "admin@souk.ma",
+  amina: "amina@souk.ma",
+  youssef: "youssef@souk.ma",
+  salma: "salma@souk.ma",
+  karim: "karim@souk.ma",
+  fatima: "fatima@souk.ma",
+  mehdi: "mehdi@souk.ma",
+  nadia: "nadia@souk.ma",
+} as const;
+
+export type DemoAccountKey = keyof typeof DEMO_LOGIN_ACCOUNTS;
+
+export type DemoLoginUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+  email_verified: boolean;
+  kyc_status: string;
+};
+
+export type DemoLoginBody = { data: DemoLoginUser };
+
+export function demoLoginPath(accountKey: string): string {
+  return `/api/v1/demo/login/${encodeURIComponent(accountKey)}`;
+}
+
+/**
+ * Seed the full demo dataset on a fresh harness through the real reset
+ * endpoint (bootstrap factory admin is a precondition only, wiped by the
+ * reset). Returns the exact reset counts.
+ */
+export async function seedDemoDataset(harness: TestHttpApp): Promise<DemoResetBody> {
+  const bootstrapAdmin = createAdmin(harness.client, {
+    email: "demo-bootstrap-admin@example.com",
+  });
+  const bootstrapSession = createAuthSession(harness, bootstrapAdmin);
+  const response = await postDemoReset(harness, bootstrapSession);
+  if (response.status !== 200) {
+    throw new Error(`Demo seed reset returned ${response.status}, expected 200`);
+  }
+  return (await response.json()) as DemoResetBody;
+}
+
+export type DemoLoginRequestOptions = {
+  cookies?: Record<string, string | undefined>;
+  cookie?: string;
+  csrf?: string;
+  json?: unknown;
+  raw?: string;
+  headers?: Record<string, string>;
+  /** Reset the rate limiter first (the allowed test double). Default false. */
+  resetLimiter?: boolean;
+};
+
+/** POST a demo login with full control over cookies/CSRF/body for authz tests. */
+export async function rawDemoLogin(
+  harness: TestHttpApp,
+  accountKey: string,
+  options: DemoLoginRequestOptions = {},
+): Promise<Response> {
+  if (options.resetLimiter === true) {
+    harness.rateLimiter.reset();
+  }
+  const requestOptions: RequestOptions = {
+    method: "POST",
+    headers: { ...(options.headers ?? {}) },
+    ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+    ...(options.cookies === undefined ? {} : { cookies: options.cookies }),
+    ...(options.csrf === undefined ? {} : { csrf: options.csrf }),
+    ...(options.json === undefined ? {} : { json: options.json }),
+    ...(options.raw === undefined ? {} : { raw: options.raw }),
+  };
+  return request(harness.app, demoLoginPath(accountKey), requestOptions);
+}
+
+/** Anonymous demo-login response: fresh rate-limit window, anon CSRF, `{}` body. */
+export async function demoLoginResponse(
+  harness: TestHttpApp,
+  accountKey: string,
+): Promise<Response> {
+  harness.rateLimiter.reset();
+  const csrf = await fetchCsrf(harness.app);
+  return rawDemoLogin(harness, accountKey, {
+    cookies: { [CSRF_COOKIE]: csrf.token },
+    csrf: csrf.token,
+    json: {},
   });
 }

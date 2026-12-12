@@ -16,6 +16,7 @@ import { appError } from "../domain/errors.js";
 import type { Clock } from "../lib/clock.js";
 import type { Crypto } from "../lib/crypto.js";
 import { createFiles } from "../lib/files.js";
+import type { AuthService, AuthSession } from "./auth.service.js";
 import type { EmailTokenService } from "./email-token.service.js";
 import { createListingSweepTasks, createOrderSweepTasks } from "./sweep.service.js";
 
@@ -44,9 +45,27 @@ export type DemoTimeResult = {
   affected: DemoTimeAffected;
 };
 
+export type DemoLoginInput = {
+  previousSessionToken?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+};
+
+const DEMO_LOGIN_EMAILS = new Map<string, string>([
+  ["admin", "admin@souk.ma"],
+  ["amina", "amina@souk.ma"],
+  ["youssef", "youssef@souk.ma"],
+  ["salma", "salma@souk.ma"],
+  ["karim", "karim@souk.ma"],
+  ["fatima", "fatima@souk.ma"],
+  ["mehdi", "mehdi@souk.ma"],
+  ["nadia", "nadia@souk.ma"],
+]);
+
 export type DemoService = {
   resetDemo(): DemoSeedCounts;
   timeTravel(userId: string, input: DemoTimeInput): DemoTimeResult;
+  loginDemoAccount(accountKey: string, input: DemoLoginInput): AuthSession;
 };
 
 export type CreateDemoServiceOptions = {
@@ -55,6 +74,7 @@ export type CreateDemoServiceOptions = {
   clock: Clock;
   crypto: Crypto;
   emailTokens: EmailTokenService;
+  auth: AuthService;
 };
 
 const WIPE_TABLES = [
@@ -101,7 +121,7 @@ function clearUploadContents(config: Config): void {
 }
 
 export function createDemoService(options: CreateDemoServiceOptions): DemoService {
-  const { client, config, clock, crypto, emailTokens } = options;
+  const { client, config, clock, crypto, emailTokens, auth } = options;
   const sweepTasks = [
     ...createListingSweepTasks(client, crypto),
     ...createOrderSweepTasks(client, crypto),
@@ -168,6 +188,36 @@ export function createDemoService(options: CreateDemoServiceOptions): DemoServic
 
         return { now, offset_ms: clock.getOffsetMs(), affected };
       });
+    },
+
+    loginDemoAccount(accountKey, input) {
+      const email = DEMO_LOGIN_EMAILS.get(accountKey);
+      if (email === undefined) {
+        throw appError("NOT_FOUND");
+      }
+
+      const session = auth.loginAsUser({
+        email,
+        previousSessionToken: input.previousSessionToken ?? null,
+        ip: input.ip ?? null,
+        userAgent: input.userAgent ?? null,
+      });
+
+      client.db
+        .insert(auditLog)
+        .values({
+          id: crypto.randomUuid(),
+          actorId: session.user.id,
+          action: "DEMO_LOGIN",
+          entityType: "USER",
+          entityId: session.user.id,
+          metadataJson: JSON.stringify({ account_key: accountKey }),
+          ip: null,
+          createdAt: clock.now(),
+        })
+        .run();
+
+      return session;
     },
   };
 }

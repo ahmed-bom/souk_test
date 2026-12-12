@@ -157,7 +157,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerAdminLedgerRoutes(app, { client });
   registerAdminLogsRoutes(app, { client });
   registerAdminUsersRoutes(app, { config, client, clock, crypto });
-  registerDemoRoutes(app, { config, client, clock, crypto, emailTokens });
+  registerDemoRoutes(app, { config, client, clock, crypto, emailTokens, auth, rateLimiter });
 
   registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
   registerKycPages(app, { config, kyc, rateLimiter });

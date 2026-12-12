@@ -106,6 +106,13 @@ export type LoginInput = {
   userAgent?: string | null;
 };
 
+export type LoginAsUserInput = {
+  email: string;
+  previousSessionToken?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+};
+
 export type UpdateProfileInput = {
   name?: string;
   defaultAddress?: Address | null;
@@ -114,6 +121,7 @@ export type UpdateProfileInput = {
 export type AuthService = {
   register(input: RegisterInput): AuthSession;
   login(input: LoginInput): AuthSession;
+  loginAsUser(input: LoginAsUserInput): AuthSession;
   logout(token: string): void;
   loadSession(token: string): LoadedSession | null;
   getMe(userId: string): AuthUser | null;
@@ -308,6 +316,46 @@ export function createAuthService({
 
       if (row === undefined || !crypto.verifyPassword(input.password, row.passwordHash)) {
         throw appError("UNAUTHENTICATED", undefined, GENERIC_LOGIN_MESSAGE);
+      }
+      if (row.status !== "ACTIVE") {
+        throw appError("ACCOUNT_SUSPENDED");
+      }
+
+      const now = clock.now();
+      const expiresAt = sessionExpiry(now);
+      const previousToken = input.previousSessionToken ?? null;
+
+      return withTransaction(client, (db) => {
+        if (previousToken !== null && previousToken !== "") {
+          db.delete(sessions)
+            .where(eq(sessions.tokenHash, crypto.hashToken(previousToken)))
+            .run();
+        }
+
+        const session = insertSession(
+          db,
+          crypto,
+          row.id,
+          expiresAt,
+          input.ip ?? null,
+          input.userAgent ?? null,
+        );
+
+        return {
+          token: session.token,
+          csrfToken: session.csrfToken,
+          expiresAt: session.expiresAt,
+          user: toAuthUser(row),
+        };
+      });
+    },
+
+    loginAsUser(input) {
+      const email = normalizeEmail(input.email);
+      const row = client.db.select().from(users).where(eq(users.email, email)).get();
+
+      if (row === undefined) {
+        throw appError("NOT_FOUND");
       }
       if (row.status !== "ACTIVE") {
         throw appError("ACCOUNT_SUSPENDED");

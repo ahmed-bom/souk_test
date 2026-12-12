@@ -972,9 +972,7 @@ Idempotency TTL for this endpoint is measured on real time, so advancing the sim
 
 ### `POST /api/v1/demo/login/:accountKey` — Anon + demo mode
 
-Account keys: `admin`, `amina`, `youssef`, `salma`, `karim`, `fatima`, `mehdi`, `nadia`.  
-Creates a session for the seeded account. Requires CSRF. Rate-limited.  
-When `DEMO_MODE=false`, returns `404 DEMO_DISABLED`.
+Account keys: `admin`, `amina`, `youssef`, `salma`, `karim`, `fatima`, `mehdi`, `nadia` (exact lowercase only), mapping to `<key>@souk.ma`. No body and no `Idempotency-Key` are required (an empty body or `{}` both work); CSRF is required. The `DEMO_MODE` guard runs before key validity and before the rate limiter: when `DEMO_MODE=false` the endpoint returns `404 DEMO_DISABLED` for valid and unknown keys alike and creates no session. Rate limit: `LOGIN` 5/min per IP (the per-e-mail rule is skipped because no e-mail is sent in the body); the 6th request within a minute returns `429 RATE_LIMITED` with `Retry-After`. Unknown keys and known keys whose seeded user is missing return `404 NOT_FOUND` with no cookie and no audit row; a suspended target returns `403 ACCOUNT_SUSPENDED` with no session. On success (`200 { "data": <user> }`, the same `toApiUser` shape as login) a new session is issued (`souk_session` cookie, refreshed `csrf` cookie set to the new session's CSRF token); a session token presented in the request cookie is deleted (rotation, mirroring password login). Each success writes exactly one `DEMO_LOGIN` audit row (actor = target user, entity `USER`/target, metadata `{ "account_key": "<key>" }`, `ip` null); failures write none.
 
 ### `POST /api/v1/demo/reset` — Admin + demo mode
 
