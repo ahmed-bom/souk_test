@@ -32,62 +32,128 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
       <header class="site-header">
         <div class="container header-inner">
           <a class="brand" href="/">
+            <svg class="brand-rosette" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+              <polygon
+                points="20,2 24,12 34,6 28,16 38,20 28,24 34,34 24,28 20,38 16,28 6,34 12,24 2,20 12,16 6,6 16,12"
+                fill="#d9a441"
+              />
+              <circle cx="20" cy="20" r="4" fill="#c25b3a" />
+            </svg>
             Souk
           </a>
+          <search class="header-search">
+            <form method="get" action="/annonces">
+              <label class="visually-hidden" for="site-search">
+                Rechercher une annonce
+              </label>
+              <input
+                id="site-search"
+                name="q"
+                type="search"
+                placeholder="Rechercher une annonce"
+                autocomplete="off"
+              />
+              <button class="button button-secondary button-compact" type="submit">
+                Rechercher
+              </button>
+            </form>
+          </search>
+          {user === null ? null : <span class="nav-user">{user.name}</span>}
           <nav aria-label="Navigation principale">
-            <ul class="nav-list">
-              <li>
-                <a href="/annonces">Explorer</a>
-              </li>
-              <li>
-                <a href="/vendre">Vendre</a>
-              </li>
-              {user === null ? (
-                <>
-                  <li>
-                    <a href="/connexion">Connexion</a>
-                  </li>
-                  <li>
-                    <a href="/inscription">Créer un compte</a>
-                  </li>
-                </>
-              ) : (
-                <>
-                  <li>
-                    <span class="nav-user">{user.name}</span>
-                  </li>
-                  <li>
-                    <a href="/kyc">Vérification d'identité</a>
-                  </li>
-                  <li>
-                    <a href="/portefeuille">Portefeuille</a>
-                  </li>
-                  <li>
-                    <a href="/offres">Offres</a>
-                  </li>
-                  <li>
-                    <a href="/commandes">Commandes</a>
-                  </li>
-                  <li>
-                    <a href="/notifications">Notifications</a>
-                  </li>
-                  {user.role === "ADMIN" ? (
+            <details class="nav-details" open>
+              <summary class="nav-toggle">Menu</summary>
+              <ul class="nav-list">
+                <li>
+                  <a href="/annonces">Explorer</a>
+                </li>
+                <li>
+                  <a href="/vendre">Vendre</a>
+                </li>
+                {user === null ? (
+                  <>
                     <li>
-                      <a href="/admin/kyc">Administration</a>
+                      <a href="/connexion">Connexion</a>
                     </li>
-                  ) : null}
-                </>
-              )}
-            </ul>
+                    <li>
+                      <a href="/inscription">Créer un compte</a>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <a href="/kyc">Vérification d'identité</a>
+                    </li>
+                    <li>
+                      <a href="/portefeuille">Portefeuille</a>
+                    </li>
+                    <li>
+                      <a href="/offres">Offres</a>
+                    </li>
+                    <li>
+                      <a href="/commandes">Commandes</a>
+                    </li>
+                    <li>
+                      <a href="/notifications">Notifications</a>
+                    </li>
+                    {user.role === "ADMIN" ? (
+                      <li>
+                        <a href="/admin/kyc">Administration</a>
+                      </li>
+                    ) : null}
+                  </>
+                )}
+              </ul>
+            </details>
           </nav>
         </div>
       </header>
       <main id="contenu" class="container page">
         {children}
       </main>
-      <footer class="site-footer">
-        <div class="container">
-          <p>Souk — démonstration locale. Aucun paiement réel n'est effectué.</p>
+      <div class="frieze frieze-night" aria-hidden="true"></div>
+      <footer class="site-footer site-footer-night">
+        <div class="container footer-grid">
+          <div>
+            <p class="footer-brand">Souk</p>
+            <p>Souk — démonstration locale. Aucun paiement réel n'est effectué.</p>
+          </div>
+          <nav aria-label="Explorer">
+            <h2 class="footer-heading">Explorer</h2>
+            <ul class="footer-links">
+              <li>
+                <a href="/">Accueil</a>
+              </li>
+              <li>
+                <a href="/annonces">Annonces</a>
+              </li>
+              <li>
+                <a href="/vendre">Vendre un article</a>
+              </li>
+            </ul>
+          </nav>
+          <nav aria-label="Informations légales">
+            <h2 class="footer-heading">Informations légales</h2>
+            <ul class="footer-links">
+              <li>
+                <a href="/legal/conditions">Conditions d'utilisation</a>
+              </li>
+              <li>
+                <a href="/legal/confidentialite">Confidentialité</a>
+              </li>
+              <li>
+                <a href="/legal/cookies">Cookies</a>
+              </li>
+              <li>
+                <a href="/legal/retours">Retours et litiges</a>
+              </li>
+              <li>
+                <a href="/legal/vendeur">Vendeurs</a>
+              </li>
+              <li>
+                <a href="/legal/livraison">Livraison</a>
+              </li>
+            </ul>
+          </nav>
         </div>
       </footer>
     </body>

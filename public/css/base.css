@@ -73,8 +73,9 @@ p {
 .demo-banner {
   margin: 0;
   padding: 8px 16px;
-  background: var(--gold);
-  color: var(--ink);
+  border-bottom: 1px solid var(--gold-hairline);
+  background: linear-gradient(90deg, var(--night), var(--night-soft));
+  color: var(--gold-strong);
   text-align: center;
   font-size: 14px;
   font-weight: 600;
@@ -91,8 +92,12 @@ p {
 }
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--gold-hairline);
+  box-shadow: var(--shadow);
 }
 
 .header-inner {
@@ -105,13 +110,76 @@ p {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--primary-dark);
+  font-family: var(--font-display);
   font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-decoration: none;
 }
 
+.brand-rosette {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.header-search {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+
+.header-search form {
+  display: flex;
+  gap: 8px;
+}
+
+.header-search input[type="search"] {
+  min-width: 0;
+}
+
+.nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.nav-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.nav-details:not([open]) .nav-list {
+  display: none;
+}
+
+.nav-details {
+  margin-top: 8px;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: the mobile-closed override above must precede the base list rule */
 .nav-list {
   display: flex;
   flex-wrap: wrap;
@@ -172,14 +240,112 @@ p {
 }
 
 .site-footer {
-  border-top: 1px solid var(--border);
-  padding-block: 24px;
+  padding-block: 32px 40px;
   color: var(--muted);
   font-size: 14px;
 }
 
 .site-footer p {
   margin: 0;
+}
+
+.site-footer-night {
+  background: var(--night);
+  color: var(--night-muted);
+}
+
+.footer-grid {
+  display: grid;
+  gap: 24px;
+}
+
+.footer-brand {
+  color: var(--night-ink);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+}
+
+.footer-heading {
+  margin: 0 0 12px;
+  color: var(--gold-strong);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.footer-links {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: footer links intentionally follow the higher-specificity nav hover rule */
+.footer-links a {
+  color: var(--night-ink);
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  color: var(--gold-strong);
+  text-decoration: underline;
+}
+
+.frieze {
+  height: 28px;
+  background-repeat: repeat-x;
+  background-size: auto 28px;
+  animation: frieze-drift 18s linear infinite;
+}
+
+.frieze-night {
+  background-color: var(--night);
+  background-image: var(--zellige-frieze-night);
+}
+
+@keyframes frieze-drift {
+  from {
+    background-position-x: 0;
+  }
+
+  to {
+    background-position-x: -128px;
+  }
+}
+
+.night {
+  background: var(--night);
+  color: var(--night-ink);
+}
+
+.night h1,
+.night h2,
+.night h3 {
+  color: var(--night-ink);
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--gold-strong);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 36px;
+  height: 2px;
+  background: var(--gold-strong);
 }
 
 .lede {
@@ -1195,10 +1361,31 @@ input[type="checkbox"] {
     grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
     align-items: start;
   }
+
+  .nav-toggle {
+    display: none;
+  }
+
+  .nav-details .nav-list {
+    display: flex;
+    margin-top: 0;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .button {
+    transition: none;
+  }
+
+  .frieze {
+    animation: none;
+  }
+
+  .nav-list a {
     transition: none;
   }
 }

@@ -71,7 +71,7 @@
   --primary-dark: #9e452b;
   --secondary: #6b7a4f;
   --gold: #d9a441;
-  --gold-strong: #cfaf2e;
+  --gold-strong: #e8ba62;
   --gold-dark: #a08325;
   --gold-hairline: #e6c572;
   --danger: #b43b36;
@@ -84,9 +84,13 @@
   --emerald: #7cb34a;
   --emerald-dark: #5a9d3a;
   --emerald-tint: #d6eaf2;
-  --night: #2c3e50;
-  --night-soft: #5d6d7e;
-  --night-muted: #95a5a6;
+  --night: #171614;
+  --night-soft: #1f1c18;
+  --night-muted: #cfc3b0;
+  --night-ink: #f7efe2;
+  --zellige-frieze: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%231B4980'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23D9A441'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23D9A441'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%231B4980'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%231B4980'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%231B4980'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%231B4980'/%3E%3C/svg%3E");
+  --zellige-frieze-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%23E8BA62'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23C25B3A'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23C25B3A'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%23E8BA62'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%23E8BA62'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%23E8BA62'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%23E8BA62'/%3E%3C/svg%3E");
+  --zellige-rosette-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%231B4980' stroke-opacity='0.09' stroke-width='1'%3E%3Cpolygon points='40,6 47,25 66,14 55,33 74,40 55,47 66,66 47,55 40,74 33,55 14,66 25,47 6,40 25,33 14,14 33,25'/%3E%3Cpolygon points='40,18 52,28 62,40 52,52 40,62 28,52 18,40 28,28' stroke='%232E6B4E' stroke-opacity='0.10'/%3E%3Ccircle cx='40' cy='40' r='6' stroke='%23B8863B' stroke-opacity='0.16'/%3E%3Cpath d='M0 0L14 14M80 0L66 14M0 80L14 66M80 80L66 66' stroke='%235BA4A4' stroke-opacity='0.14'/%3E%3C/g%3E%3C/svg%3E");
   --ochre: #d4a843;
   --space-4: 4px;
   --space-8: 8px;
