@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { Config } from "../../config.js";
 import { appError, ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js";
+import type { Clock } from "../../lib/clock.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
 import type { KycIdType, KycService } from "../../services/kyc.service.js";
 import { type KycFormValues, KycStatusPage } from "../../views/kyc.js";
@@ -11,6 +12,7 @@ export type KycPagesDeps = {
   config: Config;
   kyc: KycService;
   rateLimiter: RateLimiter;
+  clock: Clock;
 };
 
 const EMPTY_FORM: KycFormValues = {
@@ -27,7 +29,7 @@ function parseIdType(value: string): KycIdType | null {
 }
 
 export function registerKycPages(app: Hono, deps: KycPagesDeps): void {
-  const { config, kyc, rateLimiter } = deps;
+  const { config, kyc, rateLimiter, clock } = deps;
 
   app.get("/kyc", (c) => {
     const user = c.get("user");
@@ -39,6 +41,7 @@ export function registerKycPages(app: Hono, deps: KycPagesDeps): void {
       <KycStatusPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         ownerStatus={kyc.getOwnerStatus(user.id)}
         error={null}
@@ -61,6 +64,7 @@ export function registerKycPages(app: Hono, deps: KycPagesDeps): void {
           <KycStatusPage
             user={user}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             csrfToken={formToken(c)}
             ownerStatus={kyc.getOwnerStatus(user.id)}
             error="Veuillez vérifier votre adresse e-mail avant d'envoyer votre vérification d'identité."
@@ -105,6 +109,7 @@ export function registerKycPages(app: Hono, deps: KycPagesDeps): void {
           <KycStatusPage
             user={user}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             csrfToken={formToken(c)}
             ownerStatus={{ status: submission.status, latestSubmission: submission }}
             error={null}
@@ -119,6 +124,7 @@ export function registerKycPages(app: Hono, deps: KycPagesDeps): void {
           <KycStatusPage
             user={user}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             csrfToken={formToken(c)}
             ownerStatus={kyc.getOwnerStatus(user.id)}
             error={error.message}

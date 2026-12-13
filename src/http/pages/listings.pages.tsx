@@ -17,6 +17,7 @@ import {
   HomePage,
   ListingDetailPage,
 } from "../../views/listings.js";
+import { formToken } from "./shared.js";
 
 export type ListingPagesDeps = {
   config: Config;
@@ -97,6 +98,8 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
       <HomePage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
+        csrfToken={formToken(c)}
         listings={listings.search({ sort: "newest", page: 1, limit: HOME_PAGE_SIZE })}
       />,
     );
@@ -150,6 +153,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
       <BrowsePage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         categories={categories.list()}
         filters={filters}
         listings={result}
@@ -166,6 +170,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
         <ListingDetailPage
           user={c.get("user")}
           demoMode={config.demoMode}
+          demoNow={clock.now()}
           listing={listing}
           flashMessage={detailFlashMessage(c.req.query("statut"))}
         />,
@@ -178,6 +183,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
             message="Cette annonce n'existe pas ou n'est plus disponible."
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
           />,
           404,
         );

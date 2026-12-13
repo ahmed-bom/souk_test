@@ -124,7 +124,14 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
   }
 
   function renderKycNotice(c: Context, user: AuthUser, title: string) {
-    return c.html(<OfferKycNoticePage user={user} demoMode={config.demoMode} title={title} />);
+    return c.html(
+      <OfferKycNoticePage
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+        title={title}
+      />,
+    );
   }
 
   function kycEligible(user: AuthUser): boolean {
@@ -161,7 +168,13 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
     status: ContentfulStatusCode,
   ) {
     return c.html(
-      <ErrorPage title={title} message={message} user={user} demoMode={config.demoMode} />,
+      <ErrorPage
+        title={title}
+        message={message}
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+      />,
       status,
     );
   }
@@ -197,6 +210,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
       <OfferFormPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         listing={listing}
         amountInput={options.amountInput}
         preview={offerPreview(listing, options.amountAm)}
@@ -214,6 +228,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
       <BuyNowPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         listing={listing}
         totalAm={totalAm}
         csrfToken={formToken(c)}
@@ -245,6 +260,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
       <BuyerOffersPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         rows={buyerRows(user)}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
@@ -272,6 +288,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
       <SellerOffersPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         rows={sellerRows(user)}
         csrfToken={formToken(c)}
         flashMessage={options.flashMessage}
@@ -316,6 +333,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
           <CounterResponsePage
             user={user}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             offer={offer}
             originalAmountAm={parent.amount_am}
             csrfToken={formToken(c)}
@@ -331,6 +349,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         <OfferDetailPage
           user={user}
           demoMode={config.demoMode}
+          demoNow={clock.now()}
           offer={offer}
           isBuyer={offer.buyer_id === user.id}
           csrfToken={formToken(c)}
@@ -358,6 +377,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
       <CounterOfferPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         offer={offer}
         askingAm={listing.ask_am}
         amountInput={options.amountInput}

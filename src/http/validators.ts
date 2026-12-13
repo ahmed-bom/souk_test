@@ -344,6 +344,12 @@ export const ListingUpdateSchema = ListingPatchFields.pipe(
   ),
 );
 
+export const AdminListingsQuerySchema = Schema.Struct({
+  status: Schema.optionalKey(Schema.Literals(["active", "paused", "sold", "expired", "removed"])),
+  page: Schema.optionalKey(PageSchema),
+  limit: Schema.optionalKey(LimitSchema),
+});
+
 const LISTING_REMOVAL_REASON_MIN = 3;
 const LISTING_REMOVAL_REASON_MAX = 500;
 

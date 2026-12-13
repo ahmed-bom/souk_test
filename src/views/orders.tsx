@@ -10,6 +10,7 @@ import { Layout } from "./layout.js";
 type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
+  demoNow?: number | undefined;
 };
 
 const ORDER_STATUS_LABELS: Record<OrderStatusLabel, string> = {
@@ -63,10 +64,15 @@ type OrderListPageProps = CommonPageProps & {
   rows: OrderListItem[];
 };
 
-export function OrderListPage({ user, demoMode, role, rows }: OrderListPageProps) {
+export function OrderListPage({ user, demoMode, demoNow, role, rows }: OrderListPageProps) {
   const isBuyer = role === "buyer";
   return (
-    <Layout title={isBuyer ? "Mes commandes" : "Commandes reçues"} user={user} demoMode={demoMode}>
+    <Layout
+      title={isBuyer ? "Mes commandes" : "Commandes reçues"}
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+    >
       <h1>{isBuyer ? "Mes commandes" : "Commandes reçues"}</h1>
       <p class="lede">
         {isBuyer
@@ -118,6 +124,7 @@ type OrderDetailPageProps = CommonPageProps & {
 export function OrderDetailPage({
   user,
   demoMode,
+  demoNow,
   order,
   canShip,
   canConfirm,
@@ -133,7 +140,7 @@ export function OrderDetailPage({
   const hasActions = canShip || canConfirm || canCancel || canDispute || canReview;
 
   return (
-    <Layout title="Commande" user={user} demoMode={demoMode}>
+    <Layout title="Commande" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Commande</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -354,6 +361,7 @@ type OrderCancelPageProps = CommonPageProps & {
 export function OrderCancelPage({
   user,
   demoMode,
+  demoNow,
   order,
   canConfirm,
   csrfToken,
@@ -361,7 +369,7 @@ export function OrderCancelPage({
   errorMessage,
 }: OrderCancelPageProps) {
   return (
-    <Layout title="Annuler la commande" user={user} demoMode={demoMode}>
+    <Layout title="Annuler la commande" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Annuler la commande</h1>
       <p class="lede">{order.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}

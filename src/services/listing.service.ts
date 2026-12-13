@@ -207,6 +207,12 @@ export type ListingSearchQuery = {
   limit: number;
 };
 
+export type AdminListingListQuery = {
+  status?: ListingStatus;
+  page: number;
+  limit: number;
+};
+
 export type ListingPublicImage = {
   data: Uint8Array;
   mimeType: string;
@@ -222,6 +228,7 @@ export type ListingService = {
   remove(ownerId: string, listingId: string): ListingRemovalResult;
   adminRemove(adminId: string, listingId: string, reason: string): ListingAdminRemovalResult;
   search(query: ListingSearchQuery): ListingListPage;
+  listForAdmin(adminId: string, query: AdminListingListQuery): ListingListPage;
   getPublic(id: string): ListingDetail;
   getSellerProfile(sellerId: string, page: number, limit: number): SellerProfile;
   listForSeller(sellerId: string): ListingDetail[];
@@ -1089,6 +1096,38 @@ export function createListingService({
       });
 
       return { data, page, limit, total: totalRow.total };
+    },
+
+    listForAdmin(adminId, query) {
+      requireAdminActor(adminId);
+
+      const where = query.status === undefined ? undefined : eq(listings.status, query.status);
+
+      const totalRow = client.db
+        .select({ total: sql<number>`count(*)` })
+        .from(listings)
+        .where(where)
+        .get() as { total: number };
+
+      const rows = client.db
+        .select({ listing: listings, category: categories, seller: users })
+        .from(listings)
+        .innerJoin(categories, eq(categories.id, listings.categoryId))
+        .innerJoin(users, eq(users.id, listings.sellerId))
+        .where(where)
+        .orderBy(desc(listings.createdAt), asc(listings.id))
+        .limit(query.limit)
+        .offset((query.page - 1) * query.limit)
+        .all();
+
+      return {
+        data: rows.map((row) =>
+          toSummary(row.listing, row.category, row.seller, imagesFor(row.listing.id)),
+        ),
+        page: query.page,
+        limit: query.limit,
+        total: totalRow.total,
+      };
     },
 
     getPublic(id) {

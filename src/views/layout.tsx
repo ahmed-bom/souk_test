@@ -1,14 +1,16 @@
 import type { Child, FC } from "hono/jsx";
 import type { AuthUser } from "../services/auth.service.js";
+import { formatDateTime } from "./format.js";
 
 type LayoutProps = {
   title: string;
   user: AuthUser | null;
   demoMode: boolean;
+  demoNow?: number | undefined;
   children: Child;
 };
 
-export const Layout: FC<LayoutProps> = ({ title, user, demoMode, children }) => (
+export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, children }) => (
   <html lang="fr">
     <head>
       <meta charset="utf-8" />
@@ -19,7 +21,10 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, children }) => 
     </head>
     <body>
       {demoMode ? (
-        <p class="demo-banner">Démonstration : toutes les sommes affichées sont fictives.</p>
+        <p class="demo-banner">
+          Démonstration : toutes les sommes affichées sont fictives.
+          {demoNow === undefined ? null : <> Date simulée : {formatDateTime(demoNow)}.</>}
+        </p>
       ) : null}
       <a class="skip-link" href="#contenu">
         Aller au contenu principal
@@ -48,6 +53,9 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, children }) => 
                 </>
               ) : (
                 <>
+                  <li>
+                    <span class="nav-user">{user.name}</span>
+                  </li>
                   <li>
                     <a href="/kyc">Vérification d'identité</a>
                   </li>
@@ -88,10 +96,11 @@ type ErrorPageProps = {
   message: string;
   user: AuthUser | null;
   demoMode: boolean;
+  demoNow?: number | undefined;
 };
 
-export const ErrorPage: FC<ErrorPageProps> = ({ title, message, user, demoMode }) => (
-  <Layout title={title} user={user} demoMode={demoMode}>
+export const ErrorPage: FC<ErrorPageProps> = ({ title, message, user, demoMode, demoNow }) => (
+  <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow}>
     <section class="auth-panel">
       <h1>{title}</h1>
       <div class="alert alert-error" role="alert">

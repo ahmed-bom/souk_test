@@ -8,6 +8,7 @@ import type {
   ListingSummary,
 } from "../services/listing.service.js";
 import { Alert } from "./components.js";
+import { DemoAccountsPanel } from "./demo.js";
 import { formatDate, listingConditionLabel } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -37,6 +38,7 @@ const SORT_OPTIONS = [
 type PageShellProps = {
   user: AuthUser | null;
   demoMode: boolean;
+  demoNow?: number | undefined;
 };
 
 function offerCountLabel(count: number): string {
@@ -83,10 +85,12 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
 export function HomePage({
   user,
   demoMode,
+  demoNow,
   listings,
-}: PageShellProps & { listings: ListingListPage }) {
+  csrfToken,
+}: PageShellProps & { listings: ListingListPage; csrfToken?: string }) {
   return (
-    <Layout title="Accueil" user={user} demoMode={demoMode}>
+    <Layout title="Accueil" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="hero">
         <h1>Le marché marocain de seconde main</h1>
         <p class="lede">
@@ -120,6 +124,7 @@ export function HomePage({
           <a href="/annonces">Voir toutes les annonces</a>
         </p>
       </section>
+      {demoMode && csrfToken !== undefined ? <DemoAccountsPanel csrfToken={csrfToken} /> : null}
     </Layout>
   );
 }
@@ -127,6 +132,7 @@ export function HomePage({
 export function BrowsePage({
   user,
   demoMode,
+  demoNow,
   categories,
   filters,
   listings,
@@ -140,7 +146,7 @@ export function BrowsePage({
   nextHref: string | null;
 }) {
   return (
-    <Layout title="Explorer les annonces" user={user} demoMode={demoMode}>
+    <Layout title="Explorer les annonces" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Explorer les annonces</h1>
       <p class="lede">Filtrez par catégorie, état, ville et prix pour trouver votre objet.</p>
 
@@ -272,6 +278,7 @@ export type ListingDetailPageProps = PageShellProps & {
 export function ListingDetailPage({
   user,
   demoMode,
+  demoNow,
   listing,
   flashMessage = null,
 }: ListingDetailPageProps) {
@@ -283,7 +290,7 @@ export function ListingDetailPage({
   const hasPriceDrop = listing.price_drop_enabled && listing.price_drop_count > 0;
 
   return (
-    <Layout title={listing.title} user={user} demoMode={demoMode}>
+    <Layout title={listing.title} user={user} demoMode={demoMode} demoNow={demoNow}>
       <nav class="breadcrumb" aria-label="Fil d'Ariane">
         <a href="/annonces">Explorer les annonces</a>
         <span aria-hidden="true"> / </span>

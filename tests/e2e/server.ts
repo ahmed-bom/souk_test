@@ -24,6 +24,9 @@ import {
   disputeFixtureId,
   E2E_ADMIN_EMAIL,
   E2E_ADMIN_PASSWORD,
+  E2E_DEMO_KARIM_EMAIL,
+  E2E_DEMO_KARIM_NAME,
+  E2E_DEMO_KARIM_PASSWORD,
   E2E_DIR,
   E2E_LISTING_HOME_ID,
   E2E_LISTING_HOME_TITLE,
@@ -170,6 +173,28 @@ function seedWalletUsers(client: ReturnType<typeof openDatabase>): void {
       })
       .run();
   }
+}
+
+/**
+ * M7-08: seed exactly one demo-dataset account so the one-click panel success
+ * flow is deterministic. Seeding the full demo dataset (or calling the demo
+ * reset) in E2E is forbidden: the server and database are shared by every
+ * spec. The other seven panel accounts stay absent here.
+ */
+function seedDemoPanelAccount(client: ReturnType<typeof openDatabase>): void {
+  const crypto = createCrypto();
+  const now = Date.now();
+  seedFixtureUser(
+    client,
+    crypto,
+    {
+      email: E2E_DEMO_KARIM_EMAIL,
+      name: E2E_DEMO_KARIM_NAME,
+      kycStatus: "APPROVED",
+      password: E2E_DEMO_KARIM_PASSWORD,
+    },
+    now,
+  );
 }
 
 function seedAdmin(client: ReturnType<typeof openDatabase>): string {
@@ -1430,6 +1455,7 @@ const client = openDatabase(config.databasePath);
 migrateDatabase(client);
 seedDatabase(client);
 const adminId = seedAdmin(client);
+seedDemoPanelAccount(client);
 seedWalletUsers(client);
 seedListingFixtures(client);
 seedOfferFixtures(client);

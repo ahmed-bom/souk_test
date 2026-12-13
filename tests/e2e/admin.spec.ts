@@ -1,0 +1,895 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  disputeFixtureId,
+  E2E_ADMIN_EMAIL,
+  E2E_ADMIN_PASSWORD,
+  E2E_BASE_URL,
+  E2E_LISTING_HOME_TITLE,
+  E2E_LISTING_PASSWORD,
+  E2E_WALLET_EMPTY_EMAIL,
+  E2E_WALLET_PASSWORD,
+  LISTING_IMAGE_PATH,
+  listingFixtureTitle,
+  listingSellerEmail,
+  listingSellerName,
+  orderListingTitle,
+} from "./env.js";
+import {
+  escapeRegExp,
+  expectNoPageProblems,
+  expectPageShell,
+  login,
+  type PageProblems,
+  type Registration,
+  register,
+  registerAndVerify,
+  submitKyc,
+  uniqueEmail,
+  watchPage,
+} from "./support.js";
+
+// M7-08 admin pages contract (manager-pinned; PLAN.md §11.3 page map;
+// docs/API.md §11 service DTOs):
+// - Every admin route: anon -> /connexion, authenticated non-admin -> 403
+//   French error page, admin -> 200.
+// - /admin dashboard: the nine French stat labels with numeric values and
+//   quick links to every admin section.
+// - /admin/utilisateurs (+ /:id): q/statut/kyc GET filters, table, pagination,
+//   French empty state; detail sections (identity, wallet, KYC history,
+//   annonces, offres, commandes, audit récent); suspend (Motif requis, field
+//   name "reason", button "Suspendre") revokes the target session and writes
+//   an audit entry with the reason; réactiver (button "Réactiver") restores.
+// - /admin/categories: seeded eight; create ("Créer la catégorie") / rename
+//   ("Renommer") / delete ("Supprimer") on a throwaway category only.
+// - /admin/annonces: Titre/Vendeur/Prix/Statut over all statuses; remove
+//   (Motif + "Retirer", field "reason") on a throwaway ACTIVE listing; the row
+//   then shows "Retirée".
+// - /admin/commandes (+ /:id): seeded orders; cancel (Motif + "Annuler") on a
+//   FUNDED throwaway order created in-spec -> "Annulée"; detail renders total,
+//   status, and timeline.
+// - /admin/litiges: rows link to the existing /litiges/:id admin pages.
+// - /admin/registre: Propriétaire/Type/Devise/Solde accounts incl. the platform
+//   revenue row; transaction type filter (option values are ledger types);
+//   detail shows entries and "Transaction équilibrée".
+// - /admin/emails: Destinataire/Sujet/Date/Lien; a registration token row links
+//   "Ouvrir le lien" to the token URL; pagination controls.
+// - /admin/audit: Acteur/Action/entité GET filters; a USER_SUSPENDED row shows
+//   the suspension reason after an in-spec suspension.
+// Shared-server safety: mutations target only entities created in-spec with
+// unique titles/e-mails; never seeded rows other specs depend on, and the demo
+// reset is never called from Playwright.
+
+const ADMIN_ROUTES = [
+  "/admin",
+  "/admin/utilisateurs",
+  "/admin/categories",
+  "/admin/annonces",
+  "/admin/commandes",
+  "/admin/litiges",
+  "/admin/registre",
+  "/admin/emails",
+  "/admin/audit",
+  "/admin/demo",
+] as const;
+
+const DASHBOARD_LABELS = [
+  "Utilisateurs",
+  "Vendeurs",
+  "Annonces actives",
+  "Offres",
+  "Commandes",
+  "Volume des ventes (GMV)",
+  "Frais perçus",
+  "Litiges ouverts",
+  "KYC en attente",
+] as const;
+
+const SEEDED_CATEGORY_NAMES = [
+  "Électronique",
+  "Mode",
+  "Maison",
+  "Sport",
+  "Beauté",
+  "Collection",
+  "Auto",
+  "Autres",
+] as const;
+
+function project(): string {
+  return test.info().project.name;
+}
+
+function formWithButton(root: Page | Locator, buttonName: string | RegExp): Locator {
+  const button =
+    typeof buttonName === "string"
+      ? root.getByRole("button", { name: buttonName, exact: true })
+      : root.getByRole("button", { name: buttonName });
+  // Do NOT use root.locator("form").filter({ has: button }): a `has:` locator
+  // built from a row-scoped chain is re-resolved inside each candidate form,
+  // so it only matches when the form itself contains a row element (the
+  // nested-table hack this replaces). The ancestor formulation is
+  // markup-shape-agnostic: it works for a plain form-in-cell and for a form
+  // wrapping a nested table alike (verified on synthetic DOMs of both shapes).
+  return button.locator("xpath=ancestor::form[1]");
+}
+
+async function expectHiddenFormFields(
+  form: Locator,
+  options: { idempotency: boolean },
+): Promise<void> {
+  const csrf = form.locator('input[type="hidden"][name="csrf_token"]');
+  await expect(csrf).toHaveCount(1);
+  await expect(csrf).toHaveValue(/.+/);
+
+  if (options.idempotency) {
+    const idempotency = form.locator('input[type="hidden"][name="idempotency_key"]');
+    await expect(idempotency).toHaveCount(1);
+    await expect(idempotency).toHaveValue(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+  }
+}
+
+function withoutExpectedHttpProblems(problems: PageProblems, statuses: number[]): PageProblems {
+  return {
+    consoleErrors: problems.consoleErrors.filter(
+      (line) => !statuses.some((status) => line.includes(`status of ${status} (`)),
+    ),
+    failedRequests: problems.failedRequests.filter(
+      (line) => !statuses.some((status) => line.includes(`HTTP ${status}`)),
+    ),
+  };
+}
+
+async function expectFrenchFormError(page: Page): Promise<void> {
+  const pattern = /motif|raison|requis|invalide|erreur/i;
+  const alert = page.getByRole("alert").filter({ hasText: pattern }).first();
+  if ((await alert.count()) > 0) {
+    await expect(alert).toBeVisible();
+    return;
+  }
+  await expect(page.locator("main").getByText(pattern).first()).toBeVisible();
+}
+
+async function loginAdmin(page: Page): Promise<void> {
+  await login(page, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD);
+}
+
+async function gotoAdmin(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expectPageShell(page);
+}
+
+async function expectNoHorizontalOverflow(page: Page, path: string): Promise<void> {
+  const overflow = (await page.evaluate(
+    "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+  )) as number;
+  expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1);
+}
+
+/** Navigate list pages until a row containing `text` is visible; stay on that page. */
+async function gotoRowAcrossPages(
+  page: Page,
+  basePath: string,
+  text: string,
+  maxPages = 8,
+): Promise<Locator> {
+  const separator = basePath.includes("?") ? "&" : "?";
+  for (let pageNumber = 1; pageNumber <= maxPages; pageNumber += 1) {
+    await page.goto(`${basePath}${separator}page=${pageNumber}`);
+    await expectPageShell(page);
+    const row = page.getByRole("row").filter({ hasText: text }).first();
+    if ((await row.count()) > 0 && (await row.isVisible().catch(() => false))) {
+      return row;
+    }
+    const next = page.getByRole("link", { name: /suivant/i }).first();
+    if ((await next.count()) === 0) {
+      break;
+    }
+  }
+  throw new Error(
+    `No row containing ${JSON.stringify(text)} on ${basePath} within ${maxPages} pages`,
+  );
+}
+
+async function approveKyc(
+  adminPage: Page,
+  registration: Registration,
+  idNumber: string,
+): Promise<void> {
+  await adminPage.goto("/admin/kyc?statut=pending");
+  await expectPageShell(adminPage);
+  const row = adminPage
+    .getByRole("row", {
+      name: new RegExp(`${escapeRegExp(registration.email)}|${escapeRegExp(idNumber)}`),
+    })
+    .first();
+  await expect(row).toBeVisible();
+  await row.getByRole("link").first().click();
+  await expect(adminPage).toHaveURL(/\/admin\/kyc\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(adminPage);
+  await adminPage.getByRole("button", { name: "Approuver", exact: true }).click();
+  await expect(adminPage).toHaveURL(/\/admin\/kyc(?:[?#]|$)/);
+}
+
+async function fillCreateListingForm(page: Page, title: string): Promise<void> {
+  await page.getByLabel("Titre", { exact: true }).fill(title);
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("Description de test avec assez de caractères pour être valide.");
+  await page.getByLabel("Catégorie", { exact: true }).selectOption({ label: "Maison" });
+  await page.getByLabel("État", { exact: true }).selectOption({ label: "Bon état" });
+  await page.getByLabel("Ville", { exact: true }).selectOption({ label: "Rabat" });
+  await page.getByLabel("Prix demandé (AM)", { exact: true }).fill("400");
+  await page.getByLabel("Offre minimum (AM)", { exact: true }).fill("200");
+  await page.getByLabel("Frais de livraison (AM)", { exact: true }).fill("25");
+  await page.getByLabel("Durée", { exact: true }).selectOption({ label: "14 jours" });
+  await page.getByLabel("Activer la baisse de prix automatique", { exact: true }).check();
+  await page.getByLabel("Images", { exact: true }).setInputFiles(LISTING_IMAGE_PATH);
+}
+
+/**
+ * Publish a throwaway ACTIVE listing as the seeded per-project seller (funded,
+ * KYC-approved) so admin mutations never touch listings other specs assert on.
+ * Returns the public listing id extracted from the seller table.
+ */
+async function createThrowawayListing(
+  browser: import("@playwright/test").Browser,
+  title: string,
+): Promise<string> {
+  const sellerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const sellerPage = await sellerContext.newPage();
+  const sellerProblems = watchPage(sellerPage);
+  try {
+    await login(sellerPage, listingSellerEmail(project()), E2E_LISTING_PASSWORD);
+    await sellerPage.goto("/vendre/annonces/nouvelle");
+    await expectPageShell(sellerPage);
+    await fillCreateListingForm(sellerPage, title);
+    await sellerPage.getByRole("button", { name: "Publier l'annonce", exact: true }).click();
+    await expectPageShell(sellerPage);
+
+    await sellerPage.goto("/vendre/annonces");
+    await expectPageShell(sellerPage);
+    const row = sellerPage.getByRole("row").filter({ hasText: title }).first();
+    await expect(row).toBeVisible();
+    const href = await row.locator('a[href^="/annonces/"]').first().getAttribute("href");
+    expect(href).toMatch(/^\/annonces\/[^/]+$/);
+    expectNoPageProblems(sellerProblems);
+    return (href ?? "").replace("/annonces/", "");
+  } finally {
+    await sellerContext.close();
+  }
+}
+
+test("anonymous visitors are redirected to login from every admin route", async ({ page }) => {
+  const problems = watchPage(page);
+
+  for (const route of ADMIN_ROUTES) {
+    await page.goto(route);
+    await expect(page).toHaveURL(/\/connexion(?:[?#]|$)/);
+    await expectPageShell(page);
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("authenticated non-admins get the French 403 page on every admin route", async ({ page }) => {
+  const problems = watchPage(page);
+  await login(page, E2E_WALLET_EMPTY_EMAIL, E2E_WALLET_PASSWORD);
+
+  for (const route of ADMIN_ROUTES) {
+    const response = await page.goto(route);
+    expect(response?.status(), route).toBe(403);
+    await expectPageShell(page);
+    await expect(
+      page
+        .locator("main")
+        .getByText(/403|accès refusé|droits nécessaires/i)
+        .first(),
+    ).toBeVisible();
+  }
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [403]));
+});
+
+test("admin dashboard shows the nine French stats with values and quick links", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin");
+
+  const main = page.locator("main");
+  for (const label of DASHBOARD_LABELS) {
+    await expect(main.getByText(label, { exact: true }).first()).toBeVisible();
+  }
+
+  // Statuses are computed over the shared seed, so exact counts would race
+  // parallel specs; each label must still sit next to its numeric value.
+  const mainText = (await main.textContent()) ?? "";
+  for (const label of DASHBOARD_LABELS) {
+    const index = mainText.indexOf(label);
+    expect(index, label).toBeGreaterThanOrEqual(0);
+    const window = mainText.slice(Math.max(0, index - 40), index + label.length + 40);
+    expect(window, `${label} value window: ${JSON.stringify(window)}`).toMatch(/\d/);
+  }
+
+  for (const section of [
+    "/admin/utilisateurs",
+    "/admin/categories",
+    "/admin/annonces",
+    "/admin/commandes",
+    "/admin/litiges",
+    "/admin/registre",
+    "/admin/emails",
+    "/admin/audit",
+    "/admin/demo",
+    "/admin/kyc",
+  ]) {
+    await expect(main.locator(`a[href="${section}"]`).first()).toBeVisible();
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("users list filters by search, paginates, and shows the French empty state", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/utilisateurs");
+
+  for (const header of [/^nom$/i, /^e-mail$/i, /^rôle$/i, /^statut$/i, /^kyc$/i, /^inscrit le$/i]) {
+    await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+  }
+
+  const search = page.getByLabel("Rechercher", { exact: true });
+  await expect(search).toBeVisible();
+  const statusSelect = page.getByLabel("Statut", { exact: true });
+  await expect(statusSelect.locator("option").filter({ hasText: /^tous$/i })).toHaveCount(1);
+  await expect(statusSelect.locator("option").filter({ hasText: /^actif$/i })).toHaveCount(1);
+  await expect(statusSelect.locator("option").filter({ hasText: /^suspendu$/i })).toHaveCount(1);
+  const kycSelect = page.getByLabel("KYC", { exact: true });
+  await expect(kycSelect.locator("option").filter({ hasText: /^tous$/i })).toHaveCount(1);
+
+  await search.fill(E2E_ADMIN_EMAIL);
+  const searchButton = page.getByRole("button", { name: /rechercher/i }).first();
+  if ((await searchButton.count()) > 0) {
+    await searchButton.click();
+  } else {
+    await search.press("Enter");
+  }
+  await expect(page).toHaveURL(/q=admin-e2e/);
+  await expectPageShell(page);
+  const adminRow = page.getByRole("row").filter({ hasText: E2E_ADMIN_EMAIL }).first();
+  await expect(adminRow).toBeVisible();
+  await expect(adminRow).toContainText("Admin E2E");
+  await expect(adminRow.locator('a[href^="/admin/utilisateurs/"]')).toHaveCount(1);
+  await expect(page.locator("main").getByText(listingSellerEmail(project()))).toHaveCount(0);
+
+  await gotoAdmin(page, "/admin/utilisateurs");
+  const next = page.getByRole("link", { name: /suivant/i }).first();
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect(page).toHaveURL(/page=2(?:[?#]|$)|[?&]page=2(?:[?#]|$)/);
+  await expectPageShell(page);
+
+  await gotoAdmin(page, "/admin/utilisateurs?q=zzz-no-match");
+  await expect(
+    page
+      .locator("main")
+      .getByText(/aucun.*utilisateur|utilisateur.*trouv/i)
+      .first(),
+  ).toBeVisible();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin suspends and reactivates a fresh user; suspension revokes the session", async ({
+  browser,
+  page,
+}) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Suspendu",
+    email: uniqueEmail("suspendu"),
+  };
+  const reason = `Suspension de test ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    await gotoAdmin(page, `/admin/utilisateurs?q=${encodeURIComponent(registration.email)}`);
+    const row = page.getByRole("row").filter({ hasText: registration.email }).first();
+    await expect(row).toBeVisible();
+    await row.locator('a[href^="/admin/utilisateurs/"]').first().click();
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+    await expectPageShell(page);
+
+    const main = page.locator("main");
+    await expect(main.getByText(registration.name).first()).toBeVisible();
+    await expect(main.getByText(registration.email).first()).toBeVisible();
+    await expect(main.getByText("Actif", { exact: true }).first()).toBeVisible();
+    await expect(main.getByText(/non soumise/i).first()).toBeVisible();
+    for (const label of ["MAD disponible", "AM disponible", "AM retenu", "AM en séquestre"]) {
+      await expect(main.getByText(new RegExp(label, "i")).first()).toBeVisible();
+    }
+    await expect(main.getByText(/1[.\s\u00a0\u202f]?000,00\s*MAD/i).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /portefeuille/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /historique|vérifications/i }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /annonces/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /offres/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /commandes/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /audit/i }).first()).toBeVisible();
+
+    const suspendForm = formWithButton(page, "Suspendre");
+    await expect(suspendForm.locator('input[name="reason"]')).toHaveCount(1);
+    await expect(suspendForm.getByLabel(/motif/i)).toBeVisible();
+    await expectHiddenFormFields(suspendForm, { idempotency: true });
+
+    // Blank motif: bypass native validation so the server-side French error is exercised.
+    await suspendForm.evaluate((element) => {
+      element.setAttribute("novalidate", "");
+    });
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+    await expectFrenchFormError(page);
+    await expect(main.getByText("Actif", { exact: true }).first()).toBeVisible();
+    await expect(main.getByText("Suspendu", { exact: true })).toHaveCount(0);
+
+    await suspendForm.getByLabel(/motif/i).fill(reason);
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+    await expect(main.getByText("Suspendu", { exact: true }).first()).toBeVisible();
+    await expect(main.getByText(reason).first()).toBeVisible();
+
+    await userPage.goto("/kyc");
+    await expect(userPage).toHaveURL(/\/connexion(?:[?#]|$)/);
+    await expectPageShell(userPage);
+
+    const reactivateForm = formWithButton(page, "Réactiver");
+    await expectHiddenFormFields(reactivateForm, { idempotency: true });
+    await reactivateForm.getByRole("button", { name: "Réactiver", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+    await expect(main.getByText("Actif", { exact: true }).first()).toBeVisible();
+    await expect(formWithButton(page, "Suspendre")).toBeVisible();
+
+    expectNoPageProblems(withoutExpectedHttpProblems(adminProblems, [422]));
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin creates, renames, and deletes a throwaway category", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/categories");
+
+  const main = page.locator("main");
+  for (const name of SEEDED_CATEGORY_NAMES) {
+    await expect(main.getByText(name, { exact: true }).first()).toBeVisible();
+  }
+
+  const suffix = randomUUID().slice(0, 8);
+  const createdName = `Categorie temporaire ${suffix}`;
+  const renamedName = `Categorie renommee ${suffix}`;
+
+  const createForm = formWithButton(page, "Créer la catégorie");
+  await createForm.getByLabel("Nom", { exact: true }).fill(createdName);
+  await expectHiddenFormFields(createForm, { idempotency: false });
+  await createForm.getByRole("button", { name: "Créer la catégorie", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(/\/admin\/categories(?:[?#]|$)/);
+  await expect(main.getByText(createdName, { exact: true })).toBeVisible();
+
+  const createdRow = page.locator("tr, li").filter({ hasText: createdName }).first();
+  await createdRow.locator('input[name="name"]').fill(renamedName);
+  await createdRow.getByRole("button", { name: "Renommer", exact: true }).click();
+  await expectPageShell(page);
+  await expect(main.getByText(renamedName, { exact: true })).toBeVisible();
+  await expect(main.getByText(createdName, { exact: true })).toHaveCount(0);
+
+  const renamedRow = page.locator("tr, li").filter({ hasText: renamedName }).first();
+  await renamedRow.getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expectPageShell(page);
+  await expect(main.getByText(renamedName, { exact: true })).toHaveCount(0);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin annonces lists seeded listings of every status across pages", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/annonces");
+
+  for (const header of [/^titre$/i, /^vendeur$/i, /^prix$/i, /^statut$/i]) {
+    await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+  }
+
+  const expectedTitles = [
+    E2E_LISTING_HOME_TITLE,
+    listingFixtureTitle("Fauteuil en rotin", project()),
+    listingFixtureTitle("Vélo de ville", project()),
+    listingFixtureTitle("Livre ancien", project()),
+  ];
+  for (const title of expectedTitles) {
+    const found = await findTextAcrossPages(page, "/admin/annonces", title);
+    expect(found, `seeded listing ${JSON.stringify(title)}`).toBe(true);
+  }
+
+  expectNoPageProblems(problems);
+});
+
+async function findTextAcrossPages(page: Page, basePath: string, text: string): Promise<boolean> {
+  const separator = basePath.includes("?") ? "&" : "?";
+  for (let pageNumber = 1; pageNumber <= 12; pageNumber += 1) {
+    await page.goto(`${basePath}${separator}page=${pageNumber}`);
+    await expectPageShell(page);
+    const mainText = (await page.locator("main").textContent()) ?? "";
+    if (mainText.includes(text)) {
+      return true;
+    }
+    const next = page.getByRole("link", { name: /suivant/i }).first();
+    if ((await next.count()) === 0) {
+      return false;
+    }
+  }
+  return false;
+}
+
+test("admin removes a throwaway ACTIVE listing and the row shows Retirée", async ({
+  browser,
+  page,
+}) => {
+  const problems = watchPage(page);
+  const title = `Annonce administration ${randomUUID().slice(0, 8)}`;
+  await createThrowawayListing(browser, title);
+
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/annonces");
+  for (const header of [/^titre$/i, /^vendeur$/i, /^prix$/i, /^statut$/i]) {
+    await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+  }
+
+  const row = await gotoRowAcrossPages(page, "/admin/annonces", title, 3);
+  await expect(row).toContainText(listingSellerName(project()));
+  await expect(row).toContainText(/400,00\s*AM/);
+  await expect(row).toContainText(/active/i);
+
+  const removeForm = formWithButton(row, "Retirer");
+  await expect(removeForm.locator('input[name="reason"]')).toHaveCount(1);
+  await expect(removeForm.getByLabel(/motif/i)).toBeVisible();
+  await expectHiddenFormFields(removeForm, { idempotency: true });
+  await removeForm.getByLabel(/motif/i).fill(`Retrait administration ${randomUUID().slice(0, 8)}`);
+  await removeForm.getByRole("button", { name: "Retirer", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(/\/admin\/annonces(?:[?#]|$)/);
+
+  const removedRow = await gotoRowAcrossPages(page, "/admin/annonces", title, 3);
+  await expect(removedRow).toContainText(/retirée/i);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes lists seeded orders with buyer, seller, total, and status", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/commandes");
+
+  for (const header of [/référence|réf/i, /^acheteur$/i, /^vendeur$/i, /^total$/i, /^statut$/i]) {
+    await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+  }
+
+  const found = await findTextAcrossPages(
+    page,
+    "/admin/commandes",
+    orderListingTitle("badge-funded", project()),
+  );
+  expect(found, "seeded funded order").toBe(true);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin order detail renders and admin cancels a FUNDED throwaway order", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const adminProblems = watchPage(page);
+  const title = `Commande administration ${randomUUID().slice(0, 8)}`;
+  const listingId = await createThrowawayListing(browser, title);
+
+  const buyerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const buyerPage = await buyerContext.newPage();
+  const buyerProblems = watchPage(buyerPage);
+  const registration: Registration = {
+    name: "Acheteur Administration",
+    email: uniqueEmail("admin-achat"),
+  };
+  const idNumber = `CIN-${randomUUID()}`;
+
+  try {
+    await registerAndVerify(buyerPage, registration);
+    await submitKyc(buyerPage, { fullName: registration.name, idNumber });
+
+    await loginAdmin(page);
+    await approveKyc(page, registration, idNumber);
+
+    await buyerPage.goto("/portefeuille");
+    await expectPageShell(buyerPage);
+    const buyForm = formWithButton(buyerPage, "Acheter des AM");
+    await buyForm.getByLabel("Montant (MAD)").fill("500");
+    await buyForm.getByRole("button", { name: "Acheter des AM", exact: true }).click();
+    await expect(buyerPage.getByText(/499,00\s*AM/i).first()).toBeVisible();
+
+    await buyerPage.goto(`/annonces/${listingId}`);
+    await expectPageShell(buyerPage);
+    await buyerPage.getByRole("link", { name: "Acheter maintenant", exact: true }).click();
+    await expect(buyerPage).toHaveURL(new RegExp(`/annonces/${listingId}/acheter(?:[?#]|$)`));
+    await expectPageShell(buyerPage);
+    const confirmForm = formWithButton(buyerPage, "Confirmer l'achat");
+    await confirmForm.getByRole("button", { name: "Confirmer l'achat", exact: true }).click();
+    await expectPageShell(buyerPage);
+    await expect(buyerPage.getByText(/achat immédiat confirmé/i).first()).toBeVisible();
+
+    await buyerPage.goto("/commandes");
+    await expectPageShell(buyerPage);
+    const buyerOrderLink = buyerPage
+      .locator("main")
+      .getByRole("link", { name: title, exact: true })
+      .first();
+    await expect(buyerOrderLink).toBeVisible();
+    const orderHref = await buyerOrderLink.getAttribute("href");
+    expect(orderHref).toMatch(/^\/commandes\/[^/]+$/);
+    const orderId = (orderHref ?? "").replace("/commandes/", "");
+
+    await gotoAdmin(page, `/admin/commandes/${orderId}`);
+    const detailMain = page.locator("main");
+    await expect(detailMain.getByText(title).first()).toBeVisible();
+    await expect(detailMain.getByText(/425,00\s*AM/).first()).toBeVisible();
+    await expect(detailMain.getByText("Séquestre", { exact: true }).first()).toBeVisible();
+    await expect(detailMain.getByText(/séquestre|placée/i).first()).toBeVisible();
+
+    await gotoAdmin(page, "/admin/commandes");
+    const row = await gotoRowAcrossPages(page, "/admin/commandes", title, 3);
+    const cancelForm = formWithButton(row, "Annuler");
+    await expect(cancelForm.locator('input[name="reason"]')).toHaveCount(1);
+    await expect(cancelForm.getByLabel(/motif/i)).toBeVisible();
+    await expectHiddenFormFields(cancelForm, { idempotency: true });
+    await cancelForm
+      .getByLabel(/motif/i)
+      .fill(`Annulation administration ${randomUUID().slice(0, 8)}`);
+    await cancelForm.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page).toHaveURL(/\/admin\/commandes(?:[?#]|$)/);
+
+    const cancelledRow = await gotoRowAcrossPages(page, "/admin/commandes", title, 3);
+    await expect(cancelledRow).toContainText(/annulée/i);
+
+    await gotoAdmin(page, `/admin/commandes/${orderId}`);
+    const cancelledMain = page.locator("main");
+    await expect(cancelledMain.getByText("Annulée", { exact: true }).first()).toBeVisible();
+    await expect(cancelledMain.getByText(/425,00\s*AM/).first()).toBeVisible();
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(buyerProblems);
+  } finally {
+    await buyerContext.close();
+  }
+});
+
+test("admin litiges lists the seeded open dispute and links to its page", async ({ page }) => {
+  const problems = watchPage(page);
+  const disputeId = disputeFixtureId("badge-disputed", project());
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/litiges");
+
+  const main = page.locator("main");
+  await expect(main.getByText(/litiges/i).first()).toBeVisible();
+  const link = main.locator(`a[href="/litiges/${disputeId}"]`).first();
+  await expect(link).toBeVisible();
+  await expect(
+    page
+      .locator("tr, li")
+      .filter({ hasText: orderListingTitle("badge-disputed", project()) })
+      .first(),
+  ).toBeVisible();
+
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/litiges/${escapeRegExp(disputeId)}(?:[?#]|$)`));
+  await expectPageShell(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Litige", exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText("Ouvert", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/colis est arrivé endommagé/i).first()).toBeVisible();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin registre shows accounts, filters transactions, and details a balanced transaction", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/registre");
+
+  const main = page.locator("main");
+  for (const header of [/^propriétaire$/i, /^type$/i, /^devise$/i, /^solde$/i]) {
+    await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+  }
+  await expect(
+    main.getByText(/PLATFORM_AM_REVENUE|revenu de la plateforme/i).first(),
+  ).toBeVisible();
+
+  const typeFilter = page.getByLabel(/type/i).first();
+  await expect(typeFilter).toBeVisible();
+  await expect(typeFilter.locator('option[value="WELCOME_BONUS_MAD"]')).toHaveCount(1);
+  await typeFilter.selectOption("WELCOME_BONUS_MAD");
+  const filterForm = typeFilter.locator("xpath=ancestor::form[1]");
+  await filterForm.locator('button[type="submit"]').first().click();
+  await expect(page).toHaveURL(/type=WELCOME_BONUS_MAD/);
+  await expectPageShell(page);
+  await expect(main.getByText(/WELCOME_BONUS_MAD/).first()).toBeVisible();
+
+  const transactionLink = main.locator('a[href^="/admin/registre/"]').first();
+  await expect(transactionLink).toBeVisible();
+  await transactionLink.click();
+  await expect(page).toHaveURL(/\/admin\/registre\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(page);
+  await expect(main.getByText(/Transaction équilibrée/i).first()).toBeVisible();
+  await expect(main.getByText(/1[.\s\u00a0\u202f]?000,00\s*MAD/i).first()).toBeVisible();
+  const entryRows = page.getByRole("row").filter({ hasText: /MAD|AM/ });
+  expect(await entryRows.count()).toBeGreaterThanOrEqual(2);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin emails shows the registration token link and pagination", async ({ browser, page }) => {
+  test.setTimeout(180_000);
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  try {
+    const registration: Registration = {
+      name: "Utilisateur E-mails",
+      email: uniqueEmail("emails-admin"),
+    };
+    const verificationHref = await register(userPage, registration);
+    const token = new URL(verificationHref, E2E_BASE_URL).searchParams.get("token");
+    expect(token).toBeTruthy();
+
+    await loginAdmin(page);
+    await gotoAdmin(page, "/admin/emails");
+    for (const header of [/^destinataire$/i, /^sujet$/i, /^date$/i, /lien/i]) {
+      await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+    }
+
+    const row = page.getByRole("row").filter({ hasText: registration.email }).first();
+    await expect(row).toBeVisible();
+    const tokenLink = row.getByRole("link", { name: /ouvrir le lien/i }).first();
+    await expect(tokenLink).toBeVisible();
+    expect(await tokenLink.getAttribute("href")).toContain(token ?? "");
+
+    // The outbox grows with every parallel spec; register throwaway accounts
+    // until the first page overflows so the pagination assertion cannot race
+    // a still-thin shared outbox.
+    let attempts = 0;
+    while ((await page.getByRole("link", { name: /suivant/i }).count()) === 0 && attempts < 10) {
+      attempts += 1;
+      await register(userPage, {
+        name: "Utilisateur Remplissage",
+        email: uniqueEmail("emails-remplissage"),
+      });
+      await gotoAdmin(page, "/admin/emails");
+    }
+    await expect(page.getByRole("link", { name: /suivant/i }).first()).toBeVisible();
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin audit filters by action and shows the suspension reason", async ({ browser, page }) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Audit",
+    email: uniqueEmail("audit-suspendu"),
+  };
+  const reason = `Suspension audit ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await registerAndVerify(userPage, registration);
+    await loginAdmin(page);
+    await gotoAdmin(page, `/admin/utilisateurs?q=${encodeURIComponent(registration.email)}`);
+    const row = page.getByRole("row").filter({ hasText: registration.email }).first();
+    await expect(row).toBeVisible();
+    await row.locator('a[href^="/admin/utilisateurs/"]').first().click();
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+    await expectPageShell(page);
+    const suspendForm = formWithButton(page, "Suspendre");
+    await suspendForm.getByLabel(/motif/i).fill(reason);
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page.locator("main").getByText("Suspendu", { exact: true }).first()).toBeVisible();
+
+    await gotoAdmin(page, "/admin/audit");
+    await expect(page.getByLabel(/acteur/i).first()).toBeVisible();
+    await expect(page.getByLabel(/action/i).first()).toBeVisible();
+    await expect(page.getByLabel(/type d['’]entité|entité.*type/i).first()).toBeVisible();
+    await expect(
+      page.getByLabel(/identifiant.*entité|entité.*id|id.*entité/i).first(),
+    ).toBeVisible();
+    for (const header of [/^date$/i, /^acteur$/i, /^action$/i, /^entité$/i, /^détail$/i]) {
+      await expect(page.getByRole("columnheader", { name: header }).first()).toBeVisible();
+    }
+
+    const actionInput = page.locator('input[name="action"]').first();
+    await expect(actionInput).toHaveCount(1);
+    await actionInput.fill("USER_SUSPENDED");
+    const filterForm = actionInput.locator("xpath=ancestor::form[1]");
+    await filterForm.locator('button[type="submit"]').first().click();
+    await expect(page).toHaveURL(/action=USER_SUSPENDED/);
+    await expectPageShell(page);
+
+    const auditRows = page.locator("tbody tr");
+    await expect(auditRows.first()).toBeVisible();
+    const rowCount = await auditRows.count();
+    expect(rowCount).toBeGreaterThanOrEqual(1);
+    for (let index = 0; index < rowCount; index += 1) {
+      await expect(auditRows.nth(index)).toContainText("USER_SUSPENDED");
+    }
+    await expect(page.locator("main").getByText(reason).first()).toBeVisible();
+
+    await gotoAdmin(page, "/admin/audit?action=ZZZ_AUCUNE_ACTION");
+    await expect(page.locator("tbody tr").filter({ hasText: "USER_SUSPENDED" })).toHaveCount(0);
+    const anyRows = await page.locator("tbody tr").count();
+    if (anyRows > 0) {
+      await expect(
+        page
+          .locator("main")
+          .getByText(/aucun|aucune/i)
+          .first(),
+      ).toBeVisible();
+    }
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin dashboard and users pages have no horizontal overflow at 390 px", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await gotoAdmin(page, "/admin");
+  await expectNoHorizontalOverflow(page, "/admin");
+
+  await gotoAdmin(page, "/admin/utilisateurs");
+  await expectNoHorizontalOverflow(page, "/admin/utilisateurs");
+
+  expectNoPageProblems(problems);
+});

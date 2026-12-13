@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import type { Config } from "../../config.js";
 import type { DbClient } from "../../db/client.js";
 import { appError } from "../../domain/errors.js";
+import type { ListingStatus } from "../../domain/listing.js";
 import type { Clock } from "../../lib/clock.js";
 import type { Crypto } from "../../lib/crypto.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
@@ -16,6 +17,7 @@ import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import {
   AdminListingRemoveSchema,
+  AdminListingsQuerySchema,
   decodeInput,
   ListingCreateFormSchema,
   ListingSearchQuerySchema,
@@ -221,6 +223,26 @@ export function registerListingRoutes(app: Hono, deps: ListingRouteDeps): void {
       return c.json({ data: listings.remove(user.id, c.req.param("id")) });
     },
   );
+
+  app.get("/api/v1/admin/listings", requireAuth(), requireAdmin(), (c) => {
+    const user = currentUser(c);
+    const query = decodeInput(AdminListingsQuerySchema, c.req.query());
+    return c.json(
+      listings.listForAdmin(user.id, {
+        page: query.page ?? DEFAULT_PAGE,
+        limit: query.limit ?? DEFAULT_LIMIT,
+        ...(query.status === undefined
+          ? {}
+          : { status: query.status.toUpperCase() as ListingStatus }),
+      }),
+    );
+  });
+
+  const readOnly = (): never => {
+    throw appError("NOT_FOUND");
+  };
+
+  app.all("/api/v1/admin/listings", requireAuth(), requireAdmin(), readOnly);
 
   app.post(
     "/api/v1/admin/listings/:id/remove",

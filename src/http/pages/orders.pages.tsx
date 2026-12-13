@@ -78,7 +78,13 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
     status: ContentfulStatusCode,
   ) {
     return c.html(
-      <ErrorPage title={title} message={message} user={user} demoMode={config.demoMode} />,
+      <ErrorPage
+        title={title}
+        message={message}
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+      />,
       status,
     );
   }
@@ -115,7 +121,15 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
 
   function renderList(c: Context, user: AuthUser, role: "buyer" | "seller") {
     const rows = orders.list(viewerOf(user), { role, page: 1, limit: PAGE_SIZE }).data;
-    return c.html(<OrderListPage user={user} demoMode={config.demoMode} role={role} rows={rows} />);
+    return c.html(
+      <OrderListPage
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+        role={role}
+        rows={rows}
+      />,
+    );
   }
 
   function renderDetail(c: Context, user: AuthUser, order: OrderDetail, options: RenderOptions) {
@@ -126,6 +140,7 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
       <OrderDetailPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         order={order}
         canShip={isSeller && order.status === "funded" && now < order.ship_by_at}
         canConfirm={isBuyer && order.status === "shipped"}
@@ -188,6 +203,7 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
       <OrderCancelPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         order={order}
         canConfirm={order.status === "funded"}
         csrfToken={formToken(c)}

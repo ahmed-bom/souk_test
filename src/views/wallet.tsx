@@ -18,6 +18,7 @@ export type WalletFormKeys = {
 export type WalletPageProps = {
   user: AuthUser;
   demoMode: boolean;
+  demoNow?: number | undefined;
   csrfToken: string;
   summary: WalletSummary;
   transactions: WalletTransactionPage;
@@ -32,9 +33,17 @@ function formatSignedAmount(transaction: WalletTransaction): string {
   return `${transaction.amount < 0 ? "-" : "+"} ${formatted}`;
 }
 
-export function WalletLockedPage({ user, demoMode }: { user: AuthUser; demoMode: boolean }) {
+export function WalletLockedPage({
+  user,
+  demoMode,
+  demoNow,
+}: {
+  user: AuthUser;
+  demoMode: boolean;
+  demoNow?: number | undefined;
+}) {
   return (
-    <Layout title="Portefeuille" user={user} demoMode={demoMode}>
+    <Layout title="Portefeuille" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Portefeuille</h1>
       <section class="auth-panel">
         <Alert kind="info">
@@ -53,6 +62,7 @@ export function WalletLockedPage({ user, demoMode }: { user: AuthUser; demoMode:
 export function WalletPage({
   user,
   demoMode,
+  demoNow,
   csrfToken,
   summary,
   transactions,
@@ -61,7 +71,7 @@ export function WalletPage({
   errorMessage,
 }: WalletPageProps) {
   return (
-    <Layout title="Portefeuille" user={user} demoMode={demoMode}>
+    <Layout title="Portefeuille" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Portefeuille</h1>
       <p class="lede">Suivez vos soldes de démonstration et convertissez vos MAD en AM.</p>
       {successMessage === null ? null : <Alert kind="success">{successMessage}</Alert>}

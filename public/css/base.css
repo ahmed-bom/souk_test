@@ -149,6 +149,45 @@ p {
   text-decoration: underline;
 }
 
+.nav-user {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.demo-panel {
+  margin-top: 24px;
+  max-width: none;
+}
+
+.demo-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demo-accounts form {
+  margin: 0;
+}
+
+.demo-simulated-date {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.admin-links {
+  margin-top: 24px;
+  max-width: none;
+}
+
+.admin-link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .site-footer {
   border-top: 1px solid var(--border);
   padding-block: 24px;
@@ -891,6 +930,12 @@ input[type="checkbox"] {
 
 .inline-form {
   display: inline;
+}
+
+.table-form {
+  display: grid;
+  gap: 8px;
+  min-width: 150px;
 }
 
 .table-actions {

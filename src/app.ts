@@ -25,6 +25,7 @@ import { toHttpError } from "./http/middleware/error-handler.js";
 import { sessionMiddleware } from "./http/middleware/session.js";
 import { registerAdminPages } from "./http/pages/admin.pages.js";
 import { registerAuthPages } from "./http/pages/auth.pages.js";
+import { registerDemoPages } from "./http/pages/demo.pages.js";
 import { registerDisputePages } from "./http/pages/disputes.pages.js";
 import { registerKycPages } from "./http/pages/kyc.pages.js";
 import { registerListingPages } from "./http/pages/listings.pages.js";
@@ -159,15 +160,16 @@ export function createApp(options: CreateAppOptions): Hono {
   registerAdminUsersRoutes(app, { config, client, clock, crypto });
   registerDemoRoutes(app, { config, client, clock, crypto, emailTokens, auth, rateLimiter });
 
-  registerAuthPages(app, { config, auth, emailTokens, rateLimiter });
-  registerKycPages(app, { config, kyc, rateLimiter });
+  registerAuthPages(app, { config, auth, emailTokens, rateLimiter, clock });
+  registerKycPages(app, { config, kyc, rateLimiter, clock });
   registerListingPages(app, { config, client, clock });
   registerOfferPages(app, { config, client, clock, crypto, rateLimiter });
 
   registerOrderPages(app, { config, client, clock, crypto });
   registerDisputePages(app, { config, client, clock, crypto });
   registerSellerPages(app, { config, client, clock, rateLimiter });
-  registerAdminPages(app, { config, kyc });
+  registerAdminPages(app, { config, kyc, client, clock, crypto });
+  registerDemoPages(app, { config, client, clock, crypto, auth, emailTokens, rateLimiter });
   registerWalletPages(app, { config, wallet, rateLimiter, client, clock });
 
   app.use(

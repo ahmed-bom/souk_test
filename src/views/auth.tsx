@@ -1,10 +1,12 @@
 import type { AuthUser } from "../services/auth.service.js";
 import { Alert } from "./components.js";
+import { DemoAccountsPanel } from "./demo.js";
 import { Layout } from "./layout.js";
 
 type AuthPageProps = {
   user: AuthUser | null;
   demoMode: boolean;
+  demoNow?: number | undefined;
 };
 
 export type LoginPageProps = AuthPageProps & {
@@ -13,9 +15,9 @@ export type LoginPageProps = AuthPageProps & {
   error: string | null;
 };
 
-export function LoginPage({ user, demoMode, csrfToken, email, error }: LoginPageProps) {
+export function LoginPage({ user, demoMode, demoNow, csrfToken, email, error }: LoginPageProps) {
   return (
-    <Layout title="Connexion" user={user} demoMode={demoMode}>
+    <Layout title="Connexion" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Connexion</h1>
         <p class="lede">Retrouvez votre compte pour suivre vos annonces et vos commandes.</p>
@@ -54,14 +56,7 @@ export function LoginPage({ user, demoMode, csrfToken, email, error }: LoginPage
           Pas encore de compte ? <a href="/inscription">Créer un compte</a>
         </p>
       </section>
-      {demoMode ? (
-        <section class="card" aria-labelledby="demo-accounts-title">
-          <h2 id="demo-accounts-title">Comptes de démonstration</h2>
-          <p class="muted">
-            La connexion en un clic sera disponible avec les comptes de démonstration.
-          </p>
-        </section>
-      ) : null}
+      {demoMode ? <DemoAccountsPanel csrfToken={csrfToken} /> : null}
     </Layout>
   );
 }
@@ -79,13 +74,14 @@ export type RegisterPageProps = AuthPageProps & {
 export function RegisterPage({
   user,
   demoMode,
+  demoNow,
   csrfToken,
   values,
   passwordError,
   formError,
 }: RegisterPageProps) {
   return (
-    <Layout title="Créer un compte" user={user} demoMode={demoMode}>
+    <Layout title="Créer un compte" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Créer un compte</h1>
         <p class="lede">Rejoignez Souk pour acheter et vendre en toute confiance.</p>
@@ -154,11 +150,12 @@ export type RegisterSuccessPageProps = AuthPageProps & {
 export function RegisterSuccessPage({
   user,
   demoMode,
+  demoNow,
   email,
   tokenLink,
 }: RegisterSuccessPageProps) {
   return (
-    <Layout title="Compte créé" user={user} demoMode={demoMode}>
+    <Layout title="Compte créé" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Compte créé</h1>
         <Alert kind="success">
@@ -183,9 +180,20 @@ export type VerificationPageProps = AuthPageProps & {
   token: string;
 };
 
-export function VerificationPage({ user, demoMode, csrfToken, token }: VerificationPageProps) {
+export function VerificationPage({
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  token,
+}: VerificationPageProps) {
   return (
-    <Layout title="Vérification de l'adresse e-mail" user={user} demoMode={demoMode}>
+    <Layout
+      title="Vérification de l'adresse e-mail"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+    >
       <section class="auth-panel">
         <h1>Vérifier mon adresse e-mail</h1>
         <p class="lede">
@@ -212,6 +220,7 @@ export type VerificationResultPageProps = AuthPageProps & {
 export function VerificationResultPage({
   user,
   demoMode,
+  demoNow,
   success,
   message,
 }: VerificationResultPageProps) {
@@ -220,6 +229,7 @@ export function VerificationResultPage({
       title={success ? "Adresse e-mail vérifiée" : "Lien de vérification invalide"}
       user={user}
       demoMode={demoMode}
+      demoNow={demoNow}
     >
       <section class="auth-panel">
         <h1>{success ? "Adresse e-mail vérifiée" : "Lien de vérification invalide"}</h1>
@@ -245,9 +255,14 @@ export type ForgotPasswordPageProps = AuthPageProps & {
   csrfToken: string;
 };
 
-export function ForgotPasswordPage({ user, demoMode, csrfToken }: ForgotPasswordPageProps) {
+export function ForgotPasswordPage({
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+}: ForgotPasswordPageProps) {
   return (
-    <Layout title="Mot de passe oublié" user={user} demoMode={demoMode}>
+    <Layout title="Mot de passe oublié" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Mot de passe oublié</h1>
         <p class="lede">
@@ -269,9 +284,9 @@ export function ForgotPasswordPage({ user, demoMode, csrfToken }: ForgotPassword
   );
 }
 
-export function ForgotPasswordSentPage({ user, demoMode }: AuthPageProps) {
+export function ForgotPasswordSentPage({ user, demoMode, demoNow }: AuthPageProps) {
   return (
-    <Layout title="Demande envoyée" user={user} demoMode={demoMode}>
+    <Layout title="Demande envoyée" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Demande envoyée</h1>
         <Alert kind="success">
@@ -292,9 +307,15 @@ export type ResetPasswordPageProps = AuthPageProps & {
   token: string;
 };
 
-export function ResetPasswordPage({ user, demoMode, csrfToken, token }: ResetPasswordPageProps) {
+export function ResetPasswordPage({
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  token,
+}: ResetPasswordPageProps) {
   return (
-    <Layout title="Réinitialiser le mot de passe" user={user} demoMode={demoMode}>
+    <Layout title="Réinitialiser le mot de passe" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Réinitialiser le mot de passe</h1>
         <p class="lede">Choisissez un nouveau mot de passe pour votre compte.</p>
@@ -323,9 +344,9 @@ export function ResetPasswordPage({ user, demoMode, csrfToken, token }: ResetPas
   );
 }
 
-export function ResetPasswordSuccessPage({ user, demoMode }: AuthPageProps) {
+export function ResetPasswordSuccessPage({ user, demoMode, demoNow }: AuthPageProps) {
   return (
-    <Layout title="Mot de passe réinitialisé" user={user} demoMode={demoMode}>
+    <Layout title="Mot de passe réinitialisé" user={user} demoMode={demoMode} demoNow={demoNow}>
       <section class="auth-panel">
         <h1>Mot de passe réinitialisé</h1>
         <Alert kind="success">

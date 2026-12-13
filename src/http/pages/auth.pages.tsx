@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { Config } from "../../config.js";
 import { ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js";
+import type { Clock } from "../../lib/clock.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
 import { type AuthService, validatePassword } from "../../services/auth.service.js";
 import type { EmailTokenService } from "../../services/email-token.service.js";
@@ -27,19 +28,22 @@ export type AuthPagesDeps = {
   auth: AuthService;
   emailTokens: EmailTokenService;
   rateLimiter: RateLimiter;
+  clock: Clock;
 };
 
 export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
-  const { config, auth, emailTokens, rateLimiter } = deps;
+  const { config, auth, emailTokens, rateLimiter, clock } = deps;
 
   app.get("/connexion", (c) => {
+    const suspended = c.req.query("statut") === "compte-suspendu";
     return c.html(
       <LoginPage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         email=""
-        error={null}
+        error={suspended ? "Compte suspendu. Veuillez contacter un administrateur." : null}
       />,
     );
   });
@@ -70,6 +74,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           <LoginPage
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             csrfToken={formToken(c)}
             email={email}
             error={error.message}
@@ -85,6 +90,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
       <RegisterPage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         values={{ name: "", email: "" }}
         passwordError={null}
@@ -114,6 +120,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           <RegisterPage
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             csrfToken={formToken(c)}
             values={values}
             passwordError={error.message}
@@ -137,6 +144,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           <RegisterSuccessPage
             user={session.user}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             email={session.user.email}
             tokenLink={config.demoMode ? (verification?.tokenLink ?? null) : null}
           />,
@@ -149,6 +157,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           <RegisterPage
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             csrfToken={formToken(c)}
             values={values}
             passwordError={null}
@@ -165,6 +174,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
       <VerificationPage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         token={c.req.query("token") ?? ""}
       />,
@@ -184,6 +194,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           <VerificationResultPage
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             success
             message=""
           />,
@@ -196,6 +207,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           <VerificationResultPage
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
             success={false}
             message={error.message}
           />,
@@ -210,6 +222,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
       <ForgotPasswordPage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
       />,
     );
@@ -221,7 +234,13 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
     async (c) => {
       const body = await readForm(c);
       emailTokens.requestPasswordReset(formValue(body, "email"));
-      return c.html(<ForgotPasswordSentPage user={c.get("user")} demoMode={config.demoMode} />);
+      return c.html(
+        <ForgotPasswordSentPage
+          user={c.get("user")}
+          demoMode={config.demoMode}
+          demoNow={clock.now()}
+        />,
+      );
     },
   );
 
@@ -230,6 +249,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
       <ResetPasswordPage
         user={c.get("user")}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         token={c.req.query("token") ?? ""}
       />,
@@ -246,7 +266,13 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
 
       try {
         emailTokens.resetPassword(token, password);
-        return c.html(<ResetPasswordSuccessPage user={c.get("user")} demoMode={config.demoMode} />);
+        return c.html(
+          <ResetPasswordSuccessPage
+            user={c.get("user")}
+            demoMode={config.demoMode}
+            demoNow={clock.now()}
+          />,
+        );
       } catch (error) {
         if (!isAppError(error)) {
           throw error;
@@ -257,6 +283,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             message={error.message}
             user={c.get("user")}
             demoMode={config.demoMode}
+            demoNow={clock.now()}
           />,
           ERROR_HTTP_STATUS[error.code],
         );

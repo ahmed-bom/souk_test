@@ -13,6 +13,7 @@ export type KycFormValues = {
 export type KycStatusPageProps = {
   user: AuthUser;
   demoMode: boolean;
+  demoNow?: number | undefined;
   csrfToken: string;
   ownerStatus: KycOwnerStatus;
   error: string | null;
@@ -22,6 +23,7 @@ export type KycStatusPageProps = {
 export function KycStatusPage({
   user,
   demoMode,
+  demoNow,
   csrfToken,
   ownerStatus,
   error,
@@ -32,7 +34,7 @@ export function KycStatusPage({
   const showForm = canSubmit && user.emailVerified;
 
   return (
-    <Layout title="Vérification d'identité" user={user} demoMode={demoMode}>
+    <Layout title="Vérification d'identité" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Vérification d'identité</h1>
       <p class="lede">
         La vérification d'identité est obligatoire pour acheter, vendre et utiliser votre

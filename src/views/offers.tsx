@@ -11,6 +11,7 @@ import { Layout } from "./layout.js";
 type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
+  demoNow?: number | undefined;
 };
 
 const OFFER_STATUS_LABELS: Record<OfferStatusLabel, string> = {
@@ -39,9 +40,14 @@ export function OfferStatusBadge({ status }: { status: OfferStatusLabel }) {
   );
 }
 
-export function OfferKycNoticePage({ user, demoMode, title }: CommonPageProps & { title: string }) {
+export function OfferKycNoticePage({
+  user,
+  demoMode,
+  demoNow,
+  title,
+}: CommonPageProps & { title: string }) {
   return (
-    <Layout title={title} user={user} demoMode={demoMode}>
+    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>{title}</h1>
       <section class="card">
         <Alert kind="info">
@@ -80,6 +86,7 @@ type OfferFormPageProps = CommonPageProps & {
 export function OfferFormPage({
   user,
   demoMode,
+  demoNow,
   listing,
   amountInput,
   preview,
@@ -88,7 +95,7 @@ export function OfferFormPage({
   errorMessage,
 }: OfferFormPageProps) {
   return (
-    <Layout title="Faire une offre" user={user} demoMode={demoMode}>
+    <Layout title="Faire une offre" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Faire une offre</h1>
       <p class="lede">
         Proposez votre prix pour « {listing.title} ». L'offre est valable 48 heures.
@@ -162,6 +169,7 @@ type BuyNowPageProps = CommonPageProps & {
 export function BuyNowPage({
   user,
   demoMode,
+  demoNow,
   listing,
   totalAm,
   csrfToken,
@@ -169,7 +177,7 @@ export function BuyNowPage({
   errorMessage,
 }: BuyNowPageProps) {
   return (
-    <Layout title="Acheter maintenant" user={user} demoMode={demoMode}>
+    <Layout title="Acheter maintenant" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Acheter maintenant</h1>
       <p class="lede">Vérifiez le montant avant de confirmer l'achat de « {listing.title} ».</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -218,6 +226,7 @@ export type BuyerOfferRow = {
 export function BuyerOffersPage({
   user,
   demoMode,
+  demoNow,
   rows,
   flashMessage,
   errorMessage,
@@ -227,7 +236,7 @@ export function BuyerOffersPage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Mes offres" user={user} demoMode={demoMode}>
+    <Layout title="Mes offres" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Mes offres</h1>
       <p class="lede">Suivez vos offres et répondez aux contre-offres des vendeurs.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -266,6 +275,7 @@ export type SellerOfferRow = {
 export function SellerOffersPage({
   user,
   demoMode,
+  demoNow,
   rows,
   csrfToken,
   flashMessage,
@@ -277,7 +287,7 @@ export function SellerOffersPage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Offres reçues" user={user} demoMode={demoMode}>
+    <Layout title="Offres reçues" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Offres reçues</h1>
       <p class="lede">Acceptez, refusez ou contre-proposez les offres reçues sur vos annonces.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -373,6 +383,7 @@ type CounterOfferPageProps = CommonPageProps & {
 export function CounterOfferPage({
   user,
   demoMode,
+  demoNow,
   offer,
   askingAm,
   amountInput,
@@ -381,7 +392,7 @@ export function CounterOfferPage({
   errorMessage,
 }: CounterOfferPageProps) {
   return (
-    <Layout title="Contre-offre" user={user} demoMode={demoMode}>
+    <Layout title="Contre-offre" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Contre-offre</h1>
       <p class="lede">Proposez un nouveau prix à l'acheteur pour « {offer.listing_title} ».</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -436,6 +447,7 @@ type CounterResponsePageProps = CommonPageProps & {
 export function CounterResponsePage({
   user,
   demoMode,
+  demoNow,
   offer,
   originalAmountAm,
   csrfToken,
@@ -444,7 +456,7 @@ export function CounterResponsePage({
   errorMessage,
 }: CounterResponsePageProps) {
   return (
-    <Layout title="Répondre à la contre-offre" user={user} demoMode={demoMode}>
+    <Layout title="Répondre à la contre-offre" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Répondre à la contre-offre</h1>
       <p class="lede">{offer.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -491,6 +503,7 @@ type OfferDetailPageProps = CommonPageProps & {
 export function OfferDetailPage({
   user,
   demoMode,
+  demoNow,
   offer,
   isBuyer,
   csrfToken,
@@ -498,7 +511,7 @@ export function OfferDetailPage({
   errorMessage,
 }: OfferDetailPageProps) {
   return (
-    <Layout title="Détail de l'offre" user={user} demoMode={demoMode}>
+    <Layout title="Détail de l'offre" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Détail de l'offre</h1>
       <p class="lede">{offer.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}

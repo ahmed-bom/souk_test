@@ -37,6 +37,13 @@ export const E2E_UPLOAD_DIR = process.env.SOUK_E2E_UPLOAD_DIR ?? path.join(E2E_D
 
 export const E2E_ADMIN_EMAIL = "admin-e2e@souk.test";
 export const E2E_ADMIN_PASSWORD = "Demo1234!";
+
+// M7-08 demo panel fixture: the single seeded demo-dataset account the panel
+// success flow clicks. The other seven demo accounts stay absent from the E2E
+// seed on purpose (the absent-account error path clicks one of them).
+export const E2E_DEMO_KARIM_EMAIL = "karim@souk.ma";
+export const E2E_DEMO_KARIM_NAME = "Karim Haddad";
+export const E2E_DEMO_KARIM_PASSWORD = "Demo1234!";
 export const E2E_USER_PASSWORD = "MotDePasse1";
 
 export const E2E_WALLET_PASSWORD = "Demo1234!";

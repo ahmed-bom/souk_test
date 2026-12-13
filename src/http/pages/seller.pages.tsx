@@ -180,7 +180,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
   const idempotency = (endpoint: string) => idempotencyMiddleware({ client, clock, endpoint });
 
   function renderKycNotice(c: Context, user: AuthUser) {
-    return c.html(<SellerKycNoticePage user={user} demoMode={config.demoMode} />);
+    return c.html(
+      <SellerKycNoticePage user={user} demoMode={config.demoMode} demoNow={clock.now()} />,
+    );
   }
 
   const sellerGate: MiddlewareHandler = async (c, next) => {
@@ -210,6 +212,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
       <SellerListingsPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         rows={rows}
         flashMessage={options.flashMessage}
@@ -226,6 +229,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         message="Cette annonce n'existe pas ou ne vous appartient pas."
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
       />,
       404,
     );
@@ -239,7 +243,13 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
     status: ContentfulStatusCode,
   ) {
     return c.html(
-      <ErrorPage title={title} message={message} user={user} demoMode={config.demoMode} />,
+      <ErrorPage
+        title={title}
+        message={message}
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+      />,
       status,
     );
   }
@@ -261,6 +271,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
       <SellerCreatePage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         categories={categories.list()}
@@ -290,6 +301,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
       <SellerEditPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         categories={categories.list()}
@@ -318,6 +330,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
       <SellerRemovalPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         listing={listing}

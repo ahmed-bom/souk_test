@@ -98,7 +98,13 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
     status: ContentfulStatusCode,
   ) {
     return c.html(
-      <ErrorPage title={title} message={message} user={user} demoMode={config.demoMode} />,
+      <ErrorPage
+        title={title}
+        message={message}
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+      />,
       status,
     );
   }
@@ -208,6 +214,7 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
       <OpenDisputePage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         order={order}
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
@@ -230,6 +237,7 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
       <ReviewPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         order={order}
         sellerRating={sellerRating}
         csrfToken={formToken(c)}
@@ -348,6 +356,7 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
       <DisputePage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         dispute={dispute}
         canResolve={user.role === "ADMIN" && dispute.status === "open"}
         csrfToken={formToken(c)}

@@ -31,6 +31,16 @@ const KYC_STATUS_LABELS: Record<UserKycStatus, string> = {
   REJECTED: "Refusée",
 };
 
+const MINOR_FORMAT = new Intl.NumberFormat("fr-MA", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Signed minor-unit formatting for admin balances, which may be negative. */
+export function formatMinorAmount(value: number, currency: "MAD" | "AM"): string {
+  return `${MINOR_FORMAT.format(value / 100)} ${currency}`;
+}
+
 export function formatDateTime(timestamp: number): string {
   return DATE_TIME_FORMAT.format(new Date(timestamp));
 }

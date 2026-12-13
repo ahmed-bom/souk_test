@@ -57,7 +57,10 @@ export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
   const idempotency = (endpoint: string) => idempotencyMiddleware({ client, clock, endpoint });
 
   const renderLocked = (c: Context, user: AuthUser, status: ContentfulStatusCode) => {
-    return c.html(<WalletLockedPage user={user} demoMode={config.demoMode} />, status);
+    return c.html(
+      <WalletLockedPage user={user} demoMode={config.demoMode} demoNow={clock.now()} />,
+      status,
+    );
   };
 
   const renderWallet = (c: Context, user: AuthUser, options: RenderOptions = {}) => {
@@ -65,6 +68,7 @@ export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
       <WalletPage
         user={user}
         demoMode={config.demoMode}
+        demoNow={clock.now()}
         csrfToken={formToken(c)}
         summary={wallet.getSummary(user.id)}
         transactions={wallet.listTransactions(user.id, { page: 1, limit: 20 })}
