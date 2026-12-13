@@ -196,6 +196,7 @@ function WalletBuyForm({
           required
         />
         <p class="fee-note">Frais de conversion : 1 AM.</p>
+        <p class="fee-preview" data-wallet-preview="buy" hidden></p>
         <Button>Acheter des AM</Button>
       </form>
     </section>
@@ -225,6 +226,7 @@ function WalletSellForm({
           required
         />
         <p class="fee-note">Frais de conversion : 1 AM.</p>
+        <p class="fee-preview" data-wallet-preview="sell" hidden></p>
         <Button>Vendre des AM</Button>
       </form>
     </section>

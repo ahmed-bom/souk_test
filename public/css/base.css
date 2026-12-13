@@ -392,6 +392,32 @@ p {
   border-radius: var(--radius-md);
 }
 
+.field-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.field-preview-thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.fee-preview {
+  margin: 0;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.confirm-text {
+  margin: 0 0 16px;
+  font-weight: 600;
+}
+
 .legal-content {
   max-width: 72ch;
 }

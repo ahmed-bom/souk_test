@@ -100,7 +100,13 @@ export function OfferFormPage({
       </p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
       <section class="card offer-form-card">
-        <form method="post" action={`/annonces/${listing.id}/offrir`} class="stack">
+        <form
+          method="post"
+          action={`/annonces/${listing.id}/offrir`}
+          class="stack"
+          data-shipping-minor={preview.shippingAm}
+          data-ask-minor={listing.ask_am}
+        >
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
           <div class="field">
@@ -132,15 +138,15 @@ export function OfferFormPage({
             </div>
             <div class="price-row">
               <dt>Retenue</dt>
-              <dd>{formatAm(fromMinor(preview.holdAm))}</dd>
+              <dd data-offer-hold>{formatAm(fromMinor(preview.holdAm))}</dd>
             </div>
             <div class="price-row">
               <dt>Total si acceptée</dt>
-              <dd>{formatAm(fromMinor(preview.totalAm))}</dd>
+              <dd data-offer-total>{formatAm(fromMinor(preview.totalAm))}</dd>
             </div>
             <div class="price-row">
               <dt>Économie par rapport à l'achat immédiat</dt>
-              <dd>{formatAm(fromMinor(preview.savingsAm))}</dd>
+              <dd data-offer-savings>{formatAm(fromMinor(preview.savingsAm))}</dd>
             </div>
           </dl>
           <p class="help">

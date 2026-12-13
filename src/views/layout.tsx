@@ -23,7 +23,12 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
       {demoMode ? (
         <p class="demo-banner">
           Démonstration : toutes les sommes affichées sont fictives.
-          {demoNow === undefined ? null : <> Date simulée : {formatDateTime(demoNow)}.</>}
+          {demoNow === undefined ? null : (
+            <>
+              {" "}
+              Date simulée : <span data-demo-clock={demoNow}>{formatDateTime(demoNow)}</span>.
+            </>
+          )}
         </p>
       ) : null}
       <a class="skip-link" href="#contenu">
@@ -156,6 +161,7 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
           </nav>
         </div>
       </footer>
+      <script type="module" src="/assets/js/app.js"></script>
     </body>
   </html>
 );

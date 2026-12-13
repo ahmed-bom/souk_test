@@ -530,10 +530,11 @@
   Test gate: Content exists; links work; no placeholder text other than the legal demo disclaimer.
   Evidence: Six French legal pages (`src/views/legal.tsx` + `src/http/pages/legal.pages.tsx`, registered in `app.ts`) — conditions, confidentialité, cookies, retours et litiges, vendeurs, livraison — with real concise copy faithful to the binding rules (2 AM offer fee and credit cases, 7-day dispute window, 3-business-day shipping, no stored postal address per D-26, session/CSRF cookies only) and the "sans valeur juridique" demo disclaimer on every page. The M8-03 footer links now resolve. New `tests/e2e/legal.spec.ts` (2 tests × desktop/mobile) green: all six routes render with one H1 + disclaimer, no lorem ipsum, footer navigation works, zero console problems. Manager signed 2026-12-13.
 
-- [ ] **M8-10 — Client JavaScript enhancements**
+- [x] **M8-10 — Client JavaScript enhancements**
   Owner: Frontend · Depends: M8-02
   Acceptance: External ES modules for fee calculator, image preview, modal focus trap, toast dismissal, countdown labels, confirmation dialogs, and demo clock display. Forms work without JS. No inline scripts.
   Test gate: Playwright tests with JavaScript enabled and disabled; CSP has no violations; no console errors.
+  Evidence: `public/js/app.js` loads one external module per concern (deferred `type=module`, CSP `script-src 'self'`, zero inline): live fee calculator (offer hold/total/savings from `data-shipping-minor`/`data-ask-minor`; wallet buy/sell previews with the 1 AM fee), image previews via FileReader `data:` URLs (deliberately not `blob:` — the CSP `img-src 'self' data:` blocks blob and was not weakened; KYC + seller create/edit inputs), toast auto-dismissal (6 s, pauses on hover/focus), listing countdown labels (`data-countdown`, SSR text as no-JS fallback), demo-clock ticking from the SSR timestamp each minute, and a native `<dialog>` confirmation (initial focus + native focus trap/Esc) guarding the demo reset. New `tests/e2e/client-js.spec.ts` (fee preview, toast dismissal, countdown, demo clock, cancel path) green; JS-disabled seller-create flow and all prior specs still pass with zero console/CSP errors. Manager signed 2026-12-13.
 
 - [ ] **M8-11 — Visual, responsive, and accessibility checks**
   Owner: Tester · Depends: M8-01 through M8-10

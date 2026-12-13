@@ -113,7 +113,11 @@ export function AdminDemoPage({
         <form method="post" action="/admin/demo/reinitialiser" class="actions">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={demoResetKey} />
-          <button class="button button-danger" type="submit">
+          <button
+            class="button button-danger"
+            type="submit"
+            data-confirm="Réinitialiser complètement la démo ? Toutes les données actuelles seront perdues."
+          >
             Réinitialiser la démo
           </button>
         </form>

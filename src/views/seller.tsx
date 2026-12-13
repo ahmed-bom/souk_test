@@ -337,9 +337,11 @@ export function SellerCreatePage({
               name="images"
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              data-preview="listing-images-preview"
               multiple
               required
             />
+            <div class="field-previews" id="listing-images-preview"></div>
             <p class="help">Ajoutez 1 à 3 photos au format JPEG, PNG ou WebP, 5 Mo maximum.</p>
           </div>
           <p class="fee-note">Frais de publication : {formatAm(fromMinor(FEE_AM.listing))}</p>
@@ -447,8 +449,10 @@ export function SellerEditPage({
               name="image"
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              data-preview="listing-add-image-preview"
               required
             />
+            <img id="listing-add-image-preview" class="field-preview" alt="" hidden />
           </div>
           <button class="button button-secondary" type="submit">
             Ajouter l'image
