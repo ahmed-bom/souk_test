@@ -993,6 +993,37 @@ tbody tr:last-child td {
   letter-spacing: 2px;
 }
 
+.avatar-lg {
+  width: 72px;
+  height: 72px;
+  font-size: 1.5rem;
+}
+
+.seller-hero {
+  display: grid;
+  gap: 8px;
+  padding: 32px;
+  margin-bottom: 24px;
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.seller-hero h1 {
+  font-family: var(--font-display);
+}
+
+.seller-hero .muted {
+  color: var(--night-muted);
+}
+
+.seller-hero .seller-rating {
+  color: var(--night-ink);
+}
+
+.seller-hero .seller-stars {
+  color: var(--gold-strong);
+}
+
 .listing-description {
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -1110,6 +1141,7 @@ tbody tr:last-child td {
   letter-spacing: 0.02em;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: base rating rule follows the seller-hero override */
 .seller-rating {
   margin: 8px 0 0;
   font-weight: 600;

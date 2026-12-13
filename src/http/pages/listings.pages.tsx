@@ -17,6 +17,7 @@ import {
   BrowsePage,
   HomePage,
   ListingDetailPage,
+  SellerProfilePage,
 } from "../../views/listings.js";
 import { formToken } from "./shared.js";
 
@@ -125,7 +126,10 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
           slug: row.slug,
           name: row.name_fr,
           count: row.n,
-          imageUrl: row.img,
+          imageUrl:
+            row.img === null
+              ? null
+              : `/media/listings/${row.img.slice(row.img.lastIndexOf("/") + 1)}`,
         }))}
       />,
     );
@@ -207,6 +211,39 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
           <ErrorPage
             title="Annonce introuvable"
             message="Cette annonce n'existe pas ou n'est plus disponible."
+            user={c.get("user")}
+            demoMode={config.demoMode}
+            demoNow={clock.now()}
+          />,
+          404,
+        );
+      }
+      throw error;
+    }
+  });
+
+  app.get("/vendeurs/:id", (c) => {
+    const sellerId = c.req.param("id");
+    try {
+      const page = parsePage(c.req.query("page"));
+      const profile = listings.getSellerProfile(sellerId, page, 12);
+      const totalPages = Math.max(1, Math.ceil(profile.total / profile.limit));
+      return c.html(
+        <SellerProfilePage
+          user={c.get("user")}
+          demoMode={config.demoMode}
+          demoNow={clock.now()}
+          profile={profile}
+          previousHref={page > 1 ? `/vendeurs/${sellerId}?page=${page - 1}` : null}
+          nextHref={page < totalPages ? `/vendeurs/${sellerId}?page=${page + 1}` : null}
+        />,
+      );
+    } catch (error) {
+      if (isAppError(error) && error.code === "NOT_FOUND") {
+        return c.html(
+          <ErrorPage
+            title="Vendeur introuvable"
+            message="Ce vendeur n'existe pas."
             user={c.get("user")}
             demoMode={config.demoMode}
             demoNow={clock.now()}

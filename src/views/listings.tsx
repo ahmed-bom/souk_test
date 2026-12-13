@@ -6,8 +6,9 @@ import type {
   ListingDetail,
   ListingListPage,
   ListingSummary,
+  SellerProfile,
 } from "../services/listing.service.js";
-import { Alert, Avatar, PaginationLinks } from "./components.js";
+import { Alert, Avatar, EmptyState, PaginationLinks, StatCard } from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
 import { formatDate, formatDateTime, listingConditionLabel } from "./format.js";
 import { Layout } from "./layout.js";
@@ -613,9 +614,72 @@ export function ListingDetailPage({
             <p class="seller-rating">
               {sellerRatingLabel(listing.seller.rating, listing.seller.review_count)}
             </p>
+            <p>
+              <a href={`/vendeurs/${listing.seller.id}`}>Voir le profil du vendeur</a>
+            </p>
           </section>
         </aside>
       </div>
+    </Layout>
+  );
+}
+
+export function SellerProfilePage({
+  user,
+  demoMode,
+  demoNow,
+  profile,
+  previousHref,
+  nextHref,
+}: PageShellProps & {
+  profile: SellerProfile;
+  previousHref: string | null;
+  nextHref: string | null;
+}) {
+  const seller = profile.data;
+  return (
+    <Layout title={seller.name} user={user} demoMode={demoMode} demoNow={demoNow}>
+      <section class="night seller-hero">
+        <Avatar name={seller.name} large />
+        <h1>{seller.name}</h1>
+        <p class="muted">Membre depuis le {formatDate(seller.member_since)}</p>
+        {seller.rating === null ? null : (
+          <p class="seller-stars" aria-hidden="true">
+            {"★".repeat(Math.round(seller.rating))}
+            {"☆".repeat(5 - Math.round(seller.rating))}
+          </p>
+        )}
+        <p class="seller-rating">{sellerRatingLabel(seller.rating, seller.review_count)}</p>
+      </section>
+
+      <div class="wallet-stats home-section">
+        <StatCard label="Annonces actives" value={seller.active_listing_count} />
+        <StatCard label="Articles vendus" value={seller.sold_count} />
+        <StatCard label="Avis" value={seller.review_count} />
+      </div>
+
+      <section aria-labelledby="seller-listings-title">
+        <h2 id="seller-listings-title">Annonces actives</h2>
+        {profile.listings.length === 0 ? (
+          <EmptyState>Aucune annonce active pour le moment.</EmptyState>
+        ) : (
+          <div class="listing-grid">
+            {profile.listings.map((listing) => (
+              <ListingCard listing={listing} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {previousHref === null && nextHref === null ? null : (
+        <PaginationLinks
+          label="Pagination du profil vendeur"
+          previousHref={previousHref}
+          nextHref={nextHref}
+          previousText="Page précédente"
+          nextText="Page suivante"
+        />
+      )}
     </Layout>
   );
 }

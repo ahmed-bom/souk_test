@@ -336,3 +336,26 @@ test("home, browse and detail have no horizontal overflow at 390 px", async ({ p
 
   expectNoPageProblems(problems);
 });
+
+test("seller profile shows public stats and listings, and a French 404 for unknown sellers", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await page.goto(`/annonces/${E2E_LISTING_PRICE_DROP_ID}`);
+  await expectPageShell(page);
+  await page.getByRole("link", { name: "Voir le profil du vendeur" }).click();
+  await expect(page).toHaveURL(/\/vendeurs\//);
+  await expectPageShell(page);
+  await expect(page.getByRole("heading", { level: 1, name: E2E_PUBLIC_SELLER_NAME })).toBeVisible();
+  await expect(page.getByText(/Membre depuis/i)).toBeVisible();
+  await expect(page.getByText("Annonces actives", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Articles vendus", { exact: true })).toBeVisible();
+  await expect(page.getByText("Avis", { exact: true })).toBeVisible();
+  await expect(page.locator('main a[href^="/annonces/"]').first()).toBeVisible();
+  await expect(page.getByText(/@/)).toHaveCount(0);
+  expectNoPageProblems(problems);
+
+  const missing = await page.goto(`/vendeurs/${randomUUID()}`);
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByText("Vendeur introuvable")).toBeVisible();
+});

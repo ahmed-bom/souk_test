@@ -117,7 +117,7 @@ export function EmptyState({ children }: { children: Child }) {
   );
 }
 
-export function Avatar({ name }: { name: string }) {
+export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -125,7 +125,7 @@ export function Avatar({ name }: { name: string }) {
     .map((word) => word.charAt(0).toUpperCase())
     .join("");
   return (
-    <span class="avatar" aria-hidden="true">
+    <span class={`avatar${large ? " avatar-lg" : ""}`} aria-hidden="true">
       {initials.length > 0 ? initials : "?"}
     </span>
   );

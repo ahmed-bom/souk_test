@@ -512,10 +512,11 @@
   Test gate: Playwright tests for gallery, offer and Buy Now entry, gates, and mobile layout.
   Evidence: Detail page upgraded from `frontend_ex` anatomy — main gallery viewer (first photo large) with no-JS thumbnail anchors (`#vue-N` targets, all images/alts preserved), gold "Baisse de prix" badge under the title, derived price-drop history line ("Prix initial : ~~X~~ → Y après N baisses de 1 AM" from `initial_ask_am`/`price_drop_count`, no invented history table), expiry line with `data-countdown` hook for M8-10, and decorative gold rating stars beside the pinned rating text. Every pinned label/price/offer-count/seller/gallery assertion and the anonymous offer/Buy-Now entry hrefs are unchanged; public-listings E2E (14 tests) green. Manager signed 2026-12-13.
 
-- [ ] **M8-07 — Seller public profile**
+- [x] **M8-07 — Seller public profile**
   Owner: Frontend · Depends: M8-03, M4-03
   Acceptance: Seller name, member since, rating, review count, active listings, sold count, and listings grid. No private data.
   Test gate: Playwright tests for public data, listings, rating, and empty state.
+  Evidence: New public `GET /vendeurs/:id` page on the existing `getSellerProfile` service — night hero (large initials avatar, member-since, gold stars + pinned rating text), real `StatCard`s (annonces actives / articles vendus / avis), active-listings grid reusing `ListingCard`, French empty state, and paginated navigation; the detail seller card now links "Voir le profil du vendeur". Only public DTO fields render (no e-mail — asserted in test). Unknown seller → French 404 "Vendeur introuvable". New Playwright test covers click-through from detail, stats, grid, no-private-data, and the 404; public-listings spec 20/20 green. Also fixed here: home category-tile images used the raw `listings/<id>.webp` path (404 console errors failing the home/overflow specs since M8-04) — now built as `/media/listings/<basename>` like the listing DTO. Manager signed 2026-12-13.
 
 - [ ] **M8-08 — Auth and KYC pages**
   Owner: Frontend · Depends: M2-08, M8-03
