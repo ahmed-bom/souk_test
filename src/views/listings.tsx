@@ -70,6 +70,11 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
           />
         )}
         <div class="listing-card-body">
+          {listing.price_drop_enabled ? (
+            <div class="listing-card-badges">
+              <span class="badge badge-pending">Baisse de prix</span>
+            </div>
+          ) : null}
           <h2 class="listing-card-title">{listing.title}</h2>
           <p class="listing-price">{formatAm(fromMinor(listing.ask_am))}</p>
           <p class="listing-meta">
@@ -338,113 +343,119 @@ export function BrowsePage({
       <h1>Explorer les annonces</h1>
       <p class="lede">Filtrez par catégorie, état, ville et prix pour trouver votre objet.</p>
 
-      <form method="get" action="/annonces" class="filter-panel">
-        <div class="filter-grid">
-          <div class="field">
-            <label for="browse-q">Recherche</label>
-            <input id="browse-q" name="q" type="search" value={filters.q} />
-          </div>
-          <div class="field">
-            <label for="browse-category">Catégorie</label>
-            <select id="browse-category" name="category">
-              <option value="">Toutes les catégories</option>
-              {categories.map((category) => (
-                <option value={category.slug} selected={filters.category === category.slug}>
-                  {category.name_fr}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div class="field">
-            <label for="browse-condition">État</label>
-            <select id="browse-condition" name="condition">
-              <option value="">Tous les états</option>
-              {CONDITION_OPTIONS.map((condition) => (
-                <option
-                  value={condition.value}
-                  label={condition.label}
-                  selected={filters.condition === condition.value}
+      <div class="browse-layout">
+        <details class="filter-drawer filter-panel" open>
+          <summary class="filter-toggle">Filtres et recherche</summary>
+          <form method="get" action="/annonces">
+            <div class="filter-grid">
+              <div class="field">
+                <label for="browse-q">Recherche</label>
+                <input id="browse-q" name="q" type="search" value={filters.q} />
+              </div>
+              <div class="field">
+                <label for="browse-category">Catégorie</label>
+                <select id="browse-category" name="category">
+                  <option value="">Toutes les catégories</option>
+                  {categories.map((category) => (
+                    <option value={category.slug} selected={filters.category === category.slug}>
+                      {category.name_fr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div class="field">
+                <label for="browse-condition">État</label>
+                <select id="browse-condition" name="condition">
+                  <option value="">Tous les états</option>
+                  {CONDITION_OPTIONS.map((condition) => (
+                    <option
+                      value={condition.value}
+                      label={condition.label}
+                      selected={filters.condition === condition.value}
+                    />
+                  ))}
+                </select>
+              </div>
+              <div class="field">
+                <label for="browse-city">Ville</label>
+                <select id="browse-city" name="city">
+                  <option value="">Toutes les villes</option>
+                  {LISTING_CITIES.map((city) => (
+                    <option value={city} label={city} selected={filters.city === city} />
+                  ))}
+                </select>
+              </div>
+              <div class="field">
+                <label for="browse-min">Prix min (MAD)</label>
+                <input
+                  id="browse-min"
+                  name="min"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  value={filters.min}
                 />
-              ))}
-            </select>
-          </div>
-          <div class="field">
-            <label for="browse-city">Ville</label>
-            <select id="browse-city" name="city">
-              <option value="">Toutes les villes</option>
-              {LISTING_CITIES.map((city) => (
-                <option value={city} label={city} selected={filters.city === city} />
-              ))}
-            </select>
-          </div>
-          <div class="field">
-            <label for="browse-min">Prix min (MAD)</label>
-            <input
-              id="browse-min"
-              name="min"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              value={filters.min}
-            />
-          </div>
-          <div class="field">
-            <label for="browse-max">Prix max (MAD)</label>
-            <input
-              id="browse-max"
-              name="max"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              value={filters.max}
-            />
-          </div>
-          <div class="field">
-            <label for="browse-sort">Trier par</label>
-            <select id="browse-sort" name="sort">
-              {SORT_OPTIONS.map((sort) => (
-                <option value={sort.value} selected={filters.sort === sort.value}>
-                  {sort.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div class="filter-submit">
-            <button class="button" type="submit">
-              Filtrer
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <p class="result-count">
-        {listings.total} annonce{listings.total === 1 ? "" : "s"}
-      </p>
-
-      {listings.data.length === 0 ? (
-        <div class="card empty-state">
-          <p>Aucune annonce ne correspond à votre recherche.</p>
-          <p>
-            <a href="/annonces">Réinitialiser les filtres</a>
+              </div>
+              <div class="field">
+                <label for="browse-max">Prix max (MAD)</label>
+                <input
+                  id="browse-max"
+                  name="max"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  value={filters.max}
+                />
+              </div>
+              <div class="field">
+                <label for="browse-sort">Trier par</label>
+                <select id="browse-sort" name="sort">
+                  {SORT_OPTIONS.map((sort) => (
+                    <option value={sort.value} selected={filters.sort === sort.value}>
+                      {sort.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div class="filter-submit">
+                <button class="button" type="submit">
+                  Filtrer
+                </button>
+              </div>
+            </div>
+          </form>
+        </details>
+        <div class="browse-main">
+          <p class="result-count">
+            {listings.total} annonce{listings.total === 1 ? "" : "s"}
           </p>
-        </div>
-      ) : (
-        <div class="listing-grid">
-          {listings.data.map((listing) => (
-            <ListingCard listing={listing} />
-          ))}
-        </div>
-      )}
 
-      {previousHref === null && nextHref === null ? null : (
-        <PaginationLinks
-          label="Pagination des annonces"
-          previousHref={previousHref}
-          nextHref={nextHref}
-          previousText="Page précédente"
-          nextText="Page suivante"
-        />
-      )}
+          {listings.data.length === 0 ? (
+            <div class="card empty-state">
+              <p>Aucune annonce ne correspond à votre recherche.</p>
+              <p>
+                <a href="/annonces">Réinitialiser les filtres</a>
+              </p>
+            </div>
+          ) : (
+            <div class="listing-grid">
+              {listings.data.map((listing) => (
+                <ListingCard listing={listing} />
+              ))}
+            </div>
+          )}
+
+          {previousHref === null && nextHref === null ? null : (
+            <PaginationLinks
+              label="Pagination des annonces"
+              previousHref={previousHref}
+              nextHref={nextHref}
+              previousText="Page précédente"
+              nextText="Page suivante"
+            />
+          )}
+        </div>
+      </div>
     </Layout>
   );
 }

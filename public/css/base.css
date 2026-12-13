@@ -1556,6 +1556,64 @@ input[type="checkbox"] {
   background: linear-gradient(120deg, var(--surface), var(--surface-tint));
 }
 
+.browse-layout {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+}
+
+.filter-drawer {
+  margin: 0;
+}
+
+.filter-toggle {
+  margin-bottom: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.filter-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.filter-drawer form {
+  display: block;
+}
+
+.filter-drawer:not([open]) form {
+  display: none;
+}
+
+.browse-layout .filter-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.listing-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (min-width: 900px) {
+  .browse-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .filter-drawer {
+    position: sticky;
+    top: 96px;
+  }
+
+  .filter-toggle {
+    display: none;
+  }
+
+  .filter-drawer:not([open]) form {
+    display: block;
+  }
+}
+
 @media (min-width: 768px) {
   .steps-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

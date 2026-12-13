@@ -500,10 +500,11 @@
   Test gate: Playwright tests for search, category links, featured cards, demo panel, and mobile layout.
   Evidence: Night hero adapted from `frontend_ex` (eyebrow, Cinzel title with Cormorant gold italic accent "Négociez comme au souk, réglez comme en palais", hero search `GET /annonces?q=`, Explorer/Vendre CTAs, glass trust chips with inline SVG icons, staggered arch photo collage from real listing photos, rosette-tile texture, fade-up entrance disabled under reduced motion) and a **real** stats strip (active listings/sellers/orders from `AdminDashboardService.getStats()` — no invented figures). Category arch tiles (8 real categories with live ACTIVE counts + representative listing photo per category via one grouped SQL query in the home handler, linking to `/annonces?category=<slug>`), featured rail ("À la une": price-drop-enabled listings, fallback newest), the pinned recent grid kept verbatim, dark escrow-journey section (4 medallion steps with accurate fee/sequestre/dispute copy), seller CTA band, and the demo panel retained. Public-listings + demo E2E (27 tests) green. Manager signed 2026-12-13.
 
-- [ ] **M8-05 — Browse and search page**
+- [x] **M8-05 — Browse and search page**
   Owner: Frontend · Depends: M8-03, M4-03
   Acceptance: Filter sidebar, listing grid, sort, pagination, result count, empty state, and mobile filter drawer. URL reflects filters.
   Test gate: Playwright tests for filters, sort, pagination, empty state, and back/forward navigation.
+  Evidence: Browse restructured into a two-column layout — sticky filter sidebar ≥900px (`Filtres et recherche` toggle hidden, form always shown), toggleable no-JS `<details>` filter drawer below (SSR-open so the pinned mobile filter flows still work, closable by the user) — with every pinned label/option/param, the `Filtrer` submit, result count, empty state with reset link, and numbered pagination preserved verbatim (native GET form, browser history intact). Listing cards gained the gold "Baisse de prix" badge for price-drop listings (frontend_ex card anatomy). Public-listings E2E (14 tests incl. browse pins/history/overflow) green. Manager signed 2026-12-13.
 
 - [ ] **M8-06 — Listing detail page**
   Owner: Frontend · Depends: M8-03, M4-03, M4-04
