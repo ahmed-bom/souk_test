@@ -542,10 +542,11 @@
   Test gate: Tester signs off the visual matrix; accessibility violations are fixed or documented with a concrete fix task.
   Evidence: New `tests/e2e/accessibility.spec.ts` (2 tests × desktop/mobile) green. Axe (`@axe-core/playwright`) reports **zero serious/critical violations** on home, browse, listing detail, login, wallet, offers, orders, and admin — no fixes were needed. The visual-matrix test attaches full-page screenshots at 390/768/1440 for all eight pages (anonymous, buyer, and admin contexts) and asserts no horizontal overflow and no console/network errors at every width. One documented tool artifact: axe injects inline styles during analysis, which the strict CSP logs; that single message class is filtered in the axe test only (this axe version has no `disableStyles`), while every other console error still fails. Tester signed 2026-12-13.
 
-- [ ] **M8-12 — M8 gate**
+- [x] **M8-12 — M8 gate**
   Owner: Manager · Depends: M8-01 through M8-11
   Acceptance: Public UI is complete, French, responsive, accessible, and consistent.
   Test gate: `make check`; manager review; commit `feat: add design system and public UI`; tag `v0.8.0`.
+  Evidence: Per-task commits land M8-01…M8-11 individually (tokens/fonts → components → layout → home → browse → detail → seller profile → auth/KYC → legal → client JS → a11y/visual matrix); this gate commit records the `PLAN.md` §11.2 adoption note (warm-night palette, self-hosted Cinzel/Cormorant/Inter, reduced-motion-gated rich motion) and is tagged `v0.8.0`. One test-locator fix landed at the gate: the admin users spec now scopes its "Rechercher" button to its own form (the M8-03 header search button is the first match page-wide) — same assertions, correctly targeted. `make check` green (87 Vitest files / 1771 tests; 240 Playwright); coverage exits 0 (global 97.29/94.76/99.79/97.38 — unchanged, CSS/views/JS are outside the thresholds' denominator). Manager signed 2026-12-13. Known follow-ups recorded, not hidden: page logout action (CSRF threading through `Layout`), M9 page flows now re-verify on the new design.
 
 ---
 

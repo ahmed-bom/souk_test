@@ -1036,6 +1036,7 @@ The design-taste-frontend skill is not used in this build. The tokens, component
 - Body: 16 px / 1.6. Small: 14 px. Heading scale: 20, 24, 32, 40, 56.
 - Focus ring: 2 px primary outline with 2 px offset.
 - Motion: 150–200 ms ease; respect `prefers-reduced-motion`.
+- M8 adoption (user-approved, from the `frontend_ex` palais reference): warm-night palette (`#171614`/`#1F1C18`, ink `#F7EFE2`) and cobalt/turquoise/emerald/gold-strong extensions in `tokens.css`; self-hosted Cinzel + Cormorant Garamond + Inter (OFL, `public/fonts/`) — still **no external font requests**; richer motion (hero entrance, frieze drift, hover lifts) strictly disabled under `prefers-reduced-motion`. Tokens live in `public/css/tokens.css`, imported by `base.css`.
 
 ### 11.3 Page map
 

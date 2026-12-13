@@ -354,7 +354,11 @@ test("users list filters by search, paginates, and shows the French empty state"
   await expect(kycSelect.locator("option").filter({ hasText: /^tous$/i })).toHaveCount(1);
 
   await search.fill(E2E_ADMIN_EMAIL);
-  const searchButton = page.getByRole("button", { name: /rechercher/i }).first();
+  const searchButton = page
+    .locator("form")
+    .filter({ has: search })
+    .getByRole("button", { name: /rechercher/i })
+    .first();
   if ((await searchButton.count()) > 0) {
     await searchButton.click();
   } else {
