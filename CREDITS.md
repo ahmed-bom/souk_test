@@ -48,6 +48,16 @@ Inline SVG icons are original to the project. No third-party icon set is bundled
 
 `A-Shop/` and `SMCshop/` remain in the parent directory as reference material. Souk does not copy their code, screenshots, or assets. Any product images reused from them would require a separate license review; the plan is to use new free-license photos instead.
 
+## Fonts
+
+Self-hosted latin subsets in `public/fonts/` (no external font requests), SIL Open Font License 1.1:
+
+- Cinzel 600/700 — display headings.
+- Cormorant Garamond italic 500/600 — accent text.
+- Inter 400/600/700 — body/UI text.
+
+Downloaded from Google Fonts (latin subset, woff2) during M8-01.
+
 ## Software licenses
 
 Third-party dependencies keep their own licenses. The dependency list is in `package.json` and `package-lock.json`. A dependency audit is part of `make audit` and M11.

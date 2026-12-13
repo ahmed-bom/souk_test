@@ -1,0 +1,122 @@
+/* Design tokens (PLAN.md section 11.2) plus the extended palais palette
+   adopted for M8 from the frontend_ex reference. Self-hosted fonts only:
+   no external font requests (CSP font-src 'self'). */
+
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/Cinzel-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/Cinzel-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/CormorantGaramond-500-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/CormorantGaramond-600-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/Inter-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/Inter-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/Inter-700.woff2") format("woff2");
+}
+
+:root {
+  --bg: #f7f1e8;
+  --surface: #ffffff;
+  --ink: #1e1b18;
+  --muted-ink: #6b6259;
+  --muted: #6b6259;
+  --border: #e6ddd2;
+  --border-strong: #4a4a4a;
+  --surface-tint: #f0f4f7;
+  --primary: #c25b3a;
+  --primary-dark: #9e452b;
+  --secondary: #6b7a4f;
+  --gold: #d9a441;
+  --gold-strong: #cfaf2e;
+  --gold-dark: #a08325;
+  --gold-hairline: #e6c572;
+  --danger: #b43b36;
+  --success: #3f7d5a;
+  --cobalt: #4a90e2;
+  --cobalt-dark: #357abd;
+  --cobalt-tint: #d6eaf8;
+  --turquoise: #6cbcb4;
+  --turquoise-tint: #d1f2eb;
+  --emerald: #7cb34a;
+  --emerald-dark: #5a9d3a;
+  --emerald-tint: #d6eaf2;
+  --night: #2c3e50;
+  --night-soft: #5d6d7e;
+  --night-muted: #95a5a6;
+  --ochre: #d4a843;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-full: 999px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Cinzel", Georgia, serif;
+  --font-accent: "Cormorant Garamond", Georgia, serif;
+  --font-body: 16px;
+  --font-small: 14px;
+  --font-h3: 20px;
+  --font-h2: 24px;
+  --font-h1-sm: 32px;
+  --font-h1: 40px;
+  --font-display-size: 56px;
+  --shadow: 0 8px 24px rgba(30, 27, 24, 0.06);
+  --shadow-lift: 0 12px 32px rgba(30, 27, 24, 0.12);
+  --shadow-overlay: 0 24px 48px rgba(30, 27, 24, 0.18);
+  --motion-fast: 150ms ease;
+  --motion-med: 200ms ease;
+}

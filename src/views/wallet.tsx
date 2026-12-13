@@ -5,7 +5,7 @@ import type {
   WalletTransaction,
   WalletTransactionPage,
 } from "../services/wallet.service.js";
-import { Alert } from "./components.js";
+import { Alert, Button, StatCard, TextField, Toast } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -74,7 +74,7 @@ export function WalletPage({
     <Layout title="Portefeuille" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Portefeuille</h1>
       <p class="lede">Suivez vos soldes de démonstration et convertissez vos MAD en AM.</p>
-      {successMessage === null ? null : <Alert kind="success">{successMessage}</Alert>}
+      {successMessage === null ? null : <Toast>{successMessage}</Toast>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
       <Alert kind="info">
         Toutes les sommes de ce portefeuille sont fictives. Aucun paiement réel n'est effectué.
@@ -83,22 +83,10 @@ export function WalletPage({
       <section class="wallet-section" aria-labelledby="wallet-balances-title">
         <h2 id="wallet-balances-title">Soldes</h2>
         <div class="wallet-stats">
-          <article class="stat-card">
-            <span class="stat-label">MAD disponible</span>
-            <p class="stat-value">{formatMad(fromMinor(summary.mad_available))}</p>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">AM disponible</span>
-            <p class="stat-value">{formatAm(fromMinor(summary.am_available))}</p>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">AM retenu</span>
-            <p class="stat-value">{formatAm(fromMinor(summary.am_held))}</p>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">AM en séquestre</span>
-            <p class="stat-value">{formatAm(fromMinor(summary.am_escrow))}</p>
-          </article>
+          <StatCard label="MAD disponible" value={formatMad(fromMinor(summary.mad_available))} />
+          <StatCard label="AM disponible" value={formatAm(fromMinor(summary.am_available))} />
+          <StatCard label="AM retenu" value={formatAm(fromMinor(summary.am_held))} />
+          <StatCard label="AM en séquestre" value={formatAm(fromMinor(summary.am_escrow))} />
         </div>
       </section>
 
@@ -165,26 +153,21 @@ function WalletTopUpForm({
       <form method="post" action="/portefeuille/recharger" class="stack">
         <input type="hidden" name="csrf_token" value={csrfToken} />
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-        <div class="field">
-          <label for="wallet-topup-amount">Montant (MAD)</label>
-          <input
-            id="wallet-topup-amount"
-            name="amount_mad"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            required
-          />
-        </div>
+        <TextField
+          id="wallet-topup-amount"
+          label="Montant (MAD)"
+          name="amount_mad"
+          inputMode="decimal"
+          autocomplete="off"
+          required
+        />
         <ul class="presets" aria-label="Montants suggérés">
           <li class="preset">100 MAD</li>
           <li class="preset">500 MAD</li>
           <li class="preset">1 000 MAD</li>
         </ul>
         <p class="fee-note">Aucun frais pour un rechargement de démonstration.</p>
-        <button class="button" type="submit">
-          Ajouter des MAD de démonstration
-        </button>
+        <Button>Ajouter des MAD de démonstration</Button>
       </form>
     </section>
   );
@@ -204,21 +187,16 @@ function WalletBuyForm({
       <form method="post" action="/portefeuille/acheter-am" class="stack">
         <input type="hidden" name="csrf_token" value={csrfToken} />
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-        <div class="field">
-          <label for="wallet-buy-amount">Montant (MAD)</label>
-          <input
-            id="wallet-buy-amount"
-            name="amount_mad"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            required
-          />
-        </div>
+        <TextField
+          id="wallet-buy-amount"
+          label="Montant (MAD)"
+          name="amount_mad"
+          inputMode="decimal"
+          autocomplete="off"
+          required
+        />
         <p class="fee-note">Frais de conversion : 1 AM.</p>
-        <button class="button" type="submit">
-          Acheter des AM
-        </button>
+        <Button>Acheter des AM</Button>
       </form>
     </section>
   );
@@ -238,21 +216,16 @@ function WalletSellForm({
       <form method="post" action="/portefeuille/vendre-am" class="stack">
         <input type="hidden" name="csrf_token" value={csrfToken} />
         <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-        <div class="field">
-          <label for="wallet-sell-amount">Montant (AM)</label>
-          <input
-            id="wallet-sell-amount"
-            name="amount_am"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            required
-          />
-        </div>
+        <TextField
+          id="wallet-sell-amount"
+          label="Montant (AM)"
+          name="amount_am"
+          inputMode="decimal"
+          autocomplete="off"
+          required
+        />
         <p class="fee-note">Frais de conversion : 1 AM.</p>
-        <button class="button" type="submit">
-          Vendre des AM
-        </button>
+        <Button>Vendre des AM</Button>
       </form>
     </section>
   );

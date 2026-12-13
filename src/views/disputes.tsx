@@ -2,7 +2,7 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { DisputeDto } from "../services/dispute.service.js";
 import type { OrderDetail } from "../services/order.service.js";
-import { Alert } from "./components.js";
+import { Alert, Badge } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -43,9 +43,9 @@ export function disputeStatusLabel(status: string): string {
 
 export function DisputeStatusBadge({ status }: { status: string }) {
   return (
-    <span class={`badge ${DISPUTE_STATUS_BADGE_CLASSES[status] ?? "badge-neutral"}`}>
+    <Badge tone={DISPUTE_STATUS_BADGE_CLASSES[status] ?? "badge-neutral"}>
       {disputeStatusLabel(status)}
-    </span>
+    </Badge>
   );
 }
 

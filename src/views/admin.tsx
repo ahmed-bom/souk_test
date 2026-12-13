@@ -13,7 +13,7 @@ import type { DisputeDto } from "../services/dispute.service.js";
 import type { KycSubmissionStatus, KycSubmissionView } from "../services/kyc.service.js";
 import type { ListingSummary } from "../services/listing.service.js";
 import type { OrderDetail, OrderListItem } from "../services/order.service.js";
-import { Alert, StatusBadge } from "./components.js";
+import { Alert, StatCard, StatusBadge } from "./components.js";
 import { DisputeStatusBadge, disputeReasonLabel, disputeStatusLabel } from "./disputes.js";
 import {
   formatDateTime,
@@ -298,10 +298,7 @@ export function AdminDashboardPage({ user, demoMode, demoNow, stats }: AdminDash
       <p class="lede">Vue d'ensemble de la plateforme et accès rapide aux sections.</p>
       <div class="wallet-stats">
         {cards.map((card) => (
-          <div class="stat-card">
-            <span class="stat-label">{card.label}</span>
-            <p class="stat-value">{card.value}</p>
-          </div>
+          <StatCard label={card.label} value={card.value} />
         ))}
       </div>
       <section class="card admin-links" aria-labelledby="admin-sections-title">
@@ -503,22 +500,19 @@ export function AdminUserDetailPage({
       <section class="card" aria-labelledby="admin-user-wallet-title">
         <h2 id="admin-user-wallet-title">Portefeuille</h2>
         <div class="wallet-stats">
-          <div class="stat-card">
-            <span class="stat-label">MAD disponible</span>
-            <p class="stat-value">{formatMinorAmount(detail.wallet.mad_available, "MAD")}</p>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">AM disponible</span>
-            <p class="stat-value">{formatMinorAmount(detail.wallet.am_available, "AM")}</p>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">AM retenu</span>
-            <p class="stat-value">{formatMinorAmount(detail.wallet.am_held, "AM")}</p>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">AM en séquestre</span>
-            <p class="stat-value">{formatMinorAmount(detail.wallet.am_escrow, "AM")}</p>
-          </div>
+          <StatCard
+            label="MAD disponible"
+            value={formatMinorAmount(detail.wallet.mad_available, "MAD")}
+          />
+          <StatCard
+            label="AM disponible"
+            value={formatMinorAmount(detail.wallet.am_available, "AM")}
+          />
+          <StatCard label="AM retenu" value={formatMinorAmount(detail.wallet.am_held, "AM")} />
+          <StatCard
+            label="AM en séquestre"
+            value={formatMinorAmount(detail.wallet.am_escrow, "AM")}
+          />
         </div>
       </section>
       <section class="card" aria-labelledby="admin-user-kyc-title">

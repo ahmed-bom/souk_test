@@ -1,5 +1,5 @@
 import type { AuthUser } from "../services/auth.service.js";
-import { Alert } from "./components.js";
+import { Alert, Button, TextField } from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
 import { Layout } from "./layout.js";
 
@@ -24,30 +24,24 @@ export function LoginPage({ user, demoMode, demoNow, csrfToken, email, error }: 
         {error === null ? null : <Alert kind="error">{error}</Alert>}
         <form method="post" action="/connexion" class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
-          <div class="field">
-            <label for="email">Adresse e-mail</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              value={email}
-              required
-            />
-          </div>
-          <div class="field">
-            <label for="password">Mot de passe</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-            />
-          </div>
-          <button class="button" type="submit">
-            Se connecter
-          </button>
+          <TextField
+            id="email"
+            label="Adresse e-mail"
+            name="email"
+            type="email"
+            autocomplete="email"
+            value={email}
+            required
+          />
+          <TextField
+            id="password"
+            label="Mot de passe"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+          <Button>Se connecter</Button>
         </form>
         <p class="muted">
           <a href="/mot-de-passe-oublie">Mot de passe oublié ?</a>
@@ -88,51 +82,37 @@ export function RegisterPage({
         {formError === null ? null : <Alert kind="error">{formError}</Alert>}
         <form method="post" action="/inscription" class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
-          <div class="field">
-            <label for="name">Nom</label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              autocomplete="name"
-              value={values.name}
-              required
-            />
-          </div>
-          <div class="field">
-            <label for="email">Adresse e-mail</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              value={values.email}
-              required
-            />
-          </div>
-          <div class="field">
-            <label for="password">Mot de passe</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              aria-invalid={passwordError === null ? undefined : "true"}
-              aria-describedby={passwordError === null ? undefined : "password-error"}
-              required
-            />
-            {passwordError === null ? null : (
-              <p id="password-error" class="field-error">
-                {passwordError}
-              </p>
-            )}
-          </div>
+          <TextField
+            id="name"
+            label="Nom"
+            name="name"
+            type="text"
+            autocomplete="name"
+            value={values.name}
+            required
+          />
+          <TextField
+            id="email"
+            label="Adresse e-mail"
+            name="email"
+            type="email"
+            autocomplete="email"
+            value={values.email}
+            required
+          />
+          <TextField
+            id="password"
+            label="Mot de passe"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            required
+            error={passwordError}
+          />
           <p class="help">
             Le mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.
           </p>
-          <button class="button" type="submit">
-            Créer un compte
-          </button>
+          <Button>Créer un compte</Button>
         </form>
         <p class="muted">
           Déjà un compte ? <a href="/connexion">Se connecter</a>

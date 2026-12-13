@@ -476,15 +476,17 @@
 
 ## M8 — Design system and public UI
 
-- [ ] **M8-01 — Design tokens and base CSS**
+- [x] **M8-01 — Design tokens and base CSS**
   Owner: Frontend · Depends: M0-02
   Acceptance: `tokens.css` and `base.css` implement the palette, type scale, spacing, radius, shadows, focus ring, reset, and responsive grid from `PLAN.md` §11. No external fonts.
   Test gate: Visual review at 390/768/1440; contrast check; no horizontal scroll.
+  Evidence: `public/css/tokens.css` (new) holds the PLAN §11.2 palette/type-spacing-radius/motion tokens plus the adopted palais extensions (cobalt/turquoise/emerald/night/gold variants), backward-compatible aliases (`--muted`, `--radius-sm/md/lg/pill`, `--shadow`) so every `var()` in `base.css` resolves, and self-hosted `@font-face` (Cinzel 600/700, Cormorant Garamond italic 500/600, Inter 400/600/700 latin woff2 in `public/fonts/`, OFL credited in `CREDITS.md`; no external requests, CSP `font-src 'self'` compliant). `base.css` now `@import`s tokens and uses `var(--font-sans)`/`var(--font-body)`; its earlier parse failure was broken `/* ... -->` comments, fixed. `frontend_ex/` gitignored (reference only; Biome uses the ignore file). Contrast (computed WCAG ratios): ink/bg 15.27, muted/bg 5.32, primary-dark/bg 5.60, white/primary-dark 6.29 — all AA; primary/white 4.33 is non-text (focus/large-scale) only. Existing 390 px no-overflow E2E passes; the 390/768/1440 screenshot matrix is M8-11. `make check` green (87 Vitest files / 1771 tests; 224 Playwright). Manager signed 2026-12-13.
 
-- [ ] **M8-02 — Component library**
+- [x] **M8-02 — Component library**
   Owner: Frontend · Depends: M8-01
   Acceptance: Buttons, fields, selects, text areas, file inputs, cards, listing cards, price blocks, badges, avatars, tabs, tables, pagination, modals, toasts, alerts, empty states, stat cards, order timelines, and KYC status panels. One implementation each.
   Test gate: Component page or seeded pages render all states; keyboard and focus tests; axe checks.
+  Evidence: `src/views/components.tsx` is now the single TSX library — `Badge` (the four former badge implementations in `components.tsx`/`offers.tsx`/`orders.tsx`/`disputes.tsx` delegate to it with identical classes/labels), `Button` (primary/secondary/danger/compact), `TextField` (label + input + `aria-describedby` field error, migrated login/register/wallet forms), `StatCard` (wallet + admin dashboard/user-detail), `EmptyState` (notifications), `Avatar` (deterministic initials, listing seller card), `PaginationLinks` (browse + notifications, identical French labels), `Toast` (wallet success flash, role=status), existing `Alert`/`StatusBadge`. Cards, listing cards, price blocks, tables, tabs/filter pills, order timelines, and KYC status panels keep their single existing `base.css` styles (M2–M4); new CSS adds `.avatar`/`.seller-identity`, `.toast`, and native `dialog`/`::backdrop` primitives (dialog focus-trap JS is M8-10). Seeded pages render all states via the existing suites: targeted E2E (wallet/auth/registration/notifications/listings/admin, 90 tests) green, keyboard flows exercised by the form specs, global `:focus-visible` ring retained; axe matrix is M8-11. `make check` green (87 Vitest files / 1771 tests; 224 Playwright). Manager signed 2026-12-13.
 
 - [ ] **M8-03 — Layout, header, footer, and demo banner**
   Owner: Frontend · Depends: M8-02

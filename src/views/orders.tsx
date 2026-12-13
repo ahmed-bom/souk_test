@@ -2,7 +2,7 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { OrderStatusLabel } from "../domain/order.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { OrderDetail, OrderListItem } from "../services/order.service.js";
-import { Alert } from "./components.js";
+import { Alert, Badge } from "./components.js";
 import { DisputeStatusBadge, disputeReasonLabel, formatRating } from "./disputes.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
@@ -54,9 +54,7 @@ function timelineLabel(type: string): string {
 }
 
 export function OrderStatusBadge({ status }: { status: OrderStatusLabel }) {
-  return (
-    <span class={`badge ${ORDER_STATUS_BADGE_CLASSES[status]}`}>{ORDER_STATUS_LABELS[status]}</span>
-  );
+  return <Badge tone={ORDER_STATUS_BADGE_CLASSES[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
 }
 
 type OrderListPageProps = CommonPageProps & {

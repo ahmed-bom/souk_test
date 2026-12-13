@@ -4,7 +4,7 @@ import type { OfferStatusLabel } from "../domain/offer.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { ListingDetail } from "../services/listing.service.js";
 import type { OfferDetail, OfferListItem } from "../services/offer.service.js";
-import { Alert } from "./components.js";
+import { Alert, Badge } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -35,9 +35,7 @@ const OFFER_STATUS_BADGE_CLASSES: Record<OfferStatusLabel, string> = {
 };
 
 export function OfferStatusBadge({ status }: { status: OfferStatusLabel }) {
-  return (
-    <span class={`badge ${OFFER_STATUS_BADGE_CLASSES[status]}`}>{OFFER_STATUS_LABELS[status]}</span>
-  );
+  return <Badge tone={OFFER_STATUS_BADGE_CLASSES[status]}>{OFFER_STATUS_LABELS[status]}</Badge>;
 }
 
 export function OfferKycNoticePage({

@@ -7,7 +7,7 @@ import type {
   ListingListPage,
   ListingSummary,
 } from "../services/listing.service.js";
-import { Alert } from "./components.js";
+import { Alert, Avatar, PaginationLinks } from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
 import { formatDate, listingConditionLabel } from "./format.js";
 import { Layout } from "./layout.js";
@@ -249,22 +249,13 @@ export function BrowsePage({
       )}
 
       {previousHref === null && nextHref === null ? null : (
-        <nav class="pagination" aria-label="Pagination des annonces">
-          {previousHref === null ? (
-            <span />
-          ) : (
-            <a class="button button-secondary" href={previousHref} rel="prev">
-              Page précédente
-            </a>
-          )}
-          {nextHref === null ? (
-            <span />
-          ) : (
-            <a class="button button-secondary" href={nextHref} rel="next">
-              Page suivante
-            </a>
-          )}
-        </nav>
+        <PaginationLinks
+          label="Pagination des annonces"
+          previousHref={previousHref}
+          nextHref={nextHref}
+          previousText="Page précédente"
+          nextText="Page suivante"
+        />
       )}
     </Layout>
   );
@@ -381,7 +372,10 @@ export function ListingDetailPage({
 
           <section class="seller-card" aria-labelledby="listing-seller-title">
             <h2 id="listing-seller-title">Vendeur</h2>
-            <p class="seller-name">{listing.seller.name}</p>
+            <div class="seller-identity">
+              <Avatar name={listing.seller.name} />
+              <p class="seller-name">{listing.seller.name}</p>
+            </div>
             <p class="muted">Membre depuis le {formatDate(listing.seller.member_since)}</p>
             <p class="seller-rating">
               {sellerRatingLabel(listing.seller.rating, listing.seller.review_count)}

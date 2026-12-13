@@ -1,5 +1,6 @@
 import type { AuthUser } from "../services/auth.service.js";
 import type { NotificationDto } from "../services/notification.service.js";
+import { Badge, Button, EmptyState, PaginationLinks } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -42,16 +43,14 @@ export function NotificationsPage({
         {hasUnread ? (
           <form method="post" action="/notifications/tout-lire">
             <input type="hidden" name="csrf_token" value={csrfToken} />
-            <button class="button" type="submit">
-              Tout marquer comme lues
-            </button>
+            <Button>Tout marquer comme lues</Button>
           </form>
         ) : null}
       </div>
       {rows.length === 0 ? (
-        <div class="card empty-state">
-          <p>{unreadOnly ? "Aucune notification non lue." : "Aucune notification."}</p>
-        </div>
+        <EmptyState>
+          {unreadOnly ? "Aucune notification non lue." : "Aucune notification."}
+        </EmptyState>
       ) : (
         <ul class="offer-list">
           {rows.map((row) => {
@@ -60,7 +59,7 @@ export function NotificationsPage({
               <li class="offer-card">
                 <div class="offer-card-header">
                   <h2 class="offer-card-title">{row.title}</h2>
-                  {unread ? <span class="badge badge-pending">Non lue</span> : null}
+                  {unread ? <Badge tone="badge-pending">Non lue</Badge> : null}
                 </div>
                 <p>{row.body}</p>
                 <p class="offer-card-meta">
@@ -77,9 +76,9 @@ export function NotificationsPage({
                     <form method="post" action={`/notifications/${row.id}/lire`}>
                       <input type="hidden" name="csrf_token" value={csrfToken} />
                       {unreadOnly ? <input type="hidden" name="unread" value="true" /> : null}
-                      <button class="button button-secondary button-compact" type="submit">
+                      <Button variant="secondary" compact>
                         Marquer comme lue
-                      </button>
+                      </Button>
                     </form>
                   </div>
                 ) : null}
@@ -89,22 +88,13 @@ export function NotificationsPage({
         </ul>
       )}
       {previousHref === null && nextHref === null ? null : (
-        <nav class="pagination" aria-label="Pagination des notifications">
-          {previousHref === null ? (
-            <span />
-          ) : (
-            <a class="button button-secondary" href={previousHref} rel="prev">
-              Précédent
-            </a>
-          )}
-          {nextHref === null ? (
-            <span />
-          ) : (
-            <a class="button button-secondary" href={nextHref} rel="next">
-              Suivant
-            </a>
-          )}
-        </nav>
+        <PaginationLinks
+          label="Pagination des notifications"
+          previousHref={previousHref}
+          nextHref={nextHref}
+          previousText="Précédent"
+          nextText="Suivant"
+        />
       )}
     </Layout>
   );
