@@ -4,6 +4,7 @@ import type { DbClient } from "../../db/client.js";
 import { isAppError } from "../../domain/errors.js";
 import { parseAmount } from "../../domain/money.js";
 import type { Clock } from "../../lib/clock.js";
+import { createAdminDashboardService } from "../../services/admin-dashboard.service.js";
 import { createCategoryService } from "../../services/category.service.js";
 import {
   createListingService,
@@ -94,6 +95,20 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
   const categories = createCategoryService(client);
 
   app.get("/", (c) => {
+    const stats = createAdminDashboardService(client).getStats();
+    const categoryTiles = client.sqlite
+      .prepare(
+        `SELECT c.slug AS slug, c.name_fr AS name_fr, COUNT(l.id) AS n,
+           (SELECT li.path FROM listings l2
+            JOIN listing_images li ON li.listing_id = l2.id
+            WHERE l2.category_id = c.id AND l2.status = 'ACTIVE'
+            ORDER BY l2.created_at DESC, li.sort_order ASC LIMIT 1) AS img
+         FROM categories c
+         LEFT JOIN listings l ON l.category_id = c.id AND l.status = 'ACTIVE'
+         GROUP BY c.id
+         ORDER BY c.sort_order ASC`,
+      )
+      .all() as { slug: string; name_fr: string; n: number; img: string | null }[];
     return c.html(
       <HomePage
         user={c.get("user")}
@@ -101,6 +116,17 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
         demoNow={clock.now()}
         csrfToken={formToken(c)}
         listings={listings.search({ sort: "newest", page: 1, limit: HOME_PAGE_SIZE })}
+        stats={{
+          activeListings: stats.active_listings,
+          sellers: stats.sellers,
+          orders: stats.orders,
+        }}
+        categoryTiles={categoryTiles.map((row) => ({
+          slug: row.slug,
+          name: row.name_fr,
+          count: row.n,
+          imageUrl: row.img,
+        }))}
       />,
     );
   });

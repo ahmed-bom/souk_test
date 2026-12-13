@@ -82,32 +82,190 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
   );
 }
 
+export type HomeStats = {
+  activeListings: number;
+  sellers: number;
+  orders: number;
+};
+
+export type HomeCategoryTile = {
+  slug: string;
+  name: string;
+  count: number;
+  imageUrl: string | null;
+};
+
+const JOURNEY_STEPS = [
+  {
+    title: "Faites une offre",
+    text: "Proposez votre prix : le montant et la livraison sont bloqués en séquestre, plus 2 AM de frais de service.",
+  },
+  {
+    title: "Le vendeur répond",
+    text: "Il accepte, refuse ou fait une contre-offre sous 24 h. Sans réponse, vos frais vous sont intégralement reversés.",
+  },
+  {
+    title: "Expédition suivie",
+    text: "Le vendeur expédie avec un numéro de suivi pendant que le paiement reste en séquestre.",
+  },
+  {
+    title: "Livraison confirmée",
+    text: "Après la fenêtre de litige de 7 jours, le vendeur est payé. En cas de litige, un administrateur tranche.",
+  },
+] as const;
+
 export function HomePage({
   user,
   demoMode,
   demoNow,
   listings,
   csrfToken,
-}: PageShellProps & { listings: ListingListPage; csrfToken?: string }) {
+  stats,
+  categoryTiles,
+}: PageShellProps & {
+  listings: ListingListPage;
+  csrfToken?: string;
+  stats: HomeStats;
+  categoryTiles: HomeCategoryTile[];
+}) {
+  const featured = listings.data.filter((listing) => listing.price_drop_enabled).slice(0, 4);
+  const featuredListings = featured.length > 0 ? featured : listings.data.slice(0, 4);
+  const heroImages = listings.data.filter((listing) => listing.image !== null).slice(0, 2);
   return (
     <Layout title="Accueil" user={user} demoMode={demoMode} demoNow={demoNow}>
-      <section class="hero">
-        <h1>Le marché marocain de seconde main</h1>
-        <p class="lede">
-          Découvrez des objets d'occasion vérifiés, négociez avec des vendeurs locaux et achetez en
-          toute confiance.
-        </p>
-        <div class="actions">
-          <a class="button" href="/annonces">
-            Explorer les annonces
-          </a>
-          <a class="button button-secondary" href="/vendre">
-            Vendre un objet
-          </a>
+      <section class="night hero-night">
+        <div class="hero-grid">
+          <div>
+            <p class="eyebrow">Marché marocain, offres négociées</p>
+            <h1 class="hero-title">
+              Négociez comme au souk, réglez comme en <span class="gold-accent">palais</span>
+            </h1>
+            <p class="hero-lede">
+              Des objets d'occasion vérifiés, des offres transparentes et un paiement séquestré
+              jusqu'à la livraison confirmée.
+            </p>
+            <form class="hero-search" method="get" action="/annonces">
+              <label class="visually-hidden" for="hero-q">
+                Que recherchez-vous ?
+              </label>
+              <input
+                id="hero-q"
+                name="q"
+                type="search"
+                placeholder="Que recherchez-vous ?"
+                autocomplete="off"
+              />
+              <button class="button" type="submit">
+                Lancer la recherche
+              </button>
+            </form>
+            <div class="actions hero-actions">
+              <a class="button" href="/annonces">
+                Explorer les annonces
+              </a>
+              <a class="button button-secondary" href="/vendre">
+                Vendre un objet
+              </a>
+            </div>
+            <ul class="trust-chips">
+              <li class="trust-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M12 2l8 3v6c0 5-3.5 8.6-8 11-4.5-2.4-8-6-8-11V5l8-3z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                </svg>
+                Paiement séquestré
+              </li>
+              <li class="trust-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <path
+                    d="M8.5 12.5l2.5 2.5 4.5-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                </svg>
+                Vendeurs vérifiés
+              </li>
+              <li class="trust-chip">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="M12 3v18M7 7.5c0-1.7 2.2-2.5 5-2.5s5 1.3 5 3c0 4-10 2.5-10 6.5 0 1.7 2.2 2.5 5 2.5s5-.8 5-2.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                </svg>
+                Frais transparents : 2 AM
+              </li>
+            </ul>
+          </div>
+          <div class="hero-arches" aria-hidden="true">
+            {heroImages.map((listing) => (
+              <img class="arch-img" src={listing.image?.url} alt={listing.title} loading="lazy" />
+            ))}
+          </div>
+        </div>
+        <div class="stats-strip">
+          <div>
+            <p class="stat-num">{stats.activeListings}</p>
+            <p class="stat-cap">annonces actives</p>
+          </div>
+          <div>
+            <p class="stat-num">{stats.sellers}</p>
+            <p class="stat-cap">vendeurs</p>
+          </div>
+          <div>
+            <p class="stat-num">{stats.orders}</p>
+            <p class="stat-cap">commandes</p>
+          </div>
         </div>
       </section>
 
-      <section class="listing-section" aria-labelledby="recent-listings-title">
+      {categoryTiles.length === 0 ? null : (
+        <section class="home-section" aria-labelledby="home-categories-title">
+          <h2 id="home-categories-title">Catégories</h2>
+          <div class="cat-grid">
+            {categoryTiles.map((tile) => (
+              <a class="cat-tile" href={`/annonces?category=${encodeURIComponent(tile.slug)}`}>
+                {tile.imageUrl === null ? (
+                  <span class="cat-tile-img cat-tile-placeholder" aria-hidden="true" />
+                ) : (
+                  <img class="cat-tile-img" src={tile.imageUrl} alt="" loading="lazy" />
+                )}
+                <span class="cat-tile-name">{tile.name}</span>
+                <span class="cat-tile-count">
+                  {tile.count === 1 ? "1 annonce" : `${tile.count} annonces`}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {featuredListings.length === 0 ? null : (
+        <section class="listing-section home-section" aria-labelledby="featured-listings-title">
+          <h2 id="featured-listings-title">À la une</h2>
+          <div class="listing-grid">
+            {featuredListings.map((listing) => (
+              <ListingCard listing={listing} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section class="listing-section home-section" aria-labelledby="recent-listings-title">
         <h2 id="recent-listings-title">Annonces récentes</h2>
         {listings.data.length === 0 ? (
           <div class="card empty-state">
@@ -123,6 +281,36 @@ export function HomePage({
         <p class="listing-more">
           <a href="/annonces">Voir toutes les annonces</a>
         </p>
+      </section>
+
+      <section class="journey home-section" aria-labelledby="journey-title">
+        <p class="eyebrow">Séquestre Souk</p>
+        <h2 id="journey-title">Comment ça marche</h2>
+        <ol class="steps-grid">
+          {JOURNEY_STEPS.map((step, index) => (
+            <li class="step">
+              <span class="medallion" aria-hidden="true">
+                {index + 1}
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="seller-cta home-section" aria-labelledby="seller-cta-title">
+        <div>
+          <h2 id="seller-cta-title">Vendez ce que vous n'utilisez plus</h2>
+          <p>
+            Publiez votre annonce en quelques minutes après la vérification d'identité. Frais de
+            publication : 2 AM, déduits une seule fois. Vous gardez le contrôle : acceptez, refusez
+            ou contre-proposez chaque offre.
+          </p>
+        </div>
+        <a class="button" href="/vendre">
+          Publier une annonce
+        </a>
       </section>
       {demoMode && csrfToken !== undefined ? <DemoAccountsPanel csrfToken={csrfToken} /> : null}
     </Layout>
