@@ -9,7 +9,7 @@ import type {
 } from "../services/listing.service.js";
 import { Alert, Avatar, PaginationLinks } from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
-import { formatDate, listingConditionLabel } from "./format.js";
+import { formatDate, formatDateTime, listingConditionLabel } from "./format.js";
 import { Layout } from "./layout.js";
 
 export type BrowseFilters = {
@@ -487,18 +487,33 @@ export function ListingDetailPage({
         <span>{listing.title}</span>
       </nav>
       <h1>{listing.title}</h1>
+      {hasPriceDrop ? (
+        <p class="detail-badges">
+          <span class="badge badge-pending">Baisse de prix</span>
+        </p>
+      ) : null}
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
 
       <div class="listing-detail">
         <div class="listing-media">
+          <figure class="gallery-main" id="vue-1">
+            {listing.images.length === 0 ? null : (
+              <img src={listing.images[0]?.url} alt={`${listing.title} — vue 1`} loading="eager" />
+            )}
+          </figure>
+          {listing.images.length > 1 ? (
+            <div class="gallery-thumbs">
+              {listing.images.map((image, index) => (
+                <a class="gallery-thumb" href={`#vue-${index + 1}`}>
+                  <img src={image.url} alt={`${listing.title} — vue ${index + 1}`} loading="lazy" />
+                </a>
+              ))}
+            </div>
+          ) : null}
           <div class="listing-gallery">
-            {listing.images.map((image, index) => (
-              <figure class="gallery-item">
-                <img
-                  src={image.url}
-                  alt={`${listing.title} — vue ${index + 1}`}
-                  loading={index === 0 ? "eager" : "lazy"}
-                />
+            {listing.images.slice(1).map((image, index) => (
+              <figure class="gallery-item" id={`vue-${index + 2}`}>
+                <img src={image.url} alt={`${listing.title} — vue ${index + 2}`} loading="lazy" />
               </figure>
             ))}
           </div>
@@ -512,10 +527,17 @@ export function ListingDetailPage({
           <section class="price-block">
             <p class="price-ask">{formatAm(fromMinor(listing.ask_am))}</p>
             {hasPriceDrop ? (
-              <p class="price-drop">
-                Prix en baisse : la demande a diminué de{" "}
-                {formatAm(fromMinor(listing.price_drop_count * MINOR_PER_AM))}.
-              </p>
+              <>
+                <p class="price-drop">
+                  Prix en baisse : la demande a diminué de{" "}
+                  {formatAm(fromMinor(listing.price_drop_count * MINOR_PER_AM))}.
+                </p>
+                <p class="price-history">
+                  Prix initial : <s>{formatAm(fromMinor(listing.initial_ask_am))}</s> →{" "}
+                  {formatAm(fromMinor(listing.ask_am))} après {listing.price_drop_count} baisse
+                  {listing.price_drop_count === 1 ? "" : "s"} de 1 AM.
+                </p>
+              </>
             ) : null}
             <dl class="price-list">
               <div class="price-row">
@@ -549,6 +571,12 @@ export function ListingDetailPage({
             </dl>
 
             {isActive ? (
+              <p class="listing-expiry" data-countdown={new Date(listing.expires_at).toISOString()}>
+                Expire le {formatDateTime(listing.expires_at)}
+              </p>
+            ) : null}
+
+            {isActive ? (
               <div class="offer-actions">
                 {offersDisabled ? (
                   <p class="offer-notice">
@@ -576,6 +604,12 @@ export function ListingDetailPage({
               <p class="seller-name">{listing.seller.name}</p>
             </div>
             <p class="muted">Membre depuis le {formatDate(listing.seller.member_since)}</p>
+            {listing.seller.rating === null ? null : (
+              <p class="seller-stars" aria-hidden="true">
+                {"★".repeat(Math.round(listing.seller.rating))}
+                {"☆".repeat(5 - Math.round(listing.seller.rating))}
+              </p>
+            )}
             <p class="seller-rating">
               {sellerRatingLabel(listing.seller.rating, listing.seller.review_count)}
             </p>

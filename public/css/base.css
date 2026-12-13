@@ -939,6 +939,60 @@ tbody tr:last-child td {
   object-fit: cover;
 }
 
+.detail-badges {
+  margin: 0 0 16px;
+}
+
+.gallery-main {
+  margin: 0 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.gallery-main img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.gallery-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.gallery-thumb img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.price-history {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.listing-expiry {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.seller-stars {
+  margin: 4px 0 0;
+  color: var(--gold-dark);
+  letter-spacing: 2px;
+}
+
 .listing-description {
   overflow-wrap: anywhere;
   white-space: pre-line;

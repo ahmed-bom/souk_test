@@ -506,10 +506,11 @@
   Test gate: Playwright tests for filters, sort, pagination, empty state, and back/forward navigation.
   Evidence: Browse restructured into a two-column layout — sticky filter sidebar ≥900px (`Filtres et recherche` toggle hidden, form always shown), toggleable no-JS `<details>` filter drawer below (SSR-open so the pinned mobile filter flows still work, closable by the user) — with every pinned label/option/param, the `Filtrer` submit, result count, empty state with reset link, and numbered pagination preserved verbatim (native GET form, browser history intact). Listing cards gained the gold "Baisse de prix" badge for price-drop listings (frontend_ex card anatomy). Public-listings E2E (14 tests incl. browse pins/history/overflow) green. Manager signed 2026-12-13.
 
-- [ ] **M8-06 — Listing detail page**
+- [x] **M8-06 — Listing detail page**
   Owner: Frontend · Depends: M8-03, M4-03, M4-04
   Acceptance: Gallery, title, price, minimum, shipping, condition, city, seller card, rating, offer count, price-drop history, offer form entry, Buy Now entry, and KYC/auth gates.
   Test gate: Playwright tests for gallery, offer and Buy Now entry, gates, and mobile layout.
+  Evidence: Detail page upgraded from `frontend_ex` anatomy — main gallery viewer (first photo large) with no-JS thumbnail anchors (`#vue-N` targets, all images/alts preserved), gold "Baisse de prix" badge under the title, derived price-drop history line ("Prix initial : ~~X~~ → Y après N baisses de 1 AM" from `initial_ask_am`/`price_drop_count`, no invented history table), expiry line with `data-countdown` hook for M8-10, and decorative gold rating stars beside the pinned rating text. Every pinned label/price/offer-count/seller/gallery assertion and the anonymous offer/Buy-Now entry hrefs are unchanged; public-listings E2E (14 tests) green. Manager signed 2026-12-13.
 
 - [ ] **M8-07 — Seller public profile**
   Owner: Frontend · Depends: M8-03, M4-03
