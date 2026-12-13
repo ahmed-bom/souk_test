@@ -29,6 +29,7 @@ import { registerDemoPages } from "./http/pages/demo.pages.js";
 import { registerDisputePages } from "./http/pages/disputes.pages.js";
 import { registerKycPages } from "./http/pages/kyc.pages.js";
 import { registerListingPages } from "./http/pages/listings.pages.js";
+import { registerNotificationsPages } from "./http/pages/notifications.pages.js";
 import { registerOfferPages } from "./http/pages/offers.pages.js";
 import { registerOrderPages } from "./http/pages/orders.pages.js";
 import { registerSellerPages } from "./http/pages/seller.pages.js";
@@ -171,6 +172,7 @@ export function createApp(options: CreateAppOptions): Hono {
   registerAdminPages(app, { config, kyc, client, clock, crypto });
   registerDemoPages(app, { config, client, clock, crypto, auth, emailTokens, rateLimiter });
   registerWalletPages(app, { config, wallet, rateLimiter, client, clock });
+  registerNotificationsPages(app, { config, client, clock });
 
   app.use(
     "/assets/*",

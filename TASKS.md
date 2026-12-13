@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M6 complete, M7 in progress (M7-00 through M7-05 done)
+**Status:** Approved 2026-12-02; M0–M7 complete, M8 next
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -460,10 +460,17 @@
   Test gate: Playwright tests for each admin page, reset, time travel, one-click login, and mobile layout.
   Evidence: all admin sections now render server-side in French behind the admin guard (dashboard stats + quick links, users list/search/filters + detail with wallet/KYC/listings/offers/orders/audit and suspend/réactiver forms, categories CRUD, annonces list + retirer, commandes list/detail + annuler, litiges list linking to the existing resolution pages, registre accounts/transactions/detail with the balanced indicator, emails outbox with token links, audit filters, and the demo controls page with 1h/1d/7d/reset-clock/reset forms); the layout banner shows the simulated date-time on every page and the logged-in user's name in the header, and the home/login one-click panel (8 accounts, no-JS forms → `POST /demo/login/:accountKey`, 303 `/`, suspended → `/connexion` flash) renders only in demo mode. Prep fix landed here too: `GET /api/v1/admin/listings` (all-status paginated, public DTO) was documented but unimplemented — added via `listing.service.listForAdmin` + route with its own 21 integration/security tests, correcting the M7-03 evidence overstatement. E2E safety on the shared server: mutations target throwaway per-project entities, demo reset is never clicked in Playwright (API-covered in M7-05), and the clock test advances +1h then restores. Tester fixed one row-scoped locator bug in her spec (ancestor-form formulation), after which Frontend removed the nested-table markup it had required; `raw()` is confined to three constant French button labels. `make check` green (85 Vitest files / 1755 tests; 214 Playwright); coverage exits 0 (global 97.29/94.76/99.79/97.38). Tester + Manager signed 2026-12-12.
 
-- [ ] **M7-09 — M7 test suite and gate**
-  Owner: Tester · Depends: M7-01 through M7-08
+- [x] **M7-09 — M7 test suite and gate**
+  Owner: Tester · Depends: M7-01 through M7-08, M7-10
   Acceptance: Notifications, admin, demo controls, reset, time travel, and demo-mode security tests pass.
   Test gate: `make check`; manager review; commit `feat: add notifications, admin, and demo controls`; tag `v0.7.0`.
+  Evidence: milestone audit found every M7-01..08 acceptance clause tested (table in the gate report matches the per-task evidence), the demo-mode leakage matrix complete (reset/time/demo-login/panel/banner/`/admin/demo`/page POSTs all 404-or-absent when off), a security file per new endpoint, and configs byte-identical to v0.6.0. Closed two residual gaps with new tests only: demo-off banner absence on authenticated pages + demo page POST routes unregistered when off (`demo-pages.test.ts` +2) and the admin detail-route authz matrix (`admin-pages-authz.test.ts`, 4 tests). Mutation spot-checks bit (removing the mirrored outbox insert fails 46 notification tests; removing the demo-mode guard fails exactly the 3 demo-off tests). One finding — no `/notifications` page despite PLAN §11.3 — was assigned as M7-10 and closed before tagging. `make check` green (87 Vitest files / 1771 tests; 224 Playwright); coverage exits 0 (global 97.29/94.76/99.79/97.38; domain 98.03/96.19; services 98.06/95.85). Tester + Manager signed 2026-12-13.
+
+- [x] **M7-10 — Notifications page**
+  Owner: Frontend · Depends: M7-01, M7-08
+  Acceptance: Authenticated `/notifications` page (newest-first list, unread-only filter, per-item link, mark-one-read and mark-all-read forms) plus a header navigation link; French copy; forms work without JavaScript. Added by the manager after the M7-09 audit found the API exists but no page renders it (PLAN §11.3 lists `/notifications`).
+  Test gate: Playwright tests for list/mark-read/mark-all/filter and mobile layout; anonymous redirect and cross-user mark-read rejection.
+  Evidence: `src/http/pages/notifications.pages.tsx` + `src/views/notifications.tsx` render the caller's notifications (title/body/`formatDateTime`, exact `Non lue` badge, stored-link anchors, `Non lues uniquement`/`Toutes les notifications` toggle, per-item `Marquer comme lue` and header `Tout marquer comme lues` CSRF forms, French empty states, 20-per-page pagination) with cross-user mark-read → French 403 and unknown id → French 404; the layout's authenticated nav now links "Notifications" (absent for anon). `tests/integration/notifications-page.test.ts` (10) + `tests/e2e/notifications.spec.ts` (5×2) cover rendering/filter/mark flows end-to-end (real register→verify notification), authz, CSRF, and mobile layout. Tester + Manager signed 2026-12-13.
 
 ---
 
@@ -743,7 +750,7 @@
 | M4 Listings | Done | Tester + Manager, 2026-12-08 |
 | M5 Offers | Done | Tester + Manager, 2026-12-08 |
 | M6 Orders | Done | Tester + Manager, 2026-12-11 |
-| M7 Admin and demo | In progress | — |
+| M7 Admin and demo | Done | Tester + Manager, 2026-12-13 |
 | M8 Public UI | Not started | — |
 | M9 Buyer/seller UI | Not started | — |
 | M10 Admin UI | Not started | — |

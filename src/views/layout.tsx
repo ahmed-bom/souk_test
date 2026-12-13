@@ -68,6 +68,9 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
                   <li>
                     <a href="/commandes">Commandes</a>
                   </li>
+                  <li>
+                    <a href="/notifications">Notifications</a>
+                  </li>
                   {user.role === "ADMIN" ? (
                     <li>
                       <a href="/admin/kyc">Administration</a>
