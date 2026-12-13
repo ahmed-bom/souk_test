@@ -18,8 +18,10 @@ import {
 // tests/e2e/admin.spec.ts and tests/e2e/demo.spec.ts; this file pins the
 // demo-mode on/off surface of the page routes with no browser:
 // - DEMO_MODE=false: GET / and /connexion carry neither the one-click panel
-//   ("Comptes de démonstration") nor the simulated-date banner; GET
-//   /admin/demo as admin is 404; POST /demo/login/:accountKey is 404.
+//   ("Comptes de démonstration") nor the simulated-date banner, and neither
+//   does an authenticated page (/kyc, /commandes); GET /admin/demo as admin
+//   is 404, the demo page routes (GET + the three POST controls) are
+//   unregistered, and POST /demo/login/:accountKey is 404.
 // - DEMO_MODE=true: GET / (anon) shows the panel with a POST form per fixed
 //   account key; GET /admin/demo anon redirects to /connexion, admin gets
 //   200 with "Date simulée"; POST /demo/login/karim for a seeded Karim
@@ -69,6 +71,41 @@ describe("demo pages with DEMO_MODE=false", () => {
       cookies: session.cookies,
     });
     expect(response.status).toBe(404);
+  });
+
+  it("authenticated pages carry no demo banner when demo mode is off", async () => {
+    const user = createUser(harness.client, { kycStatus: "APPROVED" });
+    const session = createAuthSession(harness, user);
+
+    for (const path of ["/kyc", "/commandes"]) {
+      const response = await request(harness.app, path, { cookies: session.cookies });
+      expect(response.status, path).toBe(200);
+      const body = await response.text();
+      expect(body, path).not.toContain("toutes les sommes affichées sont fictives");
+      expect(body, path).not.toContain("Date simulée");
+    }
+  });
+
+  it("demo page routes are unregistered when demo mode is off", async () => {
+    const anon = await request(harness.app, "/admin/demo");
+    expect(anon.status).toBe(404);
+
+    const admin = createAdmin(harness.client);
+    const session = createAuthSession(harness, admin);
+    for (const path of [
+      "/admin/demo/avancer",
+      "/admin/demo/horloge/reinitialiser",
+      "/admin/demo/reinitialiser",
+    ]) {
+      const response = await request(harness.app, path, {
+        method: "POST",
+        cookies: session.cookies,
+        csrf: session.csrfToken,
+        headers: { "Idempotency-Key": "11111111-1111-4111-8111-111111111111" },
+        urlencoded: { csrf_token: session.csrfToken, unit: "hours", amount: "1" },
+      });
+      expect(response.status, path).toBe(404);
+    }
   });
 
   it("POST /demo/login/karim is 404 when demo mode is off", async () => {
