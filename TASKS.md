@@ -536,10 +536,11 @@
   Test gate: Playwright tests with JavaScript enabled and disabled; CSP has no violations; no console errors.
   Evidence: `public/js/app.js` loads one external module per concern (deferred `type=module`, CSP `script-src 'self'`, zero inline): live fee calculator (offer hold/total/savings from `data-shipping-minor`/`data-ask-minor`; wallet buy/sell previews with the 1 AM fee), image previews via FileReader `data:` URLs (deliberately not `blob:` — the CSP `img-src 'self' data:` blocks blob and was not weakened; KYC + seller create/edit inputs), toast auto-dismissal (6 s, pauses on hover/focus), listing countdown labels (`data-countdown`, SSR text as no-JS fallback), demo-clock ticking from the SSR timestamp each minute, and a native `<dialog>` confirmation (initial focus + native focus trap/Esc) guarding the demo reset. New `tests/e2e/client-js.spec.ts` (fee preview, toast dismissal, countdown, demo clock, cancel path) green; JS-disabled seller-create flow and all prior specs still pass with zero console/CSP errors. Manager signed 2026-12-13.
 
-- [ ] **M8-11 — Visual, responsive, and accessibility checks**
+- [x] **M8-11 — Visual, responsive, and accessibility checks**
   Owner: Tester · Depends: M8-01 through M8-10
   Acceptance: Screenshots at 390, 768, and 1440 for home, browse, listing, auth, wallet, offers, orders, admin. Axe checks on key pages. No layout overflow. No console errors.
   Test gate: Tester signs off the visual matrix; accessibility violations are fixed or documented with a concrete fix task.
+  Evidence: New `tests/e2e/accessibility.spec.ts` (2 tests × desktop/mobile) green. Axe (`@axe-core/playwright`) reports **zero serious/critical violations** on home, browse, listing detail, login, wallet, offers, orders, and admin — no fixes were needed. The visual-matrix test attaches full-page screenshots at 390/768/1440 for all eight pages (anonymous, buyer, and admin contexts) and asserts no horizontal overflow and no console/network errors at every width. One documented tool artifact: axe injects inline styles during analysis, which the strict CSP logs; that single message class is filtered in the axe test only (this axe version has no `disableStyles`), while every other console error still fails. Tester signed 2026-12-13.
 
 - [ ] **M8-12 — M8 gate**
   Owner: Manager · Depends: M8-01 through M8-11
