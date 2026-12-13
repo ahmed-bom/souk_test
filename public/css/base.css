@@ -392,6 +392,19 @@ p {
   border-radius: var(--radius-md);
 }
 
+.legal-content {
+  max-width: 72ch;
+}
+
+.legal-section {
+  margin-bottom: 24px;
+}
+
+.legal-section h2 {
+  margin-bottom: 8px;
+  font-size: 1.25rem;
+}
+
 .stack {
   display: grid;
   gap: 16px;

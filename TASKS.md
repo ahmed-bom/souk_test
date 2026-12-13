@@ -524,10 +524,11 @@
   Test gate: Playwright tests for each page, validation, success, error, and mobile layout.
   Evidence: Remaining auth forms (verify submit, forgot-password e-mail, reset password) and the KYC submission form (full name, ID number) migrated to the shared `TextField`/`Button` components with identical ids/names/labels, `aria-describedby` errors, and help texts; admin KYC approve/refuse actions now use `Button` (danger variant for refusal). Auth panels gained the gold top-accent + Cinzel headings; the KYC document file input carries a hidden preview `<img>` + `data-preview` hook for M8-10. Auth/registration-KYC/admin-KYC E2E (22 tests) green. Manager signed 2026-12-13.
 
-- [ ] **M8-09 — Legal pages**
+- [x] **M8-09 — Legal pages**
   Owner: Frontend · Depends: M8-03
   Acceptance: Terms, privacy, cookies, returns, seller agreement, and shipping pages in French with a clear demo disclaimer.
   Test gate: Content exists; links work; no placeholder text other than the legal demo disclaimer.
+  Evidence: Six French legal pages (`src/views/legal.tsx` + `src/http/pages/legal.pages.tsx`, registered in `app.ts`) — conditions, confidentialité, cookies, retours et litiges, vendeurs, livraison — with real concise copy faithful to the binding rules (2 AM offer fee and credit cases, 7-day dispute window, 3-business-day shipping, no stored postal address per D-26, session/CSRF cookies only) and the "sans valeur juridique" demo disclaimer on every page. The M8-03 footer links now resolve. New `tests/e2e/legal.spec.ts` (2 tests × desktop/mobile) green: all six routes render with one H1 + disclaimer, no lorem ipsum, footer navigation works, zero console problems. Manager signed 2026-12-13.
 
 - [ ] **M8-10 — Client JavaScript enhancements**
   Owner: Frontend · Depends: M8-02
