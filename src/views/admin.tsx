@@ -13,7 +13,7 @@ import type { DisputeDto } from "../services/dispute.service.js";
 import type { KycSubmissionStatus, KycSubmissionView } from "../services/kyc.service.js";
 import type { ListingSummary } from "../services/listing.service.js";
 import type { OrderDetail, OrderListItem } from "../services/order.service.js";
-import { Alert, StatCard, StatusBadge } from "./components.js";
+import { Alert, Button, StatCard, StatusBadge } from "./components.js";
 import { DisputeStatusBadge, disputeReasonLabel, disputeStatusLabel } from "./disputes.js";
 import {
   formatDateTime,
@@ -244,9 +244,7 @@ export function AdminKycDetailPage({
           <h2 id="kyc-review-title">Décision</h2>
           <form method="post" action={`/admin/kyc/${detail.id}/approuver`} class="actions">
             <input type="hidden" name="csrf_token" value={csrfToken} />
-            <button class="button" type="submit">
-              Approuver
-            </button>
+            <Button>Approuver</Button>
           </form>
           <form method="post" action={`/admin/kyc/${detail.id}/rejeter`} class="stack">
             <input type="hidden" name="csrf_token" value={csrfToken} />
@@ -254,9 +252,7 @@ export function AdminKycDetailPage({
               <label for="reason">Motif du refus</label>
               <textarea id="reason" name="reason" rows={4} required></textarea>
             </div>
-            <button class="button button-danger" type="submit">
-              Refuser
-            </button>
+            <Button variant="danger">Refuser</Button>
           </form>
         </section>
       ) : null}

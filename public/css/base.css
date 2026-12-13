@@ -376,6 +376,22 @@ p {
   margin-top: 24px;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: auth accent intentionally follows the card spacing rules */
+.auth-panel {
+  border-top: 4px solid var(--gold);
+}
+
+.auth-panel h1 {
+  font-family: var(--font-display);
+}
+
+.field-preview {
+  max-width: 240px;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
 .stack {
   display: grid;
   gap: 16px;

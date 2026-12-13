@@ -1,6 +1,6 @@
 import type { AuthUser } from "../services/auth.service.js";
 import type { KycIdType, KycOwnerStatus } from "../services/kyc.service.js";
-import { Alert, StatusBadge } from "./components.js";
+import { Alert, Button, StatusBadge, TextField } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -85,17 +85,14 @@ function KycForm({ csrfToken, values }: { csrfToken: string; values: KycFormValu
       <h2 id="kyc-form-title">Envoyer une pièce d'identité</h2>
       <form method="post" action="/kyc" enctype="multipart/form-data" class="stack">
         <input type="hidden" name="csrf_token" value={csrfToken} />
-        <div class="field">
-          <label for="full_name">Nom complet</label>
-          <input
-            id="full_name"
-            name="full_name"
-            type="text"
-            autocomplete="name"
-            value={values.fullName}
-            required
-          />
-        </div>
+        <TextField
+          id="full_name"
+          label="Nom complet"
+          name="full_name"
+          autocomplete="name"
+          value={values.fullName}
+          required
+        />
         <div class="field">
           <label for="id_type">Type de pièce</label>
           <select id="id_type" name="id_type" required>
@@ -107,10 +104,13 @@ function KycForm({ csrfToken, values }: { csrfToken: string; values: KycFormValu
             </option>
           </select>
         </div>
-        <div class="field">
-          <label for="id_number">Numéro de la pièce</label>
-          <input id="id_number" name="id_number" type="text" value={values.idNumber} required />
-        </div>
+        <TextField
+          id="id_number"
+          label="Numéro de la pièce"
+          name="id_number"
+          value={values.idNumber}
+          required
+        />
         <div class="field">
           <label for="document">Document</label>
           <input
@@ -118,13 +118,13 @@ function KycForm({ csrfToken, values }: { csrfToken: string; values: KycFormValu
             name="document"
             type="file"
             accept="image/jpeg,image/png,application/pdf"
+            data-preview="document-preview"
             required
           />
+          <img id="document-preview" class="field-preview" alt="" hidden />
           <p class="help">Formats acceptés : JPEG, PNG ou PDF, 10 Mo maximum.</p>
         </div>
-        <button class="button" type="submit">
-          Envoyer ma vérification
-        </button>
+        <Button>Envoyer ma vérification</Button>
       </form>
     </section>
   );

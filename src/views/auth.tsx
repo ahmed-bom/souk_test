@@ -183,9 +183,7 @@ export function VerificationPage({
         <form method="post" action="/verifier" class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="token" value={token} />
-          <button class="button" type="submit">
-            Vérifier mon adresse
-          </button>
+          <Button>Vérifier mon adresse</Button>
         </form>
       </section>
     </Layout>
@@ -251,13 +249,15 @@ export function ForgotPasswordPage({
         </p>
         <form method="post" action="/mot-de-passe-oublie" class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
-          <div class="field">
-            <label for="email">Adresse e-mail</label>
-            <input id="email" name="email" type="email" autocomplete="email" required />
-          </div>
-          <button class="button" type="submit">
-            Envoyer le lien
-          </button>
+          <TextField
+            id="email"
+            label="Adresse e-mail"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+          />
+          <Button>Envoyer le lien</Button>
         </form>
       </section>
     </Layout>
@@ -302,22 +302,18 @@ export function ResetPasswordPage({
         <form method="post" action="/reinitialiser" class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="token" value={token} />
-          <div class="field">
-            <label for="password">Mot de passe</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              required
-            />
-            <p class="help">
-              Le mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.
-            </p>
-          </div>
-          <button class="button" type="submit">
-            Réinitialiser le mot de passe
-          </button>
+          <TextField
+            id="password"
+            label="Mot de passe"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            required
+          />
+          <p class="help">
+            Le mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.
+          </p>
+          <Button>Réinitialiser le mot de passe</Button>
         </form>
       </section>
     </Layout>

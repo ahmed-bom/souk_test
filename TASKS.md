@@ -518,10 +518,11 @@
   Test gate: Playwright tests for public data, listings, rating, and empty state.
   Evidence: New public `GET /vendeurs/:id` page on the existing `getSellerProfile` service — night hero (large initials avatar, member-since, gold stars + pinned rating text), real `StatCard`s (annonces actives / articles vendus / avis), active-listings grid reusing `ListingCard`, French empty state, and paginated navigation; the detail seller card now links "Voir le profil du vendeur". Only public DTO fields render (no e-mail — asserted in test). Unknown seller → French 404 "Vendeur introuvable". New Playwright test covers click-through from detail, stats, grid, no-private-data, and the 404; public-listings spec 20/20 green. Also fixed here: home category-tile images used the raw `listings/<id>.webp` path (404 console errors failing the home/overflow specs since M8-04) — now built as `/media/listings/<basename>` like the listing DTO. Manager signed 2026-12-13.
 
-- [ ] **M8-08 — Auth and KYC pages**
+- [x] **M8-08 — Auth and KYC pages**
   Owner: Frontend · Depends: M2-08, M8-03
   Acceptance: Polished login, register, verify, forgot, reset, KYC form, KYC status, and admin KYC queue/detail pages consistent with the design system. French copy.
   Test gate: Playwright tests for each page, validation, success, error, and mobile layout.
+  Evidence: Remaining auth forms (verify submit, forgot-password e-mail, reset password) and the KYC submission form (full name, ID number) migrated to the shared `TextField`/`Button` components with identical ids/names/labels, `aria-describedby` errors, and help texts; admin KYC approve/refuse actions now use `Button` (danger variant for refusal). Auth panels gained the gold top-accent + Cinzel headings; the KYC document file input carries a hidden preview `<img>` + `data-preview` hook for M8-10. Auth/registration-KYC/admin-KYC E2E (22 tests) green. Manager signed 2026-12-13.
 
 - [ ] **M8-09 — Legal pages**
   Owner: Frontend · Depends: M8-03
