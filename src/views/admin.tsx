@@ -146,7 +146,7 @@ export function AdminKycQueuePage({
           </a>
         ))}
       </nav>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -224,6 +224,8 @@ export function AdminKycDetailPage({
           <dd>{kycIdTypeLabel(detail.idType)}</dd>
           <dt>Numéro de la pièce</dt>
           <dd>{detail.idNumber}</dd>
+          <dt>Type de document</dt>
+          <dd>{detail.documentMime}</dd>
           <dt>Soumise le</dt>
           <dd>{formatDateTime(detail.submittedAt)}</dd>
           <dt>Statut</dt>
