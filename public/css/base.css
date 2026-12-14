@@ -239,6 +239,19 @@ p {
   list-style: none;
 }
 
+.admin-preview {
+  margin-top: 24px;
+}
+
+.admin-preview-list {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.admin-preview-list li {
+  overflow-wrap: anywhere;
+}
+
 .site-footer {
   padding-block: 32px 40px;
   color: var(--muted);

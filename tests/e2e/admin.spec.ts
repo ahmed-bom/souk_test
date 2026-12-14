@@ -897,3 +897,265 @@ test("admin dashboard and users pages have no horizontal overflow at 390 px", as
 
   expectNoPageProblems(problems);
 });
+
+// M10-01 admin dashboard preview contract (manager-pinned French copy):
+// - Four preview sections on /admin, each headed exactly: "Commandes
+//   récentes", "KYC en attente", "Litiges ouverts", "Horloge de
+//   démonstration". (The pre-existing stat-card labels "KYC en attente" /
+//   "Litiges ouverts" are spans, not headings, so heading-role assertions
+//   discriminate the new sections.)
+// - Each list preview is capped at 5 rows. Footer links, exact labels:
+//   "Toutes les commandes" -> /admin/commandes, "Voir la file KYC" ->
+//   /admin/kyc, "Tous les litiges" -> /admin/litiges, "Contrôles de
+//   démonstration" -> /admin/demo.
+// - E2E harness facts (tests/e2e/server.ts, NOT src/db/demo-seed.ts, which
+//   the harness deliberately never seeds): dozens of seeded orders across
+//   both projects, several seeded OPEN disputes (badge-disputed and the
+//   admin-* / nojs-resolve fixtures, read-only or resolved by other specs),
+//   and NO seeded pending KYC submission row (the harness KYC-gate user has
+//   no submission). Row identities are therefore never pinned to a specific
+//   seeded order/dispute title here; instead the tests create their own
+//   pending KYC in-spec and, for orders/disputes, follow the first preview
+//   link and assert the destination content generically. Empty states for
+//   all three lists are pinned separately in
+//   tests/integration/admin-dashboard-page.test.ts (temp DB, factory admin),
+//   because the shared seeded harness can never be empty.
+
+const DASHBOARD_PREVIEW_HEADINGS = [
+  "Commandes récentes",
+  "KYC en attente",
+  "Litiges ouverts",
+  "Horloge de démonstration",
+] as const;
+
+const ORDER_STATUS_TEXT = /Séquestre|Expédiée|Livrée|Litige|Remboursée|Terminée|Partagée|Annulée/;
+
+async function dashboardSection(page: Page, headingName: string): Promise<Locator> {
+  const heading = page
+    .locator("main")
+    .getByRole("heading", { name: headingName, exact: true })
+    .first();
+  await expect(heading).toBeVisible();
+  const section = heading.locator("xpath=ancestor::section[1]");
+  if ((await section.count()) > 0) {
+    return section;
+  }
+  return page.locator("main");
+}
+
+async function expectDashboardFooterLink(
+  page: Page,
+  scope: Locator,
+  label: string,
+  href: string,
+): Promise<Locator> {
+  let link = scope.getByRole("link", { name: label, exact: true }).first();
+  if ((await link.count()) === 0) {
+    link = page.locator("main").getByRole("link", { name: label, exact: true }).first();
+  }
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", href);
+  return link;
+}
+
+async function clickDashboardLinkExpectOk(page: Page, link: Locator): Promise<void> {
+  const href = await link.getAttribute("href");
+  if (href === null || href === "") {
+    throw new Error("dashboard preview link has no href");
+  }
+  const pathname = new URL(href, E2E_BASE_URL).pathname;
+  const responsePromise = page.waitForResponse((response) => {
+    try {
+      return new URL(response.url()).pathname === pathname;
+    } catch {
+      return false;
+    }
+  });
+  await link.click();
+  const response = await responsePromise;
+  expect(response.status()).toBe(200);
+}
+
+test("admin dashboard shows the four preview section headings", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin");
+
+  for (const headingName of DASHBOARD_PREVIEW_HEADINGS) {
+    const heading = page
+      .locator("main")
+      .getByRole("heading", { name: headingName, exact: true })
+      .first();
+    await expect(heading).toBeVisible();
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("admin dashboard recent orders preview links to an order detail, capped at five", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin");
+
+  const section = await dashboardSection(page, "Commandes récentes");
+  const orderLinks = section.locator('a[href^="/admin/commandes/"]');
+  const count = await orderLinks.count();
+  expect(count, "recent orders preview rows").toBeGreaterThanOrEqual(1);
+  expect(count, "recent orders preview rows").toBeLessThanOrEqual(5);
+
+  const sectionText = (await section.textContent()) ?? "";
+  expect(sectionText).toMatch(/,\d{2}\s*AM/);
+  expect(sectionText).toMatch(ORDER_STATUS_TEXT);
+
+  await expectDashboardFooterLink(page, section, "Toutes les commandes", "/admin/commandes");
+
+  const firstLink = orderLinks.first();
+  await expect(firstLink).toBeVisible();
+  expect(await firstLink.getAttribute("href")).toMatch(/^\/admin\/commandes\/[^/]+$/);
+  await clickDashboardLinkExpectOk(page, firstLink);
+  await expect(page).toHaveURL(/\/admin\/commandes\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(page);
+
+  const detailMain = page.locator("main");
+  await expect(
+    detailMain.getByRole("heading", { name: "Détails de la commande", exact: true }).first(),
+  ).toBeVisible();
+  const detailText = (await detailMain.textContent()) ?? "";
+  expect(detailText).toMatch(ORDER_STATUS_TEXT);
+  expect(detailText).toMatch(/,\d{2}\s*AM/);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin dashboard pending KYC preview shows the in-spec submitter and links to KYC", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: `Candidat Tableau ${randomUUID().slice(0, 8)}`,
+    email: uniqueEmail("dashboard-kyc"),
+  };
+
+  try {
+    await registerAndVerify(userPage, registration);
+    await submitKyc(userPage, { fullName: registration.name, idNumber: `CIN-${randomUUID()}` });
+
+    await loginAdmin(page);
+    await gotoAdmin(page, "/admin");
+
+    const section = await dashboardSection(page, "KYC en attente");
+    const identity = new RegExp(
+      `${escapeRegExp(registration.email)}|${escapeRegExp(registration.name)}`,
+    );
+    await expect(section.getByText(identity).first()).toBeVisible();
+
+    const kycLinks = section.locator('a[href^="/admin/kyc/"]');
+    const count = await kycLinks.count();
+    expect(count, "pending KYC preview rows").toBeGreaterThanOrEqual(1);
+    expect(count, "pending KYC preview rows").toBeLessThanOrEqual(5);
+
+    await expectDashboardFooterLink(page, section, "Voir la file KYC", "/admin/kyc");
+
+    const row = section.locator("tr, li").filter({ hasText: registration.email }).first();
+    let link = row.locator('a[href^="/admin/kyc/"]').first();
+    if ((await link.count()) === 0) {
+      link = section.locator('a[href^="/admin/kyc/"]').first();
+    }
+    await expect(link).toBeVisible();
+    expect(await link.getAttribute("href")).toMatch(/^\/admin\/kyc\/[^/]+$/);
+    await clickDashboardLinkExpectOk(page, link);
+    await expect(page).toHaveURL(/\/admin\/kyc(?:\/[^/]+)?(?:[?#]|$)/);
+    await expectPageShell(page);
+    await expect(page.locator("main").getByText(identity).first()).toBeVisible();
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin dashboard open disputes preview links to a dispute, capped at five", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin");
+
+  const section = await dashboardSection(page, "Litiges ouverts");
+  const disputeLinks = section.locator('a[href^="/litiges/"]');
+  const count = await disputeLinks.count();
+  expect(count, "open disputes preview rows").toBeGreaterThanOrEqual(1);
+  expect(count, "open disputes preview rows").toBeLessThanOrEqual(5);
+
+  const sectionText = (await section.textContent()) ?? "";
+  expect(sectionText).toMatch(/Ouvert/);
+
+  await expectDashboardFooterLink(page, section, "Tous les litiges", "/admin/litiges");
+
+  const firstLink = disputeLinks.first();
+  await expect(firstLink).toBeVisible();
+  expect(await firstLink.getAttribute("href")).toMatch(/^\/litiges\/[^/]+$/);
+  await clickDashboardLinkExpectOk(page, firstLink);
+  await expect(page).toHaveURL(/\/litiges\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Litige", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Motif et description", exact: true }).first(),
+  ).toBeVisible();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin dashboard demo clock shows a simulated date-time and links to demo controls", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin");
+
+  const section = await dashboardSection(page, "Horloge de démonstration");
+  const sectionText = (await section.textContent()) ?? "";
+  expect(sectionText).toMatch(/\d{4}/);
+  expect(sectionText).toMatch(/\d{1,2}:\d{2}/);
+
+  const demoLink = await expectDashboardFooterLink(
+    page,
+    section,
+    "Contrôles de démonstration",
+    "/admin/demo",
+  );
+  await clickDashboardLinkExpectOk(page, demoLink);
+  await expect(page).toHaveURL(/\/admin\/demo(?:[?#]|$)/);
+  await expectPageShell(page);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin dashboard preview sections fit 390 px without horizontal overflow", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAdmin(page, "/admin");
+
+  for (const headingName of DASHBOARD_PREVIEW_HEADINGS) {
+    const heading = page
+      .locator("main")
+      .getByRole("heading", { name: headingName, exact: true })
+      .first();
+    await expect(heading).toBeVisible();
+  }
+  await expectNoHorizontalOverflow(page, "/admin");
+
+  expectNoPageProblems(problems);
+});

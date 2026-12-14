@@ -615,10 +615,11 @@
 
 ## M10 — Admin pages
 
-- [ ] **M10-01 — Admin dashboard page**
+- [x] **M10-01 — Admin dashboard page**
   Owner: Frontend · Depends: M7-02, M8-02
   Acceptance: Stats, recent orders, pending KYC, open disputes, demo clock, and quick links.
   Test gate: Playwright tests for data, links, and mobile layout.
+  Evidence: test-first audit found the M7-08 dashboard (9 StatCards + quick links) already shipped; Tester appended 6 scenarios (×2 projects, insertions-only +262/−0 in `admin.spec.ts`) plus `tests/integration/admin-dashboard-page.test.ts` for the four pinned sections — all red on missing headings (harness note: E2E server never seeds the demo dataset, so the pending-KYC row is an in-spec register→verify→submit user; orders/disputes pinned generically 1–5 rows). Frontend extended only the `/admin` handler (previews via existing `orders.listAdmin({limit:5})`, `disputes.list({status:"open",limit:5})`, `kyc.list("PENDING").slice(0,5)` — no backend slice needed) and `AdminDashboardPage` (four `<section class="card admin-preview">` blocks with the pinned French headings/footers/empty states, reused badges/labels/formatters, demo-clock section only when `demoMode`, plain lists — no new scrollable region) + 13 lines of CSS. Gate green: admin.spec 42/42 (both projects), integration 4/4, typecheck/lint clean, axe/visual-matrix spec 4/4 on the new dashboard; test diff insertions-only, no ownership violations. Full `make check` deferred to the M10-09 gate per the M9 pattern. Tester + Manager signed 2026-12-14.
 
 - [ ] **M10-02 — Admin KYC pages**
   Owner: Frontend · Depends: M7-03, M8-02

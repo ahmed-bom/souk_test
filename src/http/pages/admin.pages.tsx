@@ -418,12 +418,16 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
 
   app.get("/admin", adminGuard, (c) => {
     const user = currentUser(c);
+    const adminViewer = { id: user.id, role: "ADMIN" as const };
     return c.html(
       <AdminDashboardPage
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
         stats={dashboard.getStats()}
+        recentOrders={orders.listAdmin(adminViewer, { page: 1, limit: 5 }).data}
+        pendingKyc={kyc.list(user.id, "PENDING").slice(0, 5)}
+        openDisputes={disputes.list(adminViewer, { status: "open", page: 1, limit: 5 }).data}
       />,
     );
   });

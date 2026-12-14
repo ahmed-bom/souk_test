@@ -262,9 +262,20 @@ export function AdminKycDetailPage({
 
 export type AdminDashboardPageProps = AdminPageProps & {
   stats: AdminDashboardStats;
+  recentOrders: OrderListItem[];
+  pendingKyc: KycSubmissionView[];
+  openDisputes: DisputeDto[];
 };
 
-export function AdminDashboardPage({ user, demoMode, demoNow, stats }: AdminDashboardPageProps) {
+export function AdminDashboardPage({
+  user,
+  demoMode,
+  demoNow,
+  stats,
+  recentOrders,
+  pendingKyc,
+  openDisputes,
+}: AdminDashboardPageProps) {
   const cards: { label: string; value: string }[] = [
     { label: "Utilisateurs", value: String(stats.users) },
     { label: "Vendeurs", value: String(stats.sellers) },
@@ -297,6 +308,70 @@ export function AdminDashboardPage({ user, demoMode, demoNow, stats }: AdminDash
           <StatCard label={card.label} value={card.value} />
         ))}
       </div>
+      <section class="card admin-preview" aria-labelledby="admin-recent-orders-title">
+        <h2 id="admin-recent-orders-title">Commandes récentes</h2>
+        {recentOrders.length === 0 ? (
+          <p class="muted">Aucune commande récente.</p>
+        ) : (
+          <ul class="admin-preview-list">
+            {recentOrders.map((order) => (
+              <li>
+                <a href={`/admin/commandes/${order.id}`}>{order.listing_title}</a> ·{" "}
+                {formatMinorAmount(order.total_am, "AM")} ·{" "}
+                <OrderStatusBadge status={order.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <p>
+          <a href="/admin/commandes">Toutes les commandes</a>
+        </p>
+      </section>
+      <section class="card admin-preview" aria-labelledby="admin-pending-kyc-title">
+        <h2 id="admin-pending-kyc-title">KYC en attente</h2>
+        {pendingKyc.length === 0 ? (
+          <p class="muted">Aucune vérification en attente.</p>
+        ) : (
+          <ul class="admin-preview-list">
+            {pendingKyc.map((row) => (
+              <li>
+                <a href={`/admin/kyc/${row.id}`}>{row.fullName}</a>
+                {row.userEmail ? <> · {row.userEmail}</> : null} · {formatDateTime(row.submittedAt)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p>
+          <a href="/admin/kyc">Voir la file KYC</a>
+        </p>
+      </section>
+      <section class="card admin-preview" aria-labelledby="admin-open-disputes-title">
+        <h2 id="admin-open-disputes-title">Litiges ouverts</h2>
+        {openDisputes.length === 0 ? (
+          <p class="muted">Aucun litige ouvert.</p>
+        ) : (
+          <ul class="admin-preview-list">
+            {openDisputes.map((row) => (
+              <li>
+                <a href={`/litiges/${row.id}`}>{row.order.listing_title}</a> ·{" "}
+                {disputeReasonLabel(row.reason)} · <DisputeStatusBadge status={row.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <p>
+          <a href="/admin/litiges">Tous les litiges</a>
+        </p>
+      </section>
+      {demoMode ? (
+        <section class="card admin-preview" aria-labelledby="admin-demo-clock-title">
+          <h2 id="admin-demo-clock-title">Horloge de démonstration</h2>
+          {demoNow === undefined ? null : <p>{formatDateTime(demoNow)}</p>}
+          <p>
+            <a href="/admin/demo">Contrôles de démonstration</a>
+          </p>
+        </section>
+      ) : null}
       <section class="card admin-links" aria-labelledby="admin-sections-title">
         <h2 id="admin-sections-title">Sections</h2>
         <ul class="admin-link-list">
