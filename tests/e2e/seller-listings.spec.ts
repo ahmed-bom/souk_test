@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   E2E_BASE_URL,
+  E2E_LISTING_DASHBOARD_SELLER_EMAIL,
+  E2E_LISTING_EMPTY_SELLER_EMAIL,
   E2E_LISTING_INSUFFICIENT_EMAIL,
+  E2E_LISTING_KYC_PENDING_EMAIL,
+  E2E_LISTING_KYC_REJECTED_EMAIL,
   E2E_LISTING_NON_KYC_EMAIL,
   E2E_LISTING_PASSWORD,
   LISTING_IMAGE_PATH,
@@ -114,6 +119,30 @@ async function expectFrenchValidationError(page: Page): Promise<void> {
   const errorId = describedBy?.split(/\s+/)[0];
   expect(errorId).toBeDefined();
   await expect(page.locator(`[id="${errorId}"]`)).toHaveText(VALIDATION_MESSAGE_PATTERN);
+}
+
+function statCardValue(page: Page, label: string): Locator {
+  return page
+    .locator(".stat-card")
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .locator(".stat-value");
+}
+
+// Expected 4xx responses (validation, conflict, hidden listing) are recorded
+// by watchPage as failed requests; filter only those statuses, like the
+// admin spec, so console errors and unexpected failures still fail the test.
+function withoutExpectedHttpProblems(
+  problems: ReturnType<typeof watchPage>,
+  statuses: number[],
+): ReturnType<typeof watchPage> {
+  return {
+    consoleErrors: problems.consoleErrors.filter(
+      (line) => !statuses.some((status) => line.includes(`status of ${status} (`)),
+    ),
+    failedRequests: problems.failedRequests.filter(
+      (line) => !statuses.some((status) => line.includes(`HTTP ${status}`)),
+    ),
+  };
 }
 
 async function fillCreateForm(page: Page, title: string): Promise<void> {
@@ -597,4 +626,504 @@ test("seller pages have no horizontal overflow at 390 px", async ({ page }) => {
   await expectNoHorizontalOverflow(page, "confirmation de retrait");
 
   expectNoPageProblems(problems);
+});
+
+// M9-06 seller dashboard and listing management contract:
+// - /vendre shows exact seller stats and entry links to received offers and
+//   received orders; an empty seller sees the empty table state.
+// - Terminal listings expose no management actions; a sold listing cannot be
+//   edited by its owner, and another seller's edit/removal pages hide the
+//   listing behind the same 404 as an unknown id (no title leak).
+// - Pending and rejected KYC sellers see their status on the seller gate.
+// - Create rejects a minimum below half the ask, a short description, an
+//   invalid image type, more than three images, and no image at all.
+// - Edit adds and deletes images (last image stays protected) and rejects an
+//   invalid image type or a fourth image.
+// - The removal confirmation quotes the fee and the pending-offer count, and
+//   cancelling keeps the listing active.
+// - The listing table scroll region is keyboard-focusable at 390 px
+//   (axe scrollable-region-focusable, the M9-01 wallet pattern).
+
+test("seller dashboard shows stats with exact values", async ({ page }) => {
+  const problems = watchPage(page);
+  await login(page, E2E_LISTING_DASHBOARD_SELLER_EMAIL, E2E_LISTING_PASSWORD);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/vendre");
+  await expectPageShell(page);
+  // Dedicated read-only fixture: 2 active, 1 paused, 1 sold, 1 expired,
+  // 1 removed; paid offers total 2 + 1 + 0 + 4 = 7 on the non-terminal rows.
+  await expect(statCardValue(page, "Annonces actives")).toHaveText("2");
+  await expect(statCardValue(page, "Annonces en pause")).toHaveText("1");
+  await expect(statCardValue(page, "Articles vendus")).toHaveText("1");
+  await expect(statCardValue(page, "Offres reçues")).toHaveText("7");
+  await expectNoHorizontalOverflow(page, "/vendre");
+
+  expectNoPageProblems(problems);
+});
+
+test("seller dashboard links to received offers and received orders", async ({ page }) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  await loginAndGo(page, listingSellerEmail(project), "/vendre");
+
+  const offersLink = page.locator("main").getByRole("link", { name: "Offres reçues", exact: true });
+  await expect(offersLink).toBeVisible();
+  await expect(offersLink).toHaveAttribute("href", "/vendre/offres");
+  const ordersLink = page
+    .locator("main")
+    .getByRole("link", { name: "Commandes reçues", exact: true });
+  await expect(ordersLink).toBeVisible();
+  await expect(ordersLink).toHaveAttribute("href", "/vendre/commandes");
+
+  await offersLink.click();
+  await expectPageShell(page);
+  await expect(page.getByRole("heading", { name: "Offres reçues", exact: true })).toBeVisible();
+
+  await page.goto("/vendre");
+  await expectPageShell(page);
+  await page.locator("main").getByRole("link", { name: "Commandes reçues", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page.getByRole("heading", { name: "Commandes reçues", exact: true })).toBeVisible();
+
+  expectNoPageProblems(problems);
+});
+
+test("a seller with no listings sees the empty table state and the publish link", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await login(page, E2E_LISTING_EMPTY_SELLER_EMAIL, E2E_LISTING_PASSWORD);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  for (const path of ["/vendre", "/vendre/annonces"]) {
+    await page.goto(path);
+    await expectPageShell(page);
+    await expect(
+      page.getByText("Vous n'avez pas encore d'annonce.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Publier une annonce", exact: true }).first(),
+    ).toBeVisible();
+    // Header row plus the single empty-state row: no listing rows at all.
+    await expect(page.getByRole("row")).toHaveCount(2);
+    await expectNoHorizontalOverflow(page, path);
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("sold, expired and removed listings show no management actions", async ({ page }) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces");
+
+  const terminal: readonly { label: string; status: RegExp }[] = [
+    { label: "Vélo de ville", status: /Vendue/ },
+    { label: "Machine à café", status: /Expirée/ },
+    { label: "Livre ancien", status: /Retirée/ },
+  ];
+  for (const { label, status } of terminal) {
+    const row = listingRow(page, listingFixtureTitle(label, project)).first();
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(status);
+    for (const action of ["Modifier", "Mettre en pause", "Reprendre", "Retirer"]) {
+      await expect(control(row, action)).toHaveCount(0);
+    }
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("a sold listing cannot be edited and another seller cannot see edit or removal pages", async ({
+  page,
+  browser,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  const soldId = listingFixtureId("dashboard-sold", project);
+  const soldTitle = listingFixtureTitle("Vélo de ville", project);
+  await login(page, listingSellerEmail(project), E2E_LISTING_PASSWORD);
+
+  const soldResponse = await page.goto(`/vendre/annonces/${soldId}/modifier`);
+  expect(soldResponse?.status()).toBe(409);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { name: "Modification impossible", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/ne peut plus être modifiée/i).first()).toBeVisible();
+  await expect(page.getByLabel("Titre", { exact: true })).toHaveCount(0);
+
+  // An unknown id renders the same hidden 404 as another seller's listing.
+  const unknownResponse = await page.goto(`/vendre/annonces/${randomUUID()}/modifier`);
+  expect(unknownResponse?.status()).toBe(404);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { name: "Annonce introuvable", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/n'existe pas ou ne vous appartient pas/i).first()).toBeVisible();
+
+  const otherProject = project === "chromium" ? "mobile" : "chromium";
+  const otherContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const otherPage = await otherContext.newPage();
+  const otherProblems = watchPage(otherPage);
+  try {
+    await login(otherPage, listingSellerEmail(otherProject), E2E_LISTING_PASSWORD);
+    for (const suffix of ["modifier", "retirer"]) {
+      const response = await otherPage.goto(`/vendre/annonces/${soldId}/${suffix}`);
+      expect(response?.status()).toBe(404);
+      await expectPageShell(otherPage);
+      await expect(
+        otherPage.getByRole("heading", { name: "Annonce introuvable", exact: true }),
+      ).toBeVisible();
+      await expect(otherPage.locator("main")).not.toContainText(soldTitle);
+    }
+    expectNoPageProblems(withoutExpectedHttpProblems(otherProblems, [404]));
+  } finally {
+    await otherContext.close();
+  }
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [404, 409]));
+});
+
+test("anonymous visitors are redirected from edit and removal pages to login", async ({ page }) => {
+  const project = projectName();
+  const id = listingFixtureId("edit-material", project);
+
+  for (const suffix of ["modifier", "retirer"]) {
+    await page.goto(`/vendre/annonces/${id}/${suffix}`);
+    await expect(page).toHaveURL(/\/connexion(?:[?#]|$)/);
+    await expectPageShell(page);
+  }
+});
+
+test("pending and rejected KYC sellers see their status instead of seller tools", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  const cases = [
+    { email: E2E_LISTING_KYC_PENDING_EMAIL, label: "En attente" },
+    { email: E2E_LISTING_KYC_REJECTED_EMAIL, label: "Refusée" },
+  ] as const;
+
+  for (const { email, label } of cases) {
+    await login(page, email, E2E_LISTING_PASSWORD);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    const paths = [
+      "/vendre",
+      "/vendre/annonces",
+      "/vendre/annonces/nouvelle",
+      `/vendre/annonces/${randomUUID()}/modifier`,
+    ];
+    for (const path of paths) {
+      await page.goto(path);
+      await expectPageShell(page);
+      await expect(page.locator("main").getByText(label, { exact: true }).first()).toBeVisible();
+      await expect(page.locator('main a[href="/kyc"]').first()).toBeVisible();
+      await expect(page.getByRole("link", { name: /publier une annonce/i })).toHaveCount(0);
+      await expect(page.getByRole("table")).toHaveCount(0);
+      await expect(page.getByLabel("Titre", { exact: true })).toHaveCount(0);
+      await expectNoHorizontalOverflow(page, path);
+    }
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("create with a minimum below half the ask shows a French error and creates nothing", async ({
+  page,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  const title = `Minimum trop bas ${randomUUID().slice(0, 8)} — ${project}`;
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces/nouvelle");
+
+  await fillCreateForm(page, title);
+  // Ask is 400 AM, so the floor is 200 AM; 100 AM must be rejected, not raised.
+  await page.getByLabel("Offre minimum (AM)", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "Publier l'annonce", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Données invalides." }).first(),
+  ).toBeVisible();
+
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+  await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("create with a short description shows a French error, keeps the title, and creates nothing", async ({
+  page,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  const title = `Description courte ${randomUUID().slice(0, 8)} — ${project}`;
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces/nouvelle");
+
+  await fillCreateForm(page, title);
+  await page.getByLabel("Description", { exact: true }).fill("Trop courte.");
+  await page.getByRole("button", { name: "Publier l'annonce", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Données invalides." }).first(),
+  ).toBeVisible();
+  await expect(page.getByLabel("Titre", { exact: true })).toHaveValue(title);
+
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+  await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("create with an invalid image type shows a French error and creates nothing", async ({
+  page,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  const title = `Image invalide ${randomUUID().slice(0, 8)} — ${project}`;
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces/nouvelle");
+
+  await fillCreateForm(page, title);
+  await page.getByLabel("Images", { exact: true }).setInputFiles({
+    name: "image.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
+    ),
+  });
+  await page.getByRole("button", { name: "Publier l'annonce", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Données invalides." }).first(),
+  ).toBeVisible();
+
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+  await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("create with more than three images shows a French error and creates nothing", async ({
+  page,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  const title = `Trop d'images ${randomUUID().slice(0, 8)} — ${project}`;
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces/nouvelle");
+
+  await fillCreateForm(page, title);
+  await page
+    .getByLabel("Images", { exact: true })
+    .setInputFiles([
+      LISTING_IMAGE_PATH,
+      LISTING_IMAGE_PATH,
+      LISTING_IMAGE_PATH,
+      LISTING_IMAGE_PATH,
+    ]);
+  await page.getByRole("button", { name: "Publier l'annonce", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Données invalides." }).first(),
+  ).toBeVisible();
+
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+  await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("create without any image is rejected by the server and creates nothing", async ({ page }) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  const title = `Sans image ${randomUUID().slice(0, 8)} — ${project}`;
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces/nouvelle");
+
+  await fillCreateForm(page, title);
+  // Bypass the native required check to prove the server guard, not the picker.
+  await page
+    .getByLabel("Images", { exact: true })
+    .evaluate((element) => element.removeAttribute("required"));
+  await page.getByLabel("Images", { exact: true }).setInputFiles([]);
+  await page.getByRole("button", { name: "Publier l'annonce", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Données invalides." }).first(),
+  ).toBeVisible();
+
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+  await expect(page.getByRole("row").filter({ hasText: title })).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("adding an image on the edit page increases the image count", async ({ page }) => {
+  const project = projectName();
+  const id = listingFixtureId("image-add", project);
+  const editPath = `/vendre/annonces/${id}/modifier`;
+  const problems = watchPage(page);
+  await loginAndGo(page, listingSellerEmail(project), editPath);
+
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(1);
+  await page.getByLabel("Ajouter une image", { exact: true }).setInputFiles(LISTING_IMAGE_PATH);
+  await page.getByRole("button", { name: "Ajouter l'image", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Image ajoutée." }).first(),
+  ).toBeVisible();
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Supprimer", exact: true })).toHaveCount(2);
+
+  expectNoPageProblems(problems);
+});
+
+test("deleting an image on the edit page decreases the count and protects the last image", async ({
+  page,
+}) => {
+  const project = projectName();
+  const id = listingFixtureId("image-delete", project);
+  const editPath = `/vendre/annonces/${id}/modifier`;
+  const problems = watchPage(page);
+  await loginAndGo(page, listingSellerEmail(project), editPath);
+
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(2);
+  await page.getByRole("button", { name: "Supprimer", exact: true }).first().click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Image supprimée." }).first(),
+  ).toBeVisible();
+
+  await page.goto(editPath);
+  await expectPageShell(page);
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(1);
+  const lastDelete = page.getByRole("button", { name: "Supprimer", exact: true }).first();
+  await expect(lastDelete).toBeDisabled();
+  await expect(lastDelete).toHaveAttribute("aria-disabled", "true");
+
+  expectNoPageProblems(problems);
+});
+
+test("adding an invalid image or a fourth image on the edit page is rejected", async ({ page }) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  await login(page, listingSellerEmail(project), E2E_LISTING_PASSWORD);
+
+  const invalidPath = `/vendre/annonces/${listingFixtureId("image-invalid", project)}/modifier`;
+  await page.goto(invalidPath);
+  await expectPageShell(page);
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(1);
+  await page.getByLabel("Ajouter une image", { exact: true }).setInputFiles({
+    name: "image.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
+    ),
+  });
+  await page.getByRole("button", { name: "Ajouter l'image", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Données invalides." }).first(),
+  ).toBeVisible();
+  await page.goto(invalidPath);
+  await expectPageShell(page);
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(1);
+
+  const fullPath = `/vendre/annonces/${listingFixtureId("image-full", project)}/modifier`;
+  await page.goto(fullPath);
+  await expectPageShell(page);
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(3);
+  await page.getByLabel("Ajouter une image", { exact: true }).setInputFiles(LISTING_IMAGE_PATH);
+  await page.getByRole("button", { name: "Ajouter l'image", exact: true }).click();
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Conflit d'état." }).first(),
+  ).toBeVisible();
+  await page.goto(fullPath);
+  await expectPageShell(page);
+  await expect(page.locator('main img[src*="/media/listings/"]')).toHaveCount(3);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [409, 422]));
+});
+
+test("removal confirmation quotes the fee and pending offers, and cancel keeps the listing", async ({
+  page,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  await loginAndGo(page, listingSellerEmail(project), "/vendre/annonces");
+
+  const previewTitle = listingFixtureTitle("Objet à prévisualiser", project);
+  await control(listingRow(page, previewTitle).first(), "Retirer").first().click();
+  await expectPageShell(page);
+  await expect(page.getByText(/Frais de retrait\s*:\s*2,00\s*AM/i).first()).toBeVisible();
+  await expect(
+    page.getByText("Aucune offre en attente ne sera annulée.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Cette action est définitive/i).first()).toBeVisible();
+  await page.getByRole("link", { name: "Annuler", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(/\/vendre\/annonces(?:\?|$)/);
+  await expect(listingRow(page, previewTitle).first()).toContainText(/Active/);
+
+  const quoteTitle = listingFixtureTitle("Objet avec offre pour aperçu du retrait", project);
+  await control(listingRow(page, quoteTitle).first(), "Retirer").first().click();
+  await expectPageShell(page);
+  await expect(page.getByText(/Frais de retrait\s*:\s*10,00\s*AM/i).first()).toBeVisible();
+  await expect(page.getByText(/1 offre en attente sera annulée/i).first()).toBeVisible();
+  await page.getByRole("link", { name: "Annuler", exact: true }).click();
+  await expectPageShell(page);
+  await expect(listingRow(page, quoteTitle).first()).toContainText(/Active/);
+  await expect(listingRow(page, quoteTitle).first()).not.toContainText(/Retirée/);
+
+  expectNoPageProblems(problems);
+});
+
+test("seller listing table scrollable region is keyboard focusable at mobile width", async ({
+  page,
+}) => {
+  const project = projectName();
+  const problems = watchPage(page);
+  await login(page, listingSellerEmail(project), E2E_LISTING_PASSWORD);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+
+  const wrap = page.locator(".table-wrap").first();
+  await expect(wrap).toBeVisible();
+  // The M9-01 wallet pattern: a scrollable table region carries tabindex="0"
+  // so keyboard users can focus it and scroll horizontally at mobile width.
+  await expect(wrap).toHaveAttribute("tabindex", "0");
+  await wrap.focus();
+  await expect(wrap).toBeFocused();
+
+  const results = await new AxeBuilder({ page }).analyze();
+  const scrollable = results.violations
+    .filter((violation) => violation.id === "scrollable-region-focusable")
+    .map((violation) => `${violation.id} (${violation.nodes.length} nodes)`);
+  expect(scrollable, "axe scrollable-region-focusable violations").toEqual([]);
+
+  // The empty seller's table has no focusable row content, so its scroll
+  // region must satisfy the same rule (focusable wrap or non-scrollable).
+  await login(page, E2E_LISTING_EMPTY_SELLER_EMAIL, E2E_LISTING_PASSWORD);
+  await page.goto("/vendre/annonces");
+  await expectPageShell(page);
+  await expect(page.getByText("Vous n'avez pas encore d'annonce.", { exact: true })).toBeVisible();
+  const emptyResults = await new AxeBuilder({ page }).analyze();
+  const emptyScrollable = emptyResults.violations
+    .filter((violation) => violation.id === "scrollable-region-focusable")
+    .map((violation) => `${violation.id} (${violation.nodes.length} nodes)`);
+  expect(emptyScrollable, "axe scrollable-region-focusable violations (empty)").toEqual([]);
+
+  // Axe injects inline styles while analyzing, which the strict CSP logs as
+  // console errors; those tool artifacts are not application problems.
+  const applicationConsoleErrors = problems.consoleErrors.filter(
+    (message) => !message.includes("Applying inline style violates"),
+  );
+  expect(applicationConsoleErrors, "console errors").toEqual([]);
+  expect(problems.failedRequests, "failed same-origin requests").toEqual([]);
 });

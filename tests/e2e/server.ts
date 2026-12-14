@@ -28,9 +28,13 @@ import {
   E2E_DEMO_KARIM_NAME,
   E2E_DEMO_KARIM_PASSWORD,
   E2E_DIR,
+  E2E_LISTING_DASHBOARD_SELLER_EMAIL,
+  E2E_LISTING_EMPTY_SELLER_EMAIL,
   E2E_LISTING_HOME_ID,
   E2E_LISTING_HOME_TITLE,
   E2E_LISTING_INSUFFICIENT_EMAIL,
+  E2E_LISTING_KYC_PENDING_EMAIL,
+  E2E_LISTING_KYC_REJECTED_EMAIL,
   E2E_LISTING_MIN_EQUALS_ASK_ID,
   E2E_LISTING_MIN_EQUALS_ASK_TITLE,
   E2E_LISTING_NON_KYC_EMAIL,
@@ -118,6 +122,25 @@ const LISTING_IMAGE_FILES = {
   png: {
     path: "listings/44444444-4444-4444-8444-444444444444.png",
     mime: "image/png",
+  },
+  // Unique per-project paths for the M9-06 delete-image fixture: removeImage
+  // unlinks the stored file, so a shared fixture path would break every
+  // other listing (including the other project's copy) using the same file.
+  jpegDeleteChromiumA: {
+    path: "listings/55555555-5555-4555-8555-555555555555.jpg",
+    mime: "image/jpeg",
+  },
+  jpegDeleteChromiumB: {
+    path: "listings/66666666-6666-4666-8666-666666666666.jpg",
+    mime: "image/jpeg",
+  },
+  jpegDeleteMobileA: {
+    path: "listings/77777777-7777-4777-8777-777777777777.jpg",
+    mime: "image/jpeg",
+  },
+  jpegDeleteMobileB: {
+    path: "listings/88888888-8888-4888-8888-888888888888.jpg",
+    mime: "image/jpeg",
   },
 } as const;
 
@@ -276,6 +299,10 @@ function writeListingImageFixtures(uploadDir: string): void {
     jpegB: jpeg,
     jpegC: jpeg,
     png: PNG_FIXTURE,
+    jpegDeleteChromiumA: jpeg,
+    jpegDeleteChromiumB: jpeg,
+    jpegDeleteMobileA: jpeg,
+    jpegDeleteMobileB: jpeg,
   };
 
   for (const key of Object.keys(LISTING_IMAGE_FILES) as ListingImageKey[]) {
@@ -334,6 +361,35 @@ function addListingImage(
       mime: file.mime,
       sizeBytes: bytes.length,
       sortOrder,
+    })
+    .run();
+}
+
+/**
+ * M9-06 seller-gate fixtures: verified users whose KYC is pending or rejected.
+ * The seller pages gate on the user KYC status alone, so no submission row is
+ * needed to exercise the notice states.
+ */
+function seedKycGateUser(
+  client: ReturnType<typeof openDatabase>,
+  crypto: ReturnType<typeof createCrypto>,
+  seed: { email: string; name: string; status: "PENDING" | "REJECTED" },
+  now: number,
+): void {
+  client.db
+    .insert(users)
+    .values({
+      id: crypto.randomUuid(),
+      email: seed.email,
+      passwordHash: crypto.hashPassword(E2E_LISTING_PASSWORD),
+      name: seed.name,
+      role: "USER",
+      status: "ACTIVE",
+      emailVerifiedAt: now,
+      kycStatus: seed.status,
+      welcomeBonusGrantedAt: now,
+      createdAt: now,
+      updatedAt: now,
     })
     .run();
 }
@@ -698,6 +754,75 @@ function seedListingFixtures(client: ReturnType<typeof openDatabase>): void {
     });
     addListingImage(client, imageMulti.id, "jpegA", 0);
     addListingImage(client, imageMulti.id, "png", 1);
+
+    // M9-06 dedicated edit-image and removal-quote fixtures: each mutating
+    // image flow gets its own listing so parallel specs cannot race the
+    // shared image-multi / remove-preview rows.
+    const imageAdd = createSellerListing("image-add", "Objet avec une image à ajouter", {
+      askAm: 41_000,
+      status: "ACTIVE",
+      createdAt: now - 80_000,
+      expiresAt: activeExpiry,
+    });
+    addListingImage(client, imageAdd.id, "jpegA", 0);
+
+    const imageDelete = createSellerListing("image-delete", "Objet avec deux images", {
+      askAm: 43_000,
+      status: "ACTIVE",
+      createdAt: now - 81_000,
+      expiresAt: activeExpiry,
+    });
+    addListingImage(
+      client,
+      imageDelete.id,
+      project === "chromium" ? "jpegDeleteChromiumA" : "jpegDeleteMobileA",
+      0,
+    );
+    addListingImage(
+      client,
+      imageDelete.id,
+      project === "chromium" ? "jpegDeleteChromiumB" : "jpegDeleteMobileB",
+      1,
+    );
+
+    const imageInvalid = createSellerListing("image-invalid", "Objet avant image invalide", {
+      askAm: 44_000,
+      status: "ACTIVE",
+      createdAt: now - 82_000,
+      expiresAt: activeExpiry,
+    });
+    addListingImage(client, imageInvalid.id, "jpegB", 0);
+
+    const imageFull = createSellerListing("image-full", "Objet avec trois images", {
+      askAm: 46_000,
+      status: "ACTIVE",
+      createdAt: now - 83_000,
+      expiresAt: activeExpiry,
+    });
+    addListingImage(client, imageFull.id, "jpegA", 0);
+    addListingImage(client, imageFull.id, "jpegB", 1);
+    addListingImage(client, imageFull.id, "jpegC", 2);
+
+    const removeQuote = createSellerListing(
+      "remove-quote",
+      "Objet avec offre pour aperçu du retrait",
+      {
+        askAm: 29_000,
+        offerCount: 1,
+        status: "ACTIVE",
+        createdAt: now - 84_000,
+        expiresAt: activeExpiry,
+      },
+    );
+    addListingImage(client, removeQuote.id, "jpegA", 0);
+    const quoteOffer = createOffer(client, {
+      listing: removeQuote.id,
+      buyer: buyerId,
+      amount: 20_000,
+      status: "PENDING",
+      now: now - 1_000,
+    });
+    postOfferHold(client, buyerId, quoteOffer.amountAm + quoteOffer.shippingAm);
   }
 
   seedFixtureUser(
@@ -722,6 +847,140 @@ function seedListingFixtures(client: ReturnType<typeof openDatabase>): void {
     },
     now,
   );
+
+  // M9-06 dedicated sellers. The empty, pending, and rejected accounts are
+  // read-only in the specs; the dashboard seller owns a fixed listing set
+  // (2 active, 1 paused, 1 sold, 1 expired, 1 removed; 7 paid offers in
+  // total across the four non-terminal rows) that pins the stat values.
+  seedFixtureUser(
+    client,
+    crypto,
+    {
+      email: E2E_LISTING_EMPTY_SELLER_EMAIL,
+      name: "Vendeur Vide",
+      kycStatus: "APPROVED",
+      password: E2E_LISTING_PASSWORD,
+    },
+    now,
+  );
+  seedKycGateUser(
+    client,
+    crypto,
+    {
+      email: E2E_LISTING_KYC_PENDING_EMAIL,
+      name: "Vendeur KYC En Attente",
+      status: "PENDING",
+    },
+    now,
+  );
+  seedKycGateUser(
+    client,
+    crypto,
+    {
+      email: E2E_LISTING_KYC_REJECTED_EMAIL,
+      name: "Vendeur KYC Refusé",
+      status: "REJECTED",
+    },
+    now,
+  );
+
+  const dashboardSellerId = seedFixtureUser(
+    client,
+    crypto,
+    {
+      email: E2E_LISTING_DASHBOARD_SELLER_EMAIL,
+      name: "Vendeur Tableau de Bord",
+      kycStatus: "APPROVED",
+      password: E2E_LISTING_PASSWORD,
+    },
+    now,
+  );
+  const dashboardFixtures: {
+    id: string;
+    title: string;
+    askAm: number;
+    offerCount: number;
+    status: "ACTIVE" | "PAUSED" | "SOLD" | "EXPIRED" | "REMOVED";
+    createdAt: number;
+    expiresAt: number;
+  }[] = [
+    {
+      id: "e2e-seller-dashboard-active-un",
+      title: "Objet du tableau de bord actif un",
+      askAm: 50_000,
+      offerCount: 2,
+      status: "ACTIVE",
+      createdAt: now - 90_000,
+      expiresAt: now + 14 * DAY_MS,
+    },
+    {
+      id: "e2e-seller-dashboard-active-deux",
+      title: "Objet du tableau de bord actif deux",
+      askAm: 31_000,
+      offerCount: 1,
+      status: "ACTIVE",
+      createdAt: now - 91_000,
+      expiresAt: now + 14 * DAY_MS,
+    },
+    {
+      id: "e2e-seller-dashboard-pause",
+      title: "Objet du tableau de bord en pause",
+      askAm: 32_000,
+      offerCount: 0,
+      status: "PAUSED",
+      createdAt: now - 92_000,
+      expiresAt: now + 14 * DAY_MS,
+    },
+    {
+      id: "e2e-seller-dashboard-vendu",
+      title: "Objet du tableau de bord vendu",
+      askAm: 71_000,
+      offerCount: 4,
+      status: "SOLD",
+      createdAt: now - 93_000,
+      expiresAt: now + 7 * DAY_MS,
+    },
+    {
+      id: "e2e-seller-dashboard-expire",
+      title: "Objet du tableau de bord expiré",
+      askAm: 22_000,
+      offerCount: 0,
+      status: "EXPIRED",
+      createdAt: now - 94_000,
+      expiresAt: now - DAY_MS,
+    },
+    {
+      id: "e2e-seller-dashboard-retire",
+      title: "Objet du tableau de bord retiré",
+      askAm: 15_000,
+      offerCount: 0,
+      status: "REMOVED",
+      createdAt: now - 95_000,
+      expiresAt: now + 7 * DAY_MS,
+    },
+  ];
+  for (const fixture of dashboardFixtures) {
+    const listing = createListing(client, {
+      id: fixture.id,
+      seller: dashboardSellerId,
+      category: category("maison"),
+      title: fixture.title,
+      description: `Description de test pour ${fixture.title}, annonce du vendeur tableau de bord.`,
+      condition: "BON_ETAT",
+      city: "Casablanca",
+      askAm: fixture.askAm,
+      minOfferAm: Math.ceil(fixture.askAm / 2_000) * 1_000,
+      shippingAm: 3_000,
+      initialAskAm: fixture.askAm,
+      offerCount: fixture.offerCount,
+      priceDropEnabled: 0,
+      status: fixture.status,
+      expiresAt: fixture.expiresAt,
+      createdAt: fixture.createdAt,
+      updatedAt: fixture.createdAt,
+    });
+    addListingImage(client, listing.id, "jpegA", 0);
+  }
 }
 
 function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {

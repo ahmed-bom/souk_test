@@ -77,6 +77,14 @@ export const LISTING_IMAGE_PATH = fileURLToPath(
 export const E2E_LISTING_PASSWORD = "Demo1234!";
 export const E2E_LISTING_NON_KYC_EMAIL = "vendeur-non-kyc@souk.test";
 export const E2E_LISTING_INSUFFICIENT_EMAIL = "vendeur-sans-am@souk.test";
+// M9-06 dedicated seller fixtures: an empty approved seller, pending and
+// rejected KYC sellers for the seller gate, and one read-only dashboard
+// seller whose fixed listing set pins the dashboard stat values. All four
+// are only ever read by the specs, so both projects can share them safely.
+export const E2E_LISTING_EMPTY_SELLER_EMAIL = "vendeur-vide@souk.test";
+export const E2E_LISTING_KYC_PENDING_EMAIL = "vendeur-kyc-en-attente@souk.test";
+export const E2E_LISTING_KYC_REJECTED_EMAIL = "vendeur-kyc-refuse@souk.test";
+export const E2E_LISTING_DASHBOARD_SELLER_EMAIL = "vendeur-tableau-de-bord@souk.test";
 
 export const E2E_LISTING_PROJECTS = ["chromium", "mobile"] as const;
 export type E2EListingProject = (typeof E2E_LISTING_PROJECTS)[number];

@@ -20,6 +20,7 @@ import { ErrorPage } from "../../views/layout.js";
 import {
   type ListingFormValues,
   SellerCreatePage,
+  type SellerDashboardStats,
   SellerEditPage,
   SellerKycNoticePage,
   type SellerListingRow,
@@ -202,12 +203,30 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
     options: {
       flashMessage: string | null;
       errorMessage: string | null;
+      dashboard: boolean;
       status?: ContentfulStatusCode;
     },
   ) {
-    const rows: SellerListingRow[] = listings
-      .listForSeller(user.id)
-      .map((listing) => ({ listing, actionKey: randomUUID() }));
+    const sellerListings = listings.listForSeller(user.id);
+    const rows: SellerListingRow[] = sellerListings.map((listing) => ({
+      listing,
+      actionKey: randomUUID(),
+    }));
+    // "Offres reçues" is the sum of the paid-offer counters on the seller's
+    // listings. offers.list(role: "seller") cannot give this fixture total:
+    // it counts offers-table rows (including SELLER_COUNTER rows) and the
+    // seeded dashboard listings carry their paid offers only as offer_count.
+    const stats: SellerDashboardStats | null = options.dashboard
+      ? {
+          activeCount: sellerListings.filter((listing) => listing.status === "ACTIVE").length,
+          pausedCount: sellerListings.filter((listing) => listing.status === "PAUSED").length,
+          soldCount: sellerListings.filter((listing) => listing.status === "SOLD").length,
+          offersReceivedCount: sellerListings.reduce(
+            (total, listing) => total + listing.offer_count,
+            0,
+          ),
+        }
+      : null;
     const page = (
       <SellerListingsPage
         user={user}
@@ -215,6 +234,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         demoNow={clock.now()}
         csrfToken={formToken(c)}
         rows={rows}
+        stats={stats}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
       />
@@ -341,16 +361,20 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
   }
 
-  function showListings(c: Context) {
+  function showListings(c: Context, dashboard: boolean) {
     const user = c.get("user");
     if (user === null) {
       return c.redirect("/connexion", 303);
     }
-    return renderList(c, user, { flashMessage: flashMessage(c), errorMessage: null });
+    return renderList(c, user, {
+      flashMessage: flashMessage(c),
+      errorMessage: null,
+      dashboard,
+    });
   }
 
-  app.get("/vendre", sellerGate, showListings);
-  app.get("/vendre/annonces", sellerGate, showListings);
+  app.get("/vendre", sellerGate, (c) => showListings(c, true));
+  app.get("/vendre/annonces", sellerGate, (c) => showListings(c, false));
 
   app.get("/vendre/annonces/nouvelle", sellerGate, (c) => {
     const user = c.get("user");
@@ -649,6 +673,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
       return renderList(c, user, {
         flashMessage: null,
         errorMessage: error.message,
+        dashboard: false,
         status: ERROR_HTTP_STATUS[error.code],
       });
     }

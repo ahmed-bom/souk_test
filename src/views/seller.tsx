@@ -4,13 +4,20 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { Category } from "../services/category.service.js";
 import type { ListingDetail, ListingRemovalQuote } from "../services/listing.service.js";
-import { Alert } from "./components.js";
+import { Alert, Badge, Button, StatCard, StatusBadge } from "./components.js";
 import { listingConditionLabel, listingDurationLabel, listingStatusLabel } from "./format.js";
 import { Layout } from "./layout.js";
 
 export type SellerListingRow = {
   listing: ListingDetail;
   actionKey: string;
+};
+
+export type SellerDashboardStats = {
+  activeCount: number;
+  pausedCount: number;
+  soldCount: number;
+  offersReceivedCount: number;
 };
 
 export type ListingFormValues = {
@@ -40,6 +47,11 @@ export function SellerKycNoticePage({ user, demoMode, demoNow }: CommonPageProps
         <Alert kind="info">
           La vérification d'identité est requise pour publier et gérer des annonces.
         </Alert>
+        {user.kycStatus === "PENDING" || user.kycStatus === "REJECTED" ? (
+          <p>
+            Statut de la vérification : <StatusBadge status={user.kycStatus} />
+          </p>
+        ) : null}
         <p>Complétez votre vérification pour accéder à votre espace vendeur.</p>
         <p>
           <a class="button" href="/kyc">
@@ -57,11 +69,13 @@ export function SellerListingsPage({
   demoNow,
   csrfToken,
   rows,
+  stats,
   flashMessage,
   errorMessage,
 }: CommonPageProps & {
   csrfToken: string;
   rows: SellerListingRow[];
+  stats: SellerDashboardStats | null;
   flashMessage: string | null;
   errorMessage: string | null;
 }) {
@@ -71,13 +85,31 @@ export function SellerListingsPage({
       <p class="lede">Gérez vos annonces, suivez leurs offres et mettez-les en pause.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
+      {stats === null ? null : (
+        <div class="wallet-stats home-section">
+          <StatCard label="Annonces actives" value={stats.activeCount} />
+          <StatCard label="Annonces en pause" value={stats.pausedCount} />
+          <StatCard label="Articles vendus" value={stats.soldCount} />
+          <StatCard label="Offres reçues" value={stats.offersReceivedCount} />
+        </div>
+      )}
       <div class="actions">
         <a class="button" href="/vendre/annonces/nouvelle">
           Publier une annonce
         </a>
+        {stats === null ? null : (
+          <>
+            <a class="button button-secondary" href="/vendre/offres">
+              Offres reçues
+            </a>
+            <a class="button button-secondary" href="/vendre/commandes">
+              Commandes reçues
+            </a>
+          </>
+        )}
       </div>
 
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -106,9 +138,9 @@ export function SellerListingsPage({
                     </td>
                     <td class="transaction-amount">{formatAm(fromMinor(listing.ask_am))}</td>
                     <td>
-                      <span class={`badge badge-listing-${listing.status.toLowerCase()}`}>
+                      <Badge tone={`badge-listing-${listing.status.toLowerCase()}`}>
                         {listingStatusLabel(listing.status)}
-                      </span>{" "}
+                      </Badge>{" "}
                     </td>
                     <td>{listing.offer_count} </td>
                     <td>
@@ -129,9 +161,9 @@ export function SellerListingsPage({
                           >
                             <input type="hidden" name="csrf_token" value={csrfToken} />
                             <input type="hidden" name="idempotency_key" value={actionKey} />
-                            <button class="button button-secondary button-compact" type="submit">
+                            <Button variant="secondary" compact>
                               Mettre en pause
-                            </button>
+                            </Button>
                           </form>
                         ) : null}
                         {listing.status === "PAUSED" ? (
@@ -142,9 +174,9 @@ export function SellerListingsPage({
                           >
                             <input type="hidden" name="csrf_token" value={csrfToken} />
                             <input type="hidden" name="idempotency_key" value={actionKey} />
-                            <button class="button button-secondary button-compact" type="submit">
+                            <Button variant="secondary" compact>
                               Reprendre
-                            </button>
+                            </Button>
                           </form>
                         ) : null}
                         {canManage ? (
@@ -345,9 +377,7 @@ export function SellerCreatePage({
             <p class="help">Ajoutez 1 à 3 photos au format JPEG, PNG ou WebP, 5 Mo maximum.</p>
           </div>
           <p class="fee-note">Frais de publication : {formatAm(fromMinor(FEE_AM.listing))}</p>
-          <button class="button" type="submit">
-            Publier l'annonce
-          </button>
+          <Button>Publier l'annonce</Button>
         </form>
       </section>
     </Layout>
@@ -395,9 +425,7 @@ export function SellerEditPage({
             matérielle (prix, offre minimum, livraison, catégorie, état ou baisse de prix). Les
             changements de titre, de description et de ville sont sans frais.
           </p>
-          <button class="button" type="submit">
-            Enregistrer les modifications
-          </button>
+          <Button>Enregistrer les modifications</Button>
         </form>
       </section>
 
@@ -454,9 +482,7 @@ export function SellerEditPage({
             />
             <img id="listing-add-image-preview" class="field-preview" alt="" hidden />
           </div>
-          <button class="button button-secondary" type="submit">
-            Ajouter l'image
-          </button>
+          <Button variant="secondary">Ajouter l'image</Button>
         </form>
       </section>
     </Layout>
@@ -501,9 +527,7 @@ export function SellerRemovalPage({
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
           <div class="actions">
-            <button class="button button-danger" type="submit">
-              Confirmer le retrait
-            </button>
+            <Button variant="danger">Confirmer le retrait</Button>
             <a class="button button-secondary" href="/vendre/annonces">
               Annuler
             </a>
