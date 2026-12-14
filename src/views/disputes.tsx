@@ -85,6 +85,14 @@ export function OpenDisputePage({
         <p class="muted">
           Commande : <a href={`/commandes/${order.id}`}>{order.listing_title}</a>
         </p>
+        {order.dispute_window_ends_at === null ? null : (
+          <dl class="details">
+            <div class="price-row">
+              <dt>Litige possible jusqu'au</dt>
+              <dd>{formatDateTime(order.dispute_window_ends_at)}</dd>
+            </div>
+          </dl>
+        )}
         <form method="post" action={`/commandes/${order.id}/litige`} class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
@@ -134,6 +142,9 @@ type DisputePageProps = CommonPageProps & {
   csrfToken: string;
   idempotencyKey: string;
   flashMessage: string | null;
+  errorMessage?: string | null | undefined;
+  resolutionValue?: string | undefined;
+  noteValue?: string | undefined;
 };
 
 export function DisputePage({
@@ -145,6 +156,9 @@ export function DisputePage({
   csrfToken,
   idempotencyKey,
   flashMessage,
+  errorMessage = null,
+  resolutionValue,
+  noteValue,
 }: DisputePageProps) {
   const hasResolution = dispute.resolution !== null || dispute.resolution_note !== null;
 
@@ -152,6 +166,7 @@ export function DisputePage({
     <Layout title="Litige" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Litige</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
+      {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
       <section class="card">
         <div class="status-heading">
           <h2 class="order-card-title">{dispute.order.listing_title}</h2>
@@ -192,6 +207,12 @@ export function DisputePage({
                 <dd>{dispute.resolution_note}</dd>
               </>
             )}
+            {dispute.resolved_by_name === null ? null : (
+              <>
+                <dt>Résolu par</dt>
+                <dd>{dispute.resolved_by_name}</dd>
+              </>
+            )}
             {dispute.resolved_at === null ? null : (
               <>
                 <dt>Résolu le</dt>
@@ -210,9 +231,15 @@ export function DisputePage({
             <div class="field">
               <label for="dispute-resolution">Décision</label>
               <select id="dispute-resolution" name="resolution" required>
-                <option value="remboursement">Remboursement</option>
-                <option value="versement">Versement au vendeur</option>
-                <option value="partage">Partage</option>
+                <option value="remboursement" selected={resolutionValue === "remboursement"}>
+                  Remboursement
+                </option>
+                <option value="versement" selected={resolutionValue === "versement"}>
+                  Versement au vendeur
+                </option>
+                <option value="partage" selected={resolutionValue === "partage"}>
+                  Partage
+                </option>
               </select>
             </div>
             <div class="field">
@@ -224,7 +251,9 @@ export function DisputePage({
                 minlength={1}
                 maxlength={500}
                 required
-              ></textarea>
+              >
+                {noteValue ?? ""}
+              </textarea>
               <span class="help">1 à 500 caractères.</span>
             </div>
             <button class="button" type="submit">

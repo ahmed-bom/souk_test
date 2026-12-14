@@ -89,6 +89,7 @@ export type DisputeDto = {
   opened_by: string;
   opened_at: number;
   resolved_by: string | null;
+  resolved_by_name: string | null;
   resolved_at: number | null;
   order: DisputeOrderSummary;
 };
@@ -131,10 +132,12 @@ type DisputeDetailRow = {
   listingTitle: string;
   buyerName: string;
   sellerName: string;
+  resolverName: string | null;
 };
 
 const disputeBuyer = alias(users, "dispute_order_buyer");
 const disputeSeller = alias(users, "dispute_order_seller");
+const disputeResolver = alias(users, "dispute_resolver");
 
 const detailSelection = {
   dispute: disputes,
@@ -142,6 +145,7 @@ const detailSelection = {
   listingTitle: listings.title,
   buyerName: disputeBuyer.name,
   sellerName: disputeSeller.name,
+  resolverName: disputeResolver.name,
 };
 
 function toDisputeDto(row: DisputeDetailRow): DisputeDto {
@@ -156,6 +160,7 @@ function toDisputeDto(row: DisputeDetailRow): DisputeDto {
     opened_by: row.dispute.openedBy,
     opened_at: row.dispute.createdAt,
     resolved_by: row.dispute.resolvedBy,
+    resolved_by_name: row.resolverName ?? null,
     resolved_at: row.dispute.resolvedAt,
     order: {
       id: row.order.id,
@@ -192,7 +197,8 @@ export function createDisputeService({
       .innerJoin(orders, eq(orders.id, disputes.orderId))
       .innerJoin(listings, eq(listings.id, orders.listingId))
       .innerJoin(disputeBuyer, eq(disputeBuyer.id, orders.buyerId))
-      .innerJoin(disputeSeller, eq(disputeSeller.id, orders.sellerId));
+      .innerJoin(disputeSeller, eq(disputeSeller.id, orders.sellerId))
+      .leftJoin(disputeResolver, eq(disputeResolver.id, disputes.resolvedBy));
   }
 
   function loadDetail(disputeId: string): DisputeDetailRow | undefined {

@@ -17,6 +17,7 @@ export const DISPUTE_KEYS = [
   "resolution_note",
   "resolved_at",
   "resolved_by",
+  "resolved_by_name",
   "status",
 ].sort();
 
@@ -79,6 +80,7 @@ export type Dispute = {
   opened_by: string;
   opened_at: number;
   resolved_by: string | null;
+  resolved_by_name: string | null;
   resolved_at: number | null;
   order: DisputeOrderSummary;
 };

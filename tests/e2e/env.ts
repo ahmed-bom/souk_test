@@ -256,6 +256,11 @@ const ORDER_SCENARIO_TITLES = {
   "ship-details": "Commande expédiée avec suivi détaillé",
   "nojs-confirm": "Commande à réceptionner sans JavaScript",
   "nojs-cancel": "Commande à annuler sans JavaScript",
+  // M9-04 dedicated fixtures: a delivered order whose dispute window has
+  // already passed (seeded in the past, never reached by time travel on the
+  // shared clock) and a fresh open dispute for the no-JS resolution flow.
+  "window-passed": "Commande livrée, délai de litige dépassé",
+  "nojs-resolve": "Commande pour résolution sans JavaScript",
 } as const;
 
 export type E2EOrderScenario = keyof typeof ORDER_SCENARIO_TITLES;

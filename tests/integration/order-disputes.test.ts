@@ -271,6 +271,11 @@ async function expectError(
 
 function expectDisputeShape(dispute: Dispute): void {
   expect(Object.keys(dispute).sort()).toEqual(DISPUTE_KEYS);
+  if (dispute.resolved_by === null) {
+    expect(dispute.resolved_by_name).toBeNull();
+  } else {
+    expect(dispute.resolved_by_name).toBe(admin.name);
+  }
   expect(Object.keys(dispute.order).sort()).toEqual(DISPUTE_ORDER_KEYS);
   expect(dispute.status).toBe(dispute.status.toLowerCase());
   expect(dispute.reason).toMatch(/^[A-Z_]+$/);
@@ -609,6 +614,7 @@ describe("opening a dispute", () => {
       opened_by: buyer.id,
       opened_at: openedAt,
       resolved_by: null,
+      resolved_by_name: null,
       resolved_at: null,
     });
     expect(dispute.order).toMatchObject({
@@ -952,6 +958,7 @@ describe("admin resolution", () => {
       resolution: "refund",
       resolution_note: DEFAULT_NOTE,
       resolved_by: admin.id,
+      resolved_by_name: admin.name,
       resolved_at: resolveAt,
       opened_by: buyer.id,
       opened_at: dispute.opened_at,
@@ -1070,6 +1077,7 @@ describe("admin resolution", () => {
       resolution: "release",
       resolution_note: DEFAULT_NOTE,
       resolved_by: admin.id,
+      resolved_by_name: admin.name,
       resolved_at: resolveAt,
     });
     expect(body.order).toMatchObject({
@@ -1163,6 +1171,7 @@ describe("admin resolution", () => {
       resolution: "split",
       resolution_note: DEFAULT_NOTE,
       resolved_by: admin.id,
+      resolved_by_name: admin.name,
       resolved_at: resolveAt,
     });
     expect(body.order).toMatchObject({
@@ -1618,6 +1627,8 @@ describe("dispute list and detail", () => {
     expect(filtered.data[0]?.id).toBe(resolved.dispute.id);
     expect(filtered.data[0]?.status).toBe("resolved_refund");
     expect(filtered.data[0]?.resolution).toBe("refund");
+    expect(filtered.data[0]?.resolved_by).toBe(admin.id);
+    expect(filtered.data[0]?.resolved_by_name).toBe(admin.name);
 
     const invalidStatus = await request(harness.app, "/api/v1/disputes?status=bogus", {
       cookies: adminSession.cookies,
@@ -1648,6 +1659,7 @@ describe("dispute list and detail", () => {
       resolution: null,
       opened_by: buyer.id,
       resolved_by: null,
+      resolved_by_name: null,
       resolved_at: null,
     });
     expect(asBuyer.order).toMatchObject({

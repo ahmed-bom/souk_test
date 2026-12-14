@@ -453,6 +453,8 @@ describe("dispute ownership", () => {
       })(),
     );
     expect(Object.keys(ownDetail).sort()).toEqual([...DISPUTE_KEYS].sort());
+    expect(ownDetail.resolved_by).toBeNull();
+    expect(ownDetail.resolved_by_name).toBeNull();
     expect(Object.keys(ownDetail.order).sort()).toEqual([...DISPUTE_ORDER_KEYS].sort());
 
     for (const auth of [buyerSession, sellerSession]) {

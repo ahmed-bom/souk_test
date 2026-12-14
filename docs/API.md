@@ -758,6 +758,7 @@ The dispute object is:
   "opened_by": "uuid",
   "opened_at": 1760000000000,
   "resolved_by": null,
+  "resolved_by_name": null,
   "resolved_at": null,
   "order": {
     "id": "uuid",

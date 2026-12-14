@@ -226,6 +226,36 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
   }
 
+  function renderDispute(
+    c: Context,
+    user: AuthUser,
+    dispute: DisputeDto,
+    options: {
+      flashMessage: string | null;
+      errorMessage?: string | null | undefined;
+      resolutionValue?: string | undefined;
+      noteValue?: string | undefined;
+      status?: ContentfulStatusCode;
+    },
+  ) {
+    const page = (
+      <DisputePage
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+        dispute={dispute}
+        canResolve={user.role === "ADMIN" && dispute.status === "open"}
+        csrfToken={formToken(c)}
+        idempotencyKey={randomUUID()}
+        flashMessage={options.flashMessage}
+        errorMessage={options.errorMessage ?? null}
+        resolutionValue={options.resolutionValue}
+        noteValue={options.noteValue}
+      />
+    );
+    return options.status === undefined ? c.html(page) : c.html(page, options.status);
+  }
+
   function renderReview(
     c: Context,
     user: AuthUser,
@@ -352,18 +382,7 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
       );
     }
 
-    return c.html(
-      <DisputePage
-        user={user}
-        demoMode={config.demoMode}
-        demoNow={clock.now()}
-        dispute={dispute}
-        canResolve={user.role === "ADMIN" && dispute.status === "open"}
-        csrfToken={formToken(c)}
-        idempotencyKey={randomUUID()}
-        flashMessage={flashMessage(c)}
-      />,
-    );
+    return renderDispute(c, user, dispute, { flashMessage: flashMessage(c) });
   });
 
   app.post(
@@ -373,20 +392,43 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
     async (c) => {
       const user = currentUser(c);
       const disputeId = c.req.param("id");
+      let resolutionValue = "";
+      let noteValue = "";
       try {
         const body = await readForm(c);
-        const resolution = RESOLUTION_BY_VALUE[formValue(body, "resolution").trim()];
+        resolutionValue = formValue(body, "resolution").trim();
+        noteValue = formValue(body, "note");
+        const resolution = RESOLUTION_BY_VALUE[resolutionValue];
         if (resolution === undefined) {
           throw appError("VALIDATION_ERROR", undefined, "La décision sélectionnée est invalide.");
         }
         disputes.resolve(viewerOf(user), disputeId, {
           resolution,
-          note: formValue(body, "note").trim(),
+          note: noteValue.trim(),
         });
         return c.redirect(`/litiges/${disputeId}?statut=disputeResolved`, 303);
       } catch (error) {
         if (!isAppError(error)) {
           throw error;
+        }
+        if (error.code === "VALIDATION_ERROR") {
+          let fresh: DisputeDto | undefined;
+          try {
+            fresh = disputes.get(viewerOf(user), disputeId);
+          } catch (fetchError) {
+            if (!isAppError(fetchError)) {
+              throw fetchError;
+            }
+          }
+          if (fresh !== undefined) {
+            return renderDispute(c, user, fresh, {
+              flashMessage: null,
+              errorMessage: error.message,
+              resolutionValue,
+              noteValue,
+              status: ERROR_HTTP_STATUS.VALIDATION_ERROR,
+            });
+          }
         }
         return renderError(
           c,

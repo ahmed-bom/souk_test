@@ -1615,6 +1615,38 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       createdAt: at(25_000),
       shipByAt: now + 2 * day,
     });
+    // M9-04 fixtures: the window-passed order is seeded already delivered
+    // with its seven-day window in the past (the request-start sweep will
+    // complete it); the no-JS resolution order carries a fresh open dispute
+    // that no other scenario resolves.
+    createScenario({
+      slug: "window-passed",
+      project,
+      status: "DELIVERED",
+      askAm: 71_000,
+      createdAt: at(26_000),
+      shipByAt: at(10 * day),
+      shippedAt: at(10 * day),
+      deliveredAt: at(8 * day),
+      autoConfirmAt: now + 6 * day,
+      disputeWindowEndsAt: at(1 * day),
+    });
+    createScenario({
+      slug: "nojs-resolve",
+      project,
+      status: "DISPUTED",
+      askAm: 72_000,
+      createdAt: at(27_000),
+      shipByAt: at(8 * day),
+      shippedAt: at(6 * day),
+      deliveredAt: at(2 * day),
+      autoConfirmAt: now + 10 * day,
+      disputeWindowEndsAt: now + 5 * day,
+      dispute: {
+        reason: "OTHER",
+        description: "Le colis est arrivé sans les accessoires annoncés avec l'article.",
+      },
+    });
   }
 }
 
