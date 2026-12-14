@@ -23,7 +23,7 @@ import {
   listingStatusLabel,
 } from "./format.js";
 import { Layout } from "./layout.js";
-import { OrderStatusBadge } from "./orders.js";
+import { ORDER_STATUS_LABELS, OrderStatusBadge } from "./orders.js";
 
 type AdminPageProps = {
   user: AuthUser;
@@ -873,8 +873,14 @@ export function AdminListingsPage({
   );
 }
 
+export type AdminOrdersFilters = {
+  q: string;
+  status: string;
+};
+
 export type AdminOrdersPageProps = AdminPageProps & {
   rows: { order: OrderListItem; cancelKey: string }[];
+  filters: AdminOrdersFilters;
   csrfToken: string;
   previousHref: string | null;
   nextHref: string | null;
@@ -886,6 +892,7 @@ export function AdminOrdersPage({
   demoMode,
   demoNow,
   rows,
+  filters,
   csrfToken,
   previousHref,
   nextHref,
@@ -896,7 +903,33 @@ export function AdminOrdersPage({
       <h1>Commandes</h1>
       <p class="lede">Toutes les commandes de la plateforme.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <div class="table-wrap">
+      <form method="get" action="/admin/commandes" class="filter-panel">
+        <div class="filter-grid">
+          <div class="field">
+            <label for="admin-orders-q">Rechercher</label>
+            <input id="admin-orders-q" name="q" type="search" value={filters.q} />
+          </div>
+          <div class="field">
+            <label for="admin-orders-status">Statut</label>
+            <select id="admin-orders-status" name="status">
+              <option value="" selected={filters.status === ""}>
+                Tous
+              </option>
+              {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
+                <option value={value} selected={filters.status === value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div class="filter-submit">
+            <button class="button" type="submit">
+              Rechercher
+            </button>
+          </div>
+        </div>
+      </form>
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -948,7 +981,11 @@ export function AdminOrdersPage({
                             required
                           />
                         </div>
-                        <button class="button button-danger button-compact" type="submit">
+                        <button
+                          class="button button-danger button-compact"
+                          type="submit"
+                          data-confirm="Annuler cette commande ? Le montant séquestré sera remboursé à l'acheteur."
+                        >
                           Annuler
                         </button>
                       </form>
@@ -1089,7 +1126,7 @@ export function AdminDisputesPage({ user, demoMode, demoNow, rows }: AdminDisput
     <Layout title="Litiges" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Litiges</h1>
       <p class="lede">Tous les litiges ouverts, en cours de résolution ou résolus.</p>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>

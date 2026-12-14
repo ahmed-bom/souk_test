@@ -14,6 +14,7 @@ import {
   listingFixtureTitle,
   listingSellerEmail,
   listingSellerName,
+  orderFixtureId,
   orderListingTitle,
 } from "./env.js";
 import {
@@ -260,6 +261,69 @@ async function createThrowawayListing(
     return (href ?? "").replace("/annonces/", "");
   } finally {
     await sellerContext.close();
+  }
+}
+
+/**
+ * Create a fresh FUNDED throwaway order titled `title`: publishes a listing
+ * as the seeded per-project seller, registers and KYC-approves a buyer,
+ * funds the buyer with 500 MAD -> AM, then Buy Nows the listing through the
+ * real UI. Returns the listing and order ids. The admin page (already the
+ * test's `page`) is used for the KYC approval, mirroring the :611 flow.
+ */
+async function createFundedThrowawayOrderForAdmin(
+  browser: import("@playwright/test").Browser,
+  adminPage: Page,
+  title: string,
+): Promise<{ listingId: string; orderId: string }> {
+  const listingId = await createThrowawayListing(browser, title);
+
+  const buyerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const buyerPage = await buyerContext.newPage();
+  const buyerProblems = watchPage(buyerPage);
+  const registration: Registration = {
+    name: "Acheteur Administration Confirmation",
+    email: uniqueEmail("admin-confirmation"),
+  };
+  const idNumber = `CIN-${randomUUID()}`;
+
+  try {
+    await registerAndVerify(buyerPage, registration);
+    await submitKyc(buyerPage, { fullName: registration.name, idNumber });
+
+    await loginAdmin(adminPage);
+    await approveKyc(adminPage, registration, idNumber);
+
+    await buyerPage.goto("/portefeuille");
+    await expectPageShell(buyerPage);
+    const buyForm = formWithButton(buyerPage, "Acheter des AM");
+    await buyForm.getByLabel("Montant (MAD)").fill("500");
+    await buyForm.getByRole("button", { name: "Acheter des AM", exact: true }).click();
+    await expect(buyerPage.getByText(/499,00\s*AM/i).first()).toBeVisible();
+
+    await buyerPage.goto(`/annonces/${listingId}`);
+    await expectPageShell(buyerPage);
+    await buyerPage.getByRole("link", { name: "Acheter maintenant", exact: true }).click();
+    await expect(buyerPage).toHaveURL(new RegExp(`/annonces/${listingId}/acheter(?:[?#]|$)`));
+    await expectPageShell(buyerPage);
+    const confirmForm = formWithButton(buyerPage, "Confirmer l'achat");
+    await confirmForm.getByRole("button", { name: "Confirmer l'achat", exact: true }).click();
+    await expectPageShell(buyerPage);
+    await expect(buyerPage.getByText(/achat immédiat confirmé/i).first()).toBeVisible();
+
+    await buyerPage.goto("/commandes");
+    await expectPageShell(buyerPage);
+    const buyerOrderLink = buyerPage
+      .locator("main")
+      .getByRole("link", { name: title, exact: true })
+      .first();
+    await expect(buyerOrderLink).toBeVisible();
+    const orderHref = await buyerOrderLink.getAttribute("href");
+    expect(orderHref).toMatch(/^\/commandes\/[^/]+$/);
+    expectNoPageProblems(buyerProblems);
+    return { listingId, orderId: (orderHref ?? "").replace("/commandes/", "") };
+  } finally {
+    await buyerContext.close();
   }
 }
 
@@ -678,7 +742,21 @@ test("admin order detail renders and admin cancels a FUNDED throwaway order", as
     await cancelForm
       .getByLabel(/motif/i)
       .fill(`Annulation administration ${randomUUID().slice(0, 8)}`);
-    await cancelForm.getByRole("button", { name: "Annuler", exact: true }).click();
+    // M10-05 (manager-authorized adaptation of this click step only): the
+    // cancel submit carries the pinned data-confirm and the JS dialog must
+    // be confirmed before the form posts. Final assertions below unchanged.
+    const cancelButton = cancelForm.getByRole("button", { name: "Annuler", exact: true });
+    await expect(cancelButton).toHaveAttribute(
+      "data-confirm",
+      "Annuler cette commande ? Le montant séquestré sera remboursé à l'acheteur.",
+    );
+    await cancelButton.click();
+    const confirmDialog = page.locator("dialog.confirm-dialog");
+    await expect(confirmDialog).toBeVisible();
+    await expect(confirmDialog).toContainText(
+      "Annuler cette commande ? Le montant séquestré sera remboursé à l'acheteur.",
+    );
+    await confirmDialog.getByRole("button", { name: "Confirmer", exact: true }).click();
     await expectPageShell(page);
     await expect(page).toHaveURL(/\/admin\/commandes(?:[?#]|$)/);
 
@@ -1842,6 +1920,356 @@ test("admin annonces and categories fit 390 px without horizontal overflow", asy
 
   await gotoAdmin(page, "/admin/categories");
   await expectNoHorizontalOverflow(page, "/admin/categories");
+
+  expectNoPageProblems(problems);
+});
+
+// M10-05 admin orders & disputes contract (manager-pinned gaps; TASKS.md
+// M10-05: order list/filter/detail/cancel, dispute list/detail/resolve,
+// confirmation dialogs; src/views/admin.tsx AdminOrdersPage /
+// AdminOrderDetailPage / AdminDisputesPage; src/http/pages/admin.pages.tsx
+// renderOrders + commandes/litiges handlers; src/services/order.service.ts
+// listAdmin/AdminOrderListQuery):
+// - Already covered above and NOT re-pinned here: seeded orders list with
+//   buyer/seller/total/status (:590), admin detail + cancel of a FUNDED
+//   throwaway -> "Annulée" (:611, click step adapted below for the dialog),
+//   seeded litiges list linking to /litiges/:id (:699), and every
+//   refund/release/split resolve flow in disputes-reviews.spec.ts (manager:
+//   dialogs scope to order cancel ONLY; resolve stays instant by design).
+// - Service q semantics (order.service.ts listAdmin): q is a case-insensitive
+//   LIKE substring over order id, listing title, and buyer/seller name or
+//   e-mail. The filter pins therefore search by a seeded listing title.
+//   Status values are the lowercase OrderStatusLabel codes; badge labels are
+//   ORDER_STATUS_LABELS in src/views/orders.tsx (funded "Séquestre", shipped
+//   "Expédiée", delivered "Livrée", disputed "Litige", refunded "Remboursée",
+//   completed "Terminée", split "Partagée", cancelled "Annulée").
+// - The orders filter form is currently ABSENT (renderOrders passes no
+//   q/status and AdminOrdersPage renders no form), so the form, q-drive,
+//   status-drive and q-pagination-preserve pins below are RED. Pagination
+//   preserve is pinned through q only: on the fresh seeded harness
+//   q="Commande" matches 64 orders (> PAGE_SIZE 20, API probe total 64),
+//   while no single status exceeds 20 seeded rows (funded 16, refunded 2;
+//   completed 16 by the server.ts scenario count), so a status-filtered
+//   second page is not deterministically reachable and is not pinned.
+// - Both `.table-wrap`s (commandes, litiges) currently lack tabindex, so the
+//   populated pins are RED. The commandes empty state IS reachable via
+//   ?page=999 ("Aucune commande trouvée.") and is pinned; the litiges empty
+//   state is NOT reachable (handler fixes page=1/limit=20 over 16 seeded
+//   disputes — API probe GET /api/v1/disputes total 16), so litiges is
+//   pinned populated only and the fix must be unconditional on the wrap.
+// - Disputes pagination is deliberately NOT pinned: the fresh-seed total is
+//   16 (<= 20; 8 dispute-bearing scenarios per project in server.ts), so
+//   /admin/litiges page 2 is unreachable deterministically. Disputes created
+//   dynamically by other specs during a full-suite run could pass 20
+//   transiently, but never deterministically before this list is read.
+// - Cancel dialog (manager-pinned text): the cancel submit button carries
+//   data-confirm="Annuler cette commande ? Le montant séquestré sera
+//   remboursé à l'acheteur."; confirm-dialog.js intercepts the submit,
+//   shows dialog.confirm-dialog with that text, and its "Confirmer" posts
+//   while its "Annuler" posts nothing. The :611 cancel test above is the
+//   manager-authorized adaptation: only its click step now asserts the
+//   attribute, opens the dialog, and clicks "Confirmer"; every final
+//   assertion there keeps its previous strength.
+// - Cancel validation: the annuler handler calls requireReason(reason, 1,
+//   200), so an empty Motif (native required bypassed via novalidate,
+//   existing pattern) renders the French "Le motif est requis." alert at
+//   HTTP 422 and mutates nothing. Once data-confirm lands, the intercepted
+//   empty submit must be confirmed in the dialog to reach that server error.
+
+test("admin commandes and litiges table-wraps are keyboard-focusable when populated and when commandes is empty", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  await gotoAdmin(page, "/admin/commandes");
+  const ordersWrap = page.locator(".table-wrap").first();
+  await expect(ordersWrap).toBeVisible();
+  await expect(ordersWrap).toHaveAttribute("tabindex", "0");
+  await ordersWrap.focus();
+  await expect(ordersWrap).toBeFocused();
+
+  await gotoAdmin(page, "/admin/commandes?page=999");
+  await expect(page.locator("main").getByText("Aucune commande trouvée.").first()).toBeVisible();
+  const emptyOrdersWrap = page.locator(".table-wrap").first();
+  await expect(emptyOrdersWrap).toBeVisible();
+  await expect(emptyOrdersWrap).toHaveAttribute("tabindex", "0");
+  await emptyOrdersWrap.focus();
+  await expect(emptyOrdersWrap).toBeFocused();
+
+  await gotoAdmin(page, "/admin/litiges");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  const disputesWrap = page.locator(".table-wrap").first();
+  await expect(disputesWrap).toBeVisible();
+  await expect(disputesWrap).toHaveAttribute("tabindex", "0");
+  await disputesWrap.focus();
+  await expect(disputesWrap).toBeFocused();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes renders the Rechercher and Statut filter form with Tous plus the eight French status labels", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/commandes");
+
+  const search = page.getByLabel("Rechercher", { exact: true });
+  await expect(search).toBeVisible();
+  await expect(search).toHaveAttribute("name", "q");
+  const filterForm = search.locator("xpath=ancestor::form[1]");
+  await expect(filterForm).toHaveAttribute("method", "get");
+  await expect(filterForm).toHaveAttribute("action", "/admin/commandes");
+  await expect(filterForm.locator('button[type="submit"]')).toBeVisible();
+
+  const statusSelect = page.getByLabel("Statut", { exact: true });
+  await expect(statusSelect).toBeVisible();
+  await expect(statusSelect).toHaveAttribute("name", "status");
+  const optionTexts = (await statusSelect.locator("option").allTextContents()).map((text) =>
+    text.trim(),
+  );
+  expect(optionTexts).toHaveLength(9);
+  expect(optionTexts).toEqual(
+    expect.arrayContaining([
+      "Tous",
+      "Séquestre",
+      "Expédiée",
+      "Livrée",
+      "Litige",
+      "Remboursée",
+      "Terminée",
+      "Partagée",
+      "Annulée",
+    ]),
+  );
+  const optionValues = await statusSelect.evaluate((element) =>
+    [...element.options].map((option) => option.value),
+  );
+  expect(new Set(optionValues)).toEqual(
+    new Set([
+      "",
+      "funded",
+      "shipped",
+      "delivered",
+      "disputed",
+      "refunded",
+      "completed",
+      "split",
+      "cancelled",
+    ]),
+  );
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes q search via the filter form shows the matching seeded order and excludes another seeded title", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/commandes");
+
+  const fundedTitle = orderListingTitle("badge-funded", project());
+  const shippedTitle = orderListingTitle("badge-shipped", project());
+
+  const search = page.getByLabel("Rechercher", { exact: true });
+  await expect(search).toBeVisible();
+  await search.fill(fundedTitle);
+  const filterForm = search.locator("xpath=ancestor::form[1]");
+  await filterForm.locator('button[type="submit"]').first().click();
+  await expectPageShell(page);
+  expect(new URL(page.url()).searchParams.get("q")).toBe(fundedTitle);
+  // The rendered form reflects the applied search term.
+  await expect(page.getByLabel("Rechercher", { exact: true })).toHaveValue(fundedTitle);
+
+  const rows = page.locator("tbody tr");
+  const rowCount = await rows.count();
+  expect(rowCount, "q-filtered rows").toBeGreaterThanOrEqual(1);
+  await expect(rows.filter({ hasText: fundedTitle }).first()).toBeVisible();
+  await expect(rows.filter({ hasText: shippedTitle })).toHaveCount(0);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes Statut filter Remboursée via the select and via status=refunded shows only Remboursée rows", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/commandes");
+
+  const statusSelect = page.getByLabel("Statut", { exact: true });
+  await expect(statusSelect).toBeVisible();
+  await statusSelect.selectOption({ label: "Remboursée" });
+  const filterForm = statusSelect.locator("xpath=ancestor::form[1]");
+  await filterForm.locator('button[type="submit"]').first().click();
+  await expectPageShell(page);
+  expect(new URL(page.url()).searchParams.get("status")).toBe("refunded");
+  await expect(page.getByLabel("Statut", { exact: true })).toHaveValue("refunded");
+
+  // Statut is the sixth column (Référence/Titre/Acheteur/Vendeur/Total/Statut/Action).
+  const assertOnlyRefunded = async () => {
+    const rows = page.locator("tbody tr");
+    const rowCount = await rows.count();
+    expect(rowCount, "refunded-filtered rows").toBeGreaterThanOrEqual(1);
+    for (let index = 0; index < rowCount; index += 1) {
+      await expect(rows.nth(index).locator("td").nth(5)).toHaveText("Remboursée");
+    }
+  };
+  await assertOnlyRefunded();
+
+  await gotoAdmin(page, "/admin/commandes?status=refunded");
+  await expect(page.getByLabel("Statut", { exact: true })).toHaveValue("refunded");
+  await assertOnlyRefunded();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes pagination links preserve the q filter across pages", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  // q matches the listing title: every seeded order title starts with
+  // "Commande", so this filtered result exceeds PAGE_SIZE=20 deterministically.
+  await gotoAdmin(page, "/admin/commandes?q=Commande");
+  await expect(page.getByLabel("Rechercher", { exact: true })).toHaveValue("Commande");
+
+  const pageOneRows = page.locator("tbody tr");
+  await expect(pageOneRows).toHaveCount(20);
+  const rowIdentity = async (row: Locator): Promise<string> =>
+    `${(await row.locator("td").nth(0).textContent()) ?? ""}|${(await row.locator("td").nth(1).textContent()) ?? ""}`;
+  const pageOneRefs: string[] = [];
+  for (let index = 0; index < 20; index += 1) {
+    pageOneRefs.push(await rowIdentity(pageOneRows.nth(index)));
+  }
+
+  const next = page.getByRole("link", { name: /suivant/i }).first();
+  await expect(next).toBeVisible();
+  const nextHref = await next.getAttribute("href");
+  expect(nextHref).toContain("q=Commande");
+  expect(new URL(nextHref ?? "", E2E_BASE_URL).searchParams.get("page")).toBe("2");
+
+  await next.click();
+  await expectPageShell(page);
+  expect(new URL(page.url()).searchParams.get("q")).toBe("Commande");
+  expect(new URL(page.url()).searchParams.get("page")).toBe("2");
+
+  const pageTwoRows = page.locator("tbody tr");
+  const pageTwoCount = await pageTwoRows.count();
+  expect(pageTwoCount, "page 2 rows").toBeGreaterThanOrEqual(1);
+  const pageTwoRefs: string[] = [];
+  for (let index = 0; index < pageTwoCount; index += 1) {
+    pageTwoRefs.push(await rowIdentity(pageTwoRows.nth(index)));
+  }
+  expect(pageTwoRefs.filter((ref) => pageOneRefs.includes(ref))).toEqual([]);
+
+  const previous = page.getByRole("link", { name: /précédent/i }).first();
+  await expect(previous).toBeVisible();
+  expect(await previous.getAttribute("href")).toContain("q=Commande");
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes cancel dialog dismiss keeps a fresh FUNDED throwaway order funded", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const problems = watchPage(page);
+  const title = `Commande administration confirmation refusée ${randomUUID().slice(0, 8)}`;
+  await createFundedThrowawayOrderForAdmin(browser, page, title);
+
+  await gotoAdmin(page, "/admin/commandes");
+  const row = await gotoRowAcrossPages(page, "/admin/commandes", title, 3);
+  await expect(row.locator("td").nth(5)).toHaveText("Séquestre");
+
+  const cancelForm = formWithButton(row, "Annuler");
+  const cancelButton = cancelForm.getByRole("button", { name: "Annuler", exact: true });
+  await expect(cancelButton).toHaveAttribute(
+    "data-confirm",
+    "Annuler cette commande ? Le montant séquestré sera remboursé à l'acheteur.",
+  );
+  await cancelForm.getByLabel(/motif/i).fill(`Annulation refusée ${randomUUID().slice(0, 8)}`);
+  await cancelButton.click();
+
+  const dialog = page.locator("dialog.confirm-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(
+    "Annuler cette commande ? Le montant séquestré sera remboursé à l'acheteur.",
+  );
+  await dialog.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/admin\/commandes(?:[?#]|$)/);
+  await expectPageShell(page);
+
+  const stillFundedRow = await gotoRowAcrossPages(page, "/admin/commandes", title, 3);
+  await expect(stillFundedRow.locator("td").nth(5)).toHaveText("Séquestre");
+  await expect(formWithButton(stillFundedRow, "Annuler")).toBeVisible();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin commandes cancel with an empty Motif shows the French motif alert and keeps the order funded", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const problems = watchPage(page);
+  const title = `Commande administration motif vide ${randomUUID().slice(0, 8)}`;
+  await createFundedThrowawayOrderForAdmin(browser, page, title);
+
+  await gotoAdmin(page, "/admin/commandes");
+  const row = await gotoRowAcrossPages(page, "/admin/commandes", title, 3);
+  await expect(row.locator("td").nth(5)).toHaveText("Séquestre");
+
+  const cancelForm = formWithButton(row, "Annuler");
+  // Bypass native required so the server-side French error is exercised.
+  await cancelForm.evaluate((element) => {
+    element.setAttribute("novalidate", "");
+  });
+  await cancelForm.getByRole("button", { name: "Annuler", exact: true }).click();
+
+  // With data-confirm the empty submit is intercepted first; confirming in
+  // the dialog is what reaches the handler's requireReason(1, 200) error.
+  const dialog = page.locator("dialog.confirm-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(
+    "Annuler cette commande ? Le montant séquestré sera remboursé à l'acheteur.",
+  );
+  await dialog.getByRole("button", { name: "Confirmer", exact: true }).click();
+
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Le motif est requis." }).first(),
+  ).toBeVisible();
+  await expect(
+    page.locator("main").getByText("Le motif est requis.", { exact: true }),
+  ).toBeVisible();
+
+  const stillFundedRow = await gotoRowAcrossPages(page, "/admin/commandes", title, 3);
+  await expect(stillFundedRow.locator("td").nth(5)).toHaveText("Séquestre");
+  await expect(formWithButton(stillFundedRow, "Annuler")).toBeVisible();
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("admin commandes, order detail, and litiges fit 390 px without horizontal overflow", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await gotoAdmin(page, "/admin/commandes");
+  await expectNoHorizontalOverflow(page, "/admin/commandes");
+
+  const detailPath = `/admin/commandes/${orderFixtureId("badge-funded", project())}`;
+  await gotoAdmin(page, detailPath);
+  await expect(page.locator("main").getByText("Séquestre", { exact: true }).first()).toBeVisible();
+  await expectNoHorizontalOverflow(page, detailPath);
+
+  await gotoAdmin(page, "/admin/litiges");
+  await expectNoHorizontalOverflow(page, "/admin/litiges");
 
   expectNoPageProblems(problems);
 });

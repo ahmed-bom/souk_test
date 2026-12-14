@@ -6,6 +6,7 @@ import type { DbClient } from "../../db/client.js";
 import { appError, ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js";
 import { TRANSACTION_TYPES, type TransactionType } from "../../domain/ledger.js";
 import type { ListingStatus } from "../../domain/listing.js";
+import { ORDER_STATUS_LABELS, type OrderStatusLabel } from "../../domain/order.js";
 import type { Clock } from "../../lib/clock.js";
 import type { Crypto } from "../../lib/crypto.js";
 import { createAdminDashboardService } from "../../services/admin-dashboard.service.js";
@@ -296,20 +297,36 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
     c: Context,
     user: AuthUser,
     options: {
+      q: string;
+      statusFilter: string;
       pageNumber: number;
       errorMessage: string | null;
       status?: ContentfulStatusCode;
     },
   ) {
     const viewer = { id: user.id, role: "ADMIN" as const };
-    const result = orders.listAdmin(viewer, { page: options.pageNumber, limit: PAGE_SIZE });
-    const links = pageLinks("/admin/commandes", {}, options.pageNumber, result.total, PAGE_SIZE);
+    const q = options.q;
+    const status = options.statusFilter;
+    const result = orders.listAdmin(viewer, {
+      ...(q && { q }),
+      ...(status && { status: status as OrderStatusLabel }),
+      page: options.pageNumber,
+      limit: PAGE_SIZE,
+    });
+    const links = pageLinks(
+      "/admin/commandes",
+      { q, status },
+      options.pageNumber,
+      result.total,
+      PAGE_SIZE,
+    );
     const page = (
       <AdminOrdersPage
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
         rows={result.data.map((order) => ({ order, cancelKey: randomUUID() }))}
+        filters={{ q, status }}
         csrfToken={formToken(c)}
         previousHref={links.previousHref}
         nextHref={links.nextHref}
@@ -655,7 +672,12 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
   );
 
   app.get("/admin/commandes", adminGuard, (c) => {
+    const q = (c.req.query("q") ?? "").trim();
+    const rawStatus = (c.req.query("status") ?? "").toLowerCase();
+    const status = (ORDER_STATUS_LABELS as readonly string[]).includes(rawStatus) ? rawStatus : "";
     return renderOrders(c, currentUser(c), {
+      q,
+      statusFilter: status,
       pageNumber: parsePage(c.req.query("page")),
       errorMessage: null,
     });
@@ -677,6 +699,8 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           throw error;
         }
         return renderOrders(c, user, {
+          q: "",
+          statusFilter: "",
           pageNumber: 1,
           errorMessage: error.message,
           status: ERROR_HTTP_STATUS[error.code],

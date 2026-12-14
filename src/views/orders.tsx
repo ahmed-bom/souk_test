@@ -13,7 +13,7 @@ type CommonPageProps = {
   demoNow?: number | undefined;
 };
 
-const ORDER_STATUS_LABELS: Record<OrderStatusLabel, string> = {
+export const ORDER_STATUS_LABELS: Record<OrderStatusLabel, string> = {
   funded: "Séquestre",
   shipped: "Expédiée",
   delivered: "Livrée",
