@@ -364,3 +364,66 @@ export function orderEmptyBuyerEmail(projectName: string): string {
 export function orderEmptySellerEmail(projectName: string): string {
   return `commandes-vendeur-vide-${e2eOrdersProject(projectName)}@souk.test`;
 }
+
+// M9-07 full-loop fixtures. Every loop gets its own per-project buyer, seller,
+// and listing(s) so chromium and mobile (and the other specs sharing this
+// server) can never race the same rows or balances. Dispute-refund/release/
+// split orders are seeded DELIVERED (the loop under test opens and resolves
+// the disputes through the UI); every other loop creates its rows through the
+// UI exactly as a user would.
+export const E2E_FULL_LOOP_PASSWORD = "Demo1234!";
+export const E2E_FULL_LOOP_PROJECTS = ["chromium", "mobile"] as const;
+export type E2EFullLoopProject = (typeof E2E_FULL_LOOP_PROJECTS)[number];
+
+const FULL_LOOP_PROJECT_LABELS: Record<E2EFullLoopProject, string> = {
+  chromium: "Chromium",
+  mobile: "Mobile",
+};
+
+const FULL_LOOP_TITLES = {
+  "offer-counter": "Casque audio boucle complète",
+  "buy-now": "Enceinte portable boucle complète",
+  "buyer-cancel": "Lampe de bureau boucle complète",
+  "no-ship": "Chaise en bois boucle complète",
+  "dispute-refund": "Tapis tissé boucle complète",
+  "dispute-release": "Sac en cuir boucle complète",
+  "dispute-split": "Montre héritée boucle complète",
+} as const;
+
+export type E2EFullLoopScenario = keyof typeof FULL_LOOP_TITLES;
+
+export function e2eFullLoopProject(projectName: string): E2EFullLoopProject {
+  if (projectName === "chromium" || projectName === "mobile") {
+    return projectName;
+  }
+  throw new Error(`Unknown Playwright project for full-loop fixtures: ${projectName}`);
+}
+
+export function fullLoopListingId(scenario: E2EFullLoopScenario, projectName: string): string {
+  return `e2e-full-loop-listing-${scenario}-${e2eFullLoopProject(projectName)}`;
+}
+
+export function fullLoopListingTitle(scenario: E2EFullLoopScenario, projectName: string): string {
+  const project = e2eFullLoopProject(projectName);
+  return `${FULL_LOOP_TITLES[scenario]} — ${FULL_LOOP_PROJECT_LABELS[project]}`;
+}
+
+export function fullLoopOrderId(scenario: E2EFullLoopScenario, projectName: string): string {
+  return `e2e-full-loop-order-${scenario}-${e2eFullLoopProject(projectName)}`;
+}
+
+export function fullLoopBuyerEmail(scenario: E2EFullLoopScenario, projectName: string): string {
+  return `boucle-acheteur-${scenario}-${e2eFullLoopProject(projectName)}@souk.test`;
+}
+
+export function fullLoopSellerEmail(scenario: E2EFullLoopScenario, projectName: string): string {
+  return `boucle-vendeur-${scenario}-${e2eFullLoopProject(projectName)}@souk.test`;
+}
+
+export function fullLoopBuyerName(scenario: E2EFullLoopScenario, projectName: string): string {
+  return `Acheteur Boucle ${scenario} ${FULL_LOOP_PROJECT_LABELS[e2eFullLoopProject(projectName)]}`;
+}
+
+export function fullLoopSellerName(scenario: E2EFullLoopScenario, projectName: string): string {
+  return `Vendeur Boucle ${scenario} ${FULL_LOOP_PROJECT_LABELS[e2eFullLoopProject(projectName)]}`;
+}

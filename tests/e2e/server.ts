@@ -28,6 +28,8 @@ import {
   E2E_DEMO_KARIM_NAME,
   E2E_DEMO_KARIM_PASSWORD,
   E2E_DIR,
+  E2E_FULL_LOOP_PASSWORD,
+  E2E_FULL_LOOP_PROJECTS,
   E2E_LISTING_DASHBOARD_SELLER_EMAIL,
   E2E_LISTING_EMPTY_SELLER_EMAIL,
   E2E_LISTING_HOME_ID,
@@ -64,9 +66,17 @@ import {
   E2E_WALLET_NOJS_MOBILE_EMAIL,
   E2E_WALLET_NON_KYC_EMAIL,
   E2E_WALLET_PASSWORD,
+  type E2EFullLoopScenario,
   type E2EOfferScenario,
   type E2EOrderScenario,
   type E2EOrdersProject,
+  fullLoopBuyerEmail,
+  fullLoopBuyerName,
+  fullLoopListingId,
+  fullLoopListingTitle,
+  fullLoopOrderId,
+  fullLoopSellerEmail,
+  fullLoopSellerName,
   KYC_DOCUMENT_PATH,
   listingFixtureId,
   listingFixtureTitle,
@@ -699,6 +709,7 @@ function seedListingFixtures(client: ReturnType<typeof openDatabase>): void {
         amount: 20_000,
         status: "PENDING",
         now: now - 1_000,
+        expiresAt: now + 30 * DAY_MS,
       });
       postOfferHold(client, buyerId, offer.amountAm + offer.shippingAm);
     }
@@ -821,6 +832,7 @@ function seedListingFixtures(client: ReturnType<typeof openDatabase>): void {
       amount: 20_000,
       status: "PENDING",
       now: now - 1_000,
+      expiresAt: now + 30 * DAY_MS,
     });
     postOfferHold(client, buyerId, quoteOffer.amountAm + quoteOffer.shippingAm);
   }
@@ -1083,6 +1095,9 @@ function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
         buyer: buyerId,
         amount,
         status: "PENDING",
+        // Far-future expiry: the M9-07 full-loop spec advances the shared
+        // clock by 7 days, and its sweep must not expire these fixtures.
+        expiresAt: now + 30 * DAY_MS,
       });
       postOfferHold(client, buyerId, offer.amountAm + offer.shippingAm);
       return offer;
@@ -1098,6 +1113,7 @@ function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
         amount: 70_000,
         feeAm: 0,
         status: "PENDING",
+        expiresAt: now + 30 * DAY_MS,
       });
     };
 
@@ -1307,6 +1323,7 @@ function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
         buyer: filtersBuyerId,
         amount,
         status,
+        ...(status === "PENDING" ? { expiresAt: now + 30 * DAY_MS } : {}),
       });
       if (status === "PENDING") {
         postOfferHold(client, filtersBuyerId, filterOffer.amountAm + filterOffer.shippingAm);
@@ -1494,7 +1511,9 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
         buyer,
         status: options.status,
         createdAt: options.createdAt,
-        shipByAt: options.shipByAt ?? now + 3 * DAY_MS,
+        // Far-future defaults: the M9-07 full-loop spec advances the shared
+        // clock by 7 days; non-terminal deadlines must survive that sweep.
+        shipByAt: options.shipByAt ?? now + 30 * DAY_MS,
         shippedAt: options.shippedAt ?? null,
         deliveredAt: options.deliveredAt ?? null,
         autoConfirmAt: options.autoConfirmAt ?? null,
@@ -1573,7 +1592,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 45_000,
       createdAt: at(1_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "badge-shipped",
@@ -1583,7 +1602,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       createdAt: at(2_000),
       shipByAt: at(4 * day),
       shippedAt: at(2 * day),
-      autoConfirmAt: now + 12 * day,
+      autoConfirmAt: now + 30 * day,
     });
     createScenario({
       slug: "badge-delivered",
@@ -1595,7 +1614,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(3 * day),
       deliveredAt: at(day),
       autoConfirmAt: now + 11 * day,
-      disputeWindowEndsAt: now + 6 * day,
+      disputeWindowEndsAt: now + 30 * day,
     });
     createScenario({
       slug: "badge-disputed",
@@ -1607,7 +1626,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(4 * day),
       deliveredAt: at(2 * day),
       autoConfirmAt: now + 10 * day,
-      disputeWindowEndsAt: now + 5 * day,
+      disputeWindowEndsAt: now + 30 * day,
       dispute: {
         reason: "DAMAGED",
         description: "Le colis est arrivé endommagé, l'article est fissuré sur le côté.",
@@ -1704,7 +1723,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 54_000,
       createdAt: at(10_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "nojs-ship",
@@ -1712,7 +1731,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 55_000,
       createdAt: at(11_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "confirm",
@@ -1722,7 +1741,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       createdAt: at(12_000),
       shipByAt: at(4 * day),
       shippedAt: at(day),
-      autoConfirmAt: now + 13 * day,
+      autoConfirmAt: now + 30 * day,
     });
     createScenario({
       slug: "cancel",
@@ -1730,7 +1749,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 57_000,
       createdAt: at(13_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "dispute",
@@ -1742,7 +1761,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(6 * day),
       deliveredAt: at(day),
       autoConfirmAt: now + 11 * day,
-      disputeWindowEndsAt: now + 6 * day,
+      disputeWindowEndsAt: now + 30 * day,
     });
     createScenario({
       slug: "nojs-dispute",
@@ -1754,7 +1773,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(6 * day),
       deliveredAt: at(day),
       autoConfirmAt: now + 11 * day,
-      disputeWindowEndsAt: now + 6 * day,
+      disputeWindowEndsAt: now + 30 * day,
     });
     createScenario({
       slug: "review",
@@ -1795,7 +1814,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(6 * day),
       deliveredAt: at(2 * day),
       autoConfirmAt: now + 10 * day,
-      disputeWindowEndsAt: now + 5 * day,
+      disputeWindowEndsAt: now + 30 * day,
       dispute: {
         reason: "NOT_AS_DESCRIBED",
         description: "Le meuble reçu est plus petit que les dimensions annoncées.",
@@ -1811,7 +1830,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(6 * day),
       deliveredAt: at(2 * day),
       autoConfirmAt: now + 10 * day,
-      disputeWindowEndsAt: now + 5 * day,
+      disputeWindowEndsAt: now + 30 * day,
       dispute: {
         reason: "OTHER",
         description: "Les deux parties ont fourni leurs preuves, le vendeur demande le versement.",
@@ -1827,7 +1846,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(6 * day),
       deliveredAt: at(2 * day),
       autoConfirmAt: now + 10 * day,
-      disputeWindowEndsAt: now + 5 * day,
+      disputeWindowEndsAt: now + 30 * day,
       dispute: {
         reason: "NOT_RECEIVED",
         description: "Le colis n'est jamais arrivé, le vendeur affirme l'avoir expédié.",
@@ -1856,7 +1875,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       askAm: 67_000,
       shippingAm: 0,
       createdAt: at(21_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "ship-validation",
@@ -1864,7 +1883,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 66_000,
       createdAt: at(22_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "ship-details",
@@ -1872,7 +1891,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 68_000,
       createdAt: at(23_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     createScenario({
       slug: "nojs-confirm",
@@ -1882,7 +1901,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       createdAt: at(24_000),
       shipByAt: at(4 * day),
       shippedAt: at(day),
-      autoConfirmAt: now + 13 * day,
+      autoConfirmAt: now + 30 * day,
     });
     createScenario({
       slug: "nojs-cancel",
@@ -1890,7 +1909,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       status: "FUNDED",
       askAm: 70_000,
       createdAt: at(25_000),
-      shipByAt: now + 2 * day,
+      shipByAt: now + 30 * day,
     });
     // M9-04 fixtures: the window-passed order is seeded already delivered
     // with its seven-day window in the past (the request-start sweep will
@@ -1918,7 +1937,7 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       shippedAt: at(6 * day),
       deliveredAt: at(2 * day),
       autoConfirmAt: now + 10 * day,
-      disputeWindowEndsAt: now + 5 * day,
+      disputeWindowEndsAt: now + 30 * day,
       dispute: {
         reason: "OTHER",
         description: "Le colis est arrivé sans les accessoires annoncés avec l'article.",
@@ -1988,6 +2007,181 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
   }
 }
 
+/**
+ * M9-07 full-loop fixtures (see env.ts FULL_LOOP_*): zero-balance accounts pin
+ * the exact wallet movements of loop 1; exactly funded accounts pin the
+ * 1 AM Buy Now fee of loops 2–3; the three dispute orders arrive DELIVERED so
+ * the loop itself opens and resolves each dispute through the UI. All
+ * deadlines sit 30 days out so the loop's own 7-day clock advances (and the
+ * sweep they trigger) cannot expire these rows.
+ */
+function seedFullLoopFixtures(client: ReturnType<typeof openDatabase>): void {
+  const crypto = createCrypto();
+  const now = Date.now();
+  const categoryRows = client.db.select().from(categories).all();
+  const categoryBySlug = new Map(categoryRows.map((row) => [row.slug, row]));
+  const maison = categoryBySlug.get("maison");
+  if (maison === undefined) {
+    throw new Error("Missing seeded category: maison");
+  }
+
+  const seedUser = (
+    scenario: E2EFullLoopScenario,
+    role: "buyer" | "seller",
+    funding: "zero" | "mad-1000" | "mad-2000",
+    project: string,
+  ): string => {
+    const id = seedFixtureUser(
+      client,
+      crypto,
+      {
+        email:
+          role === "buyer"
+            ? fullLoopBuyerEmail(scenario, project)
+            : fullLoopSellerEmail(scenario, project),
+        name:
+          role === "buyer"
+            ? fullLoopBuyerName(scenario, project)
+            : fullLoopSellerName(scenario, project),
+        kycStatus: "APPROVED",
+        password: E2E_FULL_LOOP_PASSWORD,
+      },
+      now,
+    );
+    if (funding === "mad-1000") {
+      postWelcomeBonus(client, id, 100_000);
+      postBuyAmSetup(client, id, 100_000);
+    }
+    if (funding === "mad-2000") {
+      postWelcomeBonus(client, id, 200_000);
+      postBuyAmSetup(client, id, 200_000);
+    }
+    return id;
+  };
+
+  const addAudit = (orderId: string, action: string, actorId: string, at: number): void => {
+    client.db
+      .insert(auditLog)
+      .values({
+        id: randomUUID(),
+        actorId,
+        action,
+        entityType: "ORDER",
+        entityId: orderId,
+        metadataJson: null,
+        createdAt: at,
+      })
+      .run();
+  };
+
+  for (const project of E2E_FULL_LOOP_PROJECTS) {
+    let listingIndex = 0;
+    const nextCreatedAt = (): number => {
+      listingIndex += 1;
+      return now - 300_000 - listingIndex * 1_000;
+    };
+
+    const seedActiveListing = (
+      scenario: E2EFullLoopScenario,
+      askAm: number,
+      minOfferAm: number,
+      shippingAm: number,
+    ): void => {
+      const createdAt = nextCreatedAt();
+      const listing = createListing(client, {
+        id: fullLoopListingId(scenario, project),
+        seller: seedUser(scenario, "seller", "zero", project),
+        category: maison,
+        title: fullLoopListingTitle(scenario, project),
+        description: `Description de test pour « ${fullLoopListingTitle(scenario, project)} », article en bon état.`,
+        condition: "BON_ETAT",
+        city: "Casablanca",
+        askAm,
+        minOfferAm,
+        shippingAm,
+        initialAskAm: askAm,
+        offerCount: 0,
+        priceDropEnabled: 0,
+        status: "ACTIVE",
+        expiresAt: now + 30 * DAY_MS,
+        createdAt,
+        updatedAt: createdAt,
+      });
+      addListingImage(client, listing.id, "jpegA", 0);
+    };
+
+    seedUser("offer-counter", "buyer", "zero", project);
+    seedActiveListing("offer-counter", 45_000, 25_000, 3_000);
+    seedUser("buy-now", "buyer", "mad-2000", project);
+    seedActiveListing("buy-now", 50_000, 25_000, 3_000);
+    seedUser("buyer-cancel", "buyer", "mad-1000", project);
+    seedActiveListing("buyer-cancel", 40_000, 20_000, 2_000);
+    seedUser("no-ship", "buyer", "mad-1000", project);
+    seedActiveListing("no-ship", 40_000, 20_000, 2_000);
+
+    const seedDeliveredOrder = (
+      scenario: E2EFullLoopScenario,
+      askAm: number,
+      shippingAm: number,
+      createdAgoMs: number,
+    ): void => {
+      const buyerId = seedUser(scenario, "buyer", "zero", project);
+      const sellerId = seedUser(scenario, "seller", "zero", project);
+      const createdAt = now - createdAgoMs;
+      const shippedAt = createdAt + DAY_MS;
+      const deliveredAt = createdAt + 2 * DAY_MS;
+      const title = fullLoopListingTitle(scenario, project);
+      const listing = createListing(client, {
+        id: fullLoopListingId(scenario, project),
+        seller: sellerId,
+        category: maison,
+        title,
+        description: `Description de test pour « ${title} », article en bon état.`,
+        condition: "BON_ETAT",
+        city: "Casablanca",
+        askAm,
+        minOfferAm: Math.ceil(askAm / 2_000) * 1_000,
+        shippingAm,
+        initialAskAm: askAm,
+        offerCount: 0,
+        priceDropEnabled: 0,
+        status: "SOLD",
+        expiresAt: now + 30 * DAY_MS,
+        createdAt,
+        updatedAt: createdAt,
+      });
+      addListingImage(client, listing.id, "jpegA", 0);
+
+      const order = createOrder(client, {
+        id: fullLoopOrderId(scenario, project),
+        listing,
+        buyer: buyerId,
+        status: "DELIVERED",
+        createdAt,
+        shipByAt: createdAt + 3 * DAY_MS,
+        shippedAt,
+        deliveredAt,
+        autoConfirmAt: now + 30 * DAY_MS,
+        disputeWindowEndsAt: now + 30 * DAY_MS,
+      });
+      addAudit(order.id, "ORDER_FUNDED", sellerId, createdAt);
+      addAudit(order.id, "ORDER_SHIPPED", sellerId, shippedAt);
+      addAudit(order.id, "ORDER_DELIVERED", buyerId, deliveredAt);
+    };
+
+    seedDeliveredOrder("dispute-refund", 50_000, 3_000, 3 * DAY_MS);
+    seedDeliveredOrder("dispute-release", 60_000, 3_000, 4 * DAY_MS);
+    seedDeliveredOrder("dispute-split", 45_001, 3_000, 5 * DAY_MS);
+  }
+}
+
+// M9-07 clock containment: the full-loop spec advances the shared simulated
+// clock by 7 days (twice per project run). With the production 7-day session
+// TTL every other spec's session would expire (and be deleted on load) inside
+// that window, so the harness uses 30 days. Session expiry itself is covered
+// by the Vitest integration suite against the real config.
+process.env.SESSION_TTL_DAYS ??= "30";
+
 const config = loadConfig(process.env);
 
 assertOutsideRepositoryData(config.databasePath);
@@ -2014,6 +2208,7 @@ seedWalletUsers(client);
 seedListingFixtures(client);
 seedOfferFixtures(client);
 seedOrderFixtures(client, adminId);
+seedFullLoopFixtures(client);
 
 const app = createApp({ config, client, rateLimiter: permissiveRateLimiter });
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
