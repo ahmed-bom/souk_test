@@ -663,10 +663,11 @@
   Test gate: Playwright and integration security tests.
   Evidence: tests-only hardening, zero production gaps. (1) Axe extended to the KYC queue + detail (in-spec register→verify→submit for a deterministic pending submission) and swept across all admin GET pages — zero serious/critical violations anywhere (closes the M10-02 residual). (2) Emails-pagination subset flake fixed test-side: the test now reads the live outbox total and registers exactly enough fresh accounts to overflow page 1 deterministically (assertions unchanged); proven green in the isolated fresh-DB subset that previously failed. (3) Admin POST authz matrix completed in `tests/security/admin-pages-authz.test.ts` (4→13 tests): all 11 admin page POSTs × anon (303 `/connexion`) / buyer / seller (French 403) with per-route no-side-effect assertions (rows, balances, ledger, sessions, clock offset unchanged), actor's own parties included for order cancel; plus a missing-CSRF spot pin (`403 CSRF_INVALID`, listing unchanged). Covered-before confirmed for KYC approve/reject anon/non-admin and dispute resolve. (4) Demo-off audit: GET 404, all demo POSTs 404, banner/panel/dashboard-clock absent — jointly complete across `demo-pages.test.ts` + `admin-demo-page.test.ts`, no gaps. Sweep green: admin+admin-kyc E2E 134/134, demo+accessibility 30/30, full unit 1791 tests, coverage exits 0 (thresholds unchanged). Tester + Manager signed 2026-12-14.
 
-- [ ] **M10-09 — M10 gate**
+- [x] **M10-09 — M10 gate**
   Owner: Manager · Depends: M10-01 through M10-08
   Acceptance: Admin can operate the demo end to end.
   Test gate: `make check`; manager review; commit `feat: add admin pages`; tag `v0.10.0`.
+  Evidence: per-task commits land M10-01…M10-08 individually (dashboard previews → KYC queue/detail → users list/detail → listings/categories → orders filter+cancel dialog → ledger accounts pagination → demo tests-only → E2E/authz hardening); this gate commit records the milestone and is tagged `v0.10.0`. `CI=1 make check` green (Biome 234 files, typecheck, 91 Vitest files / 1791 tests, **488 Playwright passed** serially — deterministic under workers=1, avoiding the known shared-clock race); `npm run coverage` exits 0 (global 96.76/94.45/99.58/96.84; domain 98.03/96.19; services 97.28/95.34 — thresholds unchanged). Manager reviewed every diff for ownership/minimality across M10-01…M10-08 (production: 7 files, +249/−34 incl. the HF-01 hotfix). Final `ponytail-review` over the v0.9.0…HEAD production diff: **Ship** — no must-fix or should-fix findings; two nice-to-haves recorded (add a limit to `kyc.list` when KYC-queue pagination lands — dashboard preview currently slices after fetching all pending, non-blocking at demo scale; rename the view's `ORDER_STATUS_LABELS` export to avoid colliding with the domain codes array name when next touched). Carried residual: none blocking; emails-pagination determinism already hardened at M10-08. Tester + Manager signed M10 on 2026-12-14.
 
 ---
 
@@ -792,6 +793,6 @@
 | M7 Admin and demo | Done | Tester + Manager, 2026-12-13 |
 | M8 Public UI | Done | Manager, 2026-12-13 |
 | M9 Buyer/seller UI | Done | Tester + Manager, 2026-12-14 |
-| M10 Admin UI | Not started | — |
+| M10 Admin UI | Done | Tester + Manager, 2026-12-14 |
 | M11 Security | Not started | — |
 | M12 Deployment | Not started | — |
