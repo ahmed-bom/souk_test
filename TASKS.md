@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M7 complete, M8 next
+**Status:** Approved 2026-12-02; M0–M8 complete, M9 in progress
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -552,10 +552,11 @@
 
 ## M9 — Buyer and seller application pages
 
-- [ ] **M9-01 — Wallet page**
+- [x] **M9-01 — Wallet page**
   Owner: Frontend · Depends: M3-05, M8-02
   Acceptance: Balances, top-up, buy AM, sell AM, fee previews, transaction table, empty state, and demo notices. Consistent with the design system.
   Test gate: Playwright tests for each action, error states, and mobile layout.
+  Evidence: test-first audit found balances/top-up/buy/sell successes, server fee notes, buy preview, and mobile-overflow already covered; Tester added insertions-only `wallet-page.spec.ts` scenarios (×2 projects) for the empty transaction state, transaction rows with exact French descriptions/signed amounts after top-up/buy/sell, sell-insufficient-AM error, sell and ≤1-unit fee-preview branches, and a no-JS top-up→buy→sell flow (dedicated `wallet-history-*`/`wallet-nojs-*` seeded accounts in `env.ts`/`server.ts`). Frontend audit made two one-line fixes in `src/views/wallet.tsx`: KYC-locked notice `auth-panel` → `card` (matching the seller/offer KYC-notice precedent) and a conditional `tabindex` on the transactions `.table-wrap` (rows only) fixing a real serious axe `scrollable-region-focusable` violation at mobile width; the rest of the page already used the shared `StatCard`/`TextField`/`Button`/`Toast` components and token-only CSS. `make check` green (87 Vitest files / 1771 tests; 250 Playwright); coverage exits 0 (global 97.29/94.76/99.79/97.38), thresholds unchanged; zero deleted test lines. Follow-up recorded: the same unfocusable `.table-wrap` pattern in `seller.tsx`/`admin.tsx` is carried into M9-06/M10 acceptance. Tester + Manager signed 2026-12-14.
 
 - [ ] **M9-02 — Offers pages**
   Owner: Frontend · Depends: M5-07, M8-02
@@ -579,7 +580,7 @@
 
 - [ ] **M9-06 — Seller dashboard and listing management**
   Owner: Frontend · Depends: M4-09, M8-02
-  Acceptance: Seller stats, listing table, create/edit forms, image upload, fee previews, pause/resume, remove, offers, orders, and KYC status.
+  Acceptance: Seller stats, listing table, create/edit forms, image upload, fee previews, pause/resume, remove, offers, orders, and KYC status. Any scrollable table region must be keyboard-focusable (axe `scrollable-region-focusable`, per the M9-01 wallet fix).
   Test gate: Playwright tests for each seller flow and mobile layout.
 
 - [ ] **M9-07 — Full-loop E2E**
@@ -623,7 +624,7 @@
 
 - [ ] **M10-06 — Admin ledger, audit, and outbox pages**
   Owner: Frontend · Depends: M7-04, M8-02
-  Acceptance: Ledger accounts, transactions, entries, invariant indicator, audit log, outbox viewer with demo links, and empty states.
+  Acceptance: Ledger accounts, transactions, entries, invariant indicator, audit log, outbox viewer with demo links, and empty states. Any scrollable table region must be keyboard-focusable (axe `scrollable-region-focusable`, per the M9-01 wallet fix).
   Test gate: Playwright tests for filters, entry detail, outbox link, and mobile layout.
 
 - [ ] **M10-07 — Demo controls page**
@@ -763,8 +764,8 @@
 | M5 Offers | Done | Tester + Manager, 2026-12-08 |
 | M6 Orders | Done | Tester + Manager, 2026-12-11 |
 | M7 Admin and demo | Done | Tester + Manager, 2026-12-13 |
-| M8 Public UI | Not started | — |
-| M9 Buyer/seller UI | Not started | — |
+| M8 Public UI | Done | Manager, 2026-12-13 |
+| M9 Buyer/seller UI | In progress (M9-01 done) | — |
 | M10 Admin UI | Not started | — |
 | M11 Security | Not started | — |
 | M12 Deployment | Not started | — |

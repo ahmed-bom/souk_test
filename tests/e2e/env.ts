@@ -53,6 +53,15 @@ export const E2E_WALLET_FLOW_CHROMIUM_EMAIL = "wallet-flow-chromium@souk.test";
 export const E2E_WALLET_FLOW_MOBILE_EMAIL = "wallet-flow-mobile@souk.test";
 export const E2E_WALLET_EMPTY_EMAIL = "wallet-empty@souk.test";
 export const E2E_WALLET_NON_KYC_EMAIL = "wallet-non-kyc@souk.test";
+// M9-01 dedicated accounts: a successful history/no-JS flow cannot reuse the
+// flow accounts (already mutated by the wallet + client-JS specs running in
+// parallel files) or the empty account (shared by both projects and asserted
+// at zero by the insufficient-funds specs). One account per Playwright
+// project and per scenario keeps those specs race-free.
+export const E2E_WALLET_HISTORY_CHROMIUM_EMAIL = "wallet-history-chromium@souk.test";
+export const E2E_WALLET_HISTORY_MOBILE_EMAIL = "wallet-history-mobile@souk.test";
+export const E2E_WALLET_NOJS_CHROMIUM_EMAIL = "wallet-nojs-chromium@souk.test";
+export const E2E_WALLET_NOJS_MOBILE_EMAIL = "wallet-nojs-mobile@souk.test";
 
 export const KYC_DOCUMENT_PATH = fileURLToPath(
   new URL("../fixtures/kyc-document.jpg", import.meta.url),

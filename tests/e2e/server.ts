@@ -54,6 +54,10 @@ import {
   E2E_WALLET_EMPTY_EMAIL,
   E2E_WALLET_FLOW_CHROMIUM_EMAIL,
   E2E_WALLET_FLOW_MOBILE_EMAIL,
+  E2E_WALLET_HISTORY_CHROMIUM_EMAIL,
+  E2E_WALLET_HISTORY_MOBILE_EMAIL,
+  E2E_WALLET_NOJS_CHROMIUM_EMAIL,
+  E2E_WALLET_NOJS_MOBILE_EMAIL,
   E2E_WALLET_NON_KYC_EMAIL,
   E2E_WALLET_PASSWORD,
   type E2EOfferScenario,
@@ -153,6 +157,26 @@ function seedWalletUsers(client: ReturnType<typeof openDatabase>): void {
     { email: E2E_WALLET_FLOW_MOBILE_EMAIL, name: "Portefeuille Mobile", kycStatus: "APPROVED" },
     { email: E2E_WALLET_EMPTY_EMAIL, name: "Portefeuille Vide", kycStatus: "APPROVED" },
     { email: E2E_WALLET_NON_KYC_EMAIL, name: "Portefeuille Sans KYC", kycStatus: "NOT_SUBMITTED" },
+    {
+      email: E2E_WALLET_HISTORY_CHROMIUM_EMAIL,
+      name: "Portefeuille Historique Chromium",
+      kycStatus: "APPROVED",
+    },
+    {
+      email: E2E_WALLET_HISTORY_MOBILE_EMAIL,
+      name: "Portefeuille Historique Mobile",
+      kycStatus: "APPROVED",
+    },
+    {
+      email: E2E_WALLET_NOJS_CHROMIUM_EMAIL,
+      name: "Portefeuille Sans JS Chromium",
+      kycStatus: "APPROVED",
+    },
+    {
+      email: E2E_WALLET_NOJS_MOBILE_EMAIL,
+      name: "Portefeuille Sans JS Mobile",
+      kycStatus: "APPROVED",
+    },
   ];
 
   for (const seed of usersToSeed) {

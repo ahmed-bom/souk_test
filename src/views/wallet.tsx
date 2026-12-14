@@ -45,7 +45,7 @@ export function WalletLockedPage({
   return (
     <Layout title="Portefeuille" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>Portefeuille</h1>
-      <section class="auth-panel">
+      <section class="card">
         <Alert kind="info">
           La vérification d'identité est requise pour accéder à votre portefeuille.
         </Alert>
@@ -106,7 +106,7 @@ export function WalletPage({
             ? "1 transaction au total."
             : `${transactions.total} transactions au total.`}
         </p>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex={transactions.data.length === 0 ? undefined : 0}>
           <table class={transactions.data.length === 0 ? "wallet-table-empty" : undefined}>
             <thead>
               <tr>
