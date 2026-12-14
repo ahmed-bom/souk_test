@@ -2273,3 +2273,410 @@ test("admin commandes, order detail, and litiges fit 390 px without horizontal o
 
   expectNoPageProblems(problems);
 });
+
+// M10-06 admin ledger, audit & outbox contract (manager-pinned gaps; TASKS.md
+// M10-06; src/views/admin.tsx AdminLedgerPage/AdminLedgerDetailPage/
+// AdminEmailsPage/AdminAuditPage; src/http/pages/admin.pages.tsx
+// registre/emails/audit handlers; admin-ledger.service.ts /
+// admin-logs.service.ts filter semantics):
+// - Already covered above, NOT re-pinned: the balanced-transaction alert
+//   ("Transaction équilibrée" + 1 000,00 MAD + entry rows in "admin registre
+//   shows accounts, filters transactions, and details a balanced
+//   transaction"), the emails token-link + Suivant pagination, the audit
+//   action filter loop (every row USER_SUSPENDED + suspension reason), and
+//   the anon/non-admin matrix on every admin route.
+// - All five `.table-wrap`s (registre accounts, registre transactions,
+//   ledger-detail entries, emails, audit) currently LACK tabindex, so the
+//   populated pins below are RED. Empty-state wraps are pinned where
+//   reachable: transactions via ?page=999, emails via ?page=999, audit via
+//   ?action=zzz-no-match. The accounts empty state ("Aucun compte.") is
+//   unreachable on the shared DB (handler serves page 1 over 136 seeded
+//   accounts — API probe GET /api/v1/admin/ledger/accounts total 136), so
+//   accounts is pinned populated only; the fix must be unconditional on
+//   each wrap so empty renders inherit it.
+// - Accounts pagination is the genuine functional gap: the registre
+//   handler hardcodes listAccounts({page: 1}) and renders no accounts nav.
+//   Manager-pinned behavior: the accounts section paginates independently
+//   via its own query param while transactions keep ?page= and ?type=, and
+//   each pagination's links preserve the other params. Tester-chosen param
+//   name: `accounts_page` (buildHref hardcodes "page", so the frontend must
+//   generalize it; the name is pinned here for frontend/tester agreement).
+//   Fresh-seed total 136 (> PAGE_SIZE 20, only grows during a run) makes
+//   page 2 deterministically reachable; row identity excludes the balance
+//   cell so concurrent postings cannot flake the disjointness proof.
+// - The Type filter pin extends the earlier one (which asserted only that
+//   WELCOME_BONUS_MAD appears somewhere): the select is driven by its French
+//   label, every transaction row must show that type, and the select must
+//   reflect the applied value. Fresh-seed per-type totals (API probe,
+//   ?type=...&limit=1): WELCOME_BONUS_MAD 52, BUY_AM 52, OFFER_HOLD 32,
+//   ESCROW_RELEASE 2, and zero for the other 13 types. Every zero type is
+//   produced by an existing spec flow (wallet topup/sell, listing
+//   create/material-edit/remove, offer create/withdraw/accept/counter,
+//   Buy Now, order cancel, dispute refund/split), so a zero-row-type empty
+//   pin would be execution-order dependent on the shared DB; the
+//   transactions empty state is therefore pinned via ?page=999 instead.
+// - Unknown transaction: the detail handler already maps NOT_FOUND to the
+//   French 404 error page ("Transaction introuvable") — pinned as a green
+//   regression at HTTP 404.
+// - Audit entity/actor filters: no pin existed (only action). The seeded
+//   badge-funded order id (orderFixtureId) carries exactly one
+//   ORDER_FUNDED audit row on a fresh seed, read-only here. The actor pin
+//   suspends a fresh in-spec user as admin so actor=<admin id> rows exist
+//   deterministically; the admin id is read from the utilisateurs row link
+//   href (pure UI, no API call).
+// - Mirrored outbox row: registerAndVerify completes verification, which
+//   fires the EMAIL_VERIFICATION notification and its mirrored outbox row
+//   (subject "Adresse e-mail vérifiée", token_link null). That row is
+//   found by the fresh e-mail + subject pair, so parallel registrations
+//   cannot confuse it with the token-issuance row for the same address.
+
+async function expectFocusableTableWrap(wrap: Locator): Promise<void> {
+  await expect(wrap).toBeVisible();
+  await expect(wrap).toHaveAttribute("tabindex", "0");
+  await wrap.focus();
+  await expect(wrap).toBeFocused();
+}
+
+async function ledgerAdminSection(page: Page, headingName: string): Promise<Locator> {
+  const heading = page
+    .locator("main")
+    .getByRole("heading", { name: headingName, exact: true })
+    .first();
+  await expect(heading).toBeVisible();
+  const section = heading.locator("xpath=ancestor::section[1]");
+  if ((await section.count()) > 0) {
+    return section;
+  }
+  return page.locator("main");
+}
+
+async function accountRowIdentities(section: Locator): Promise<string[]> {
+  return section.locator("tbody tr").evaluateAll((rows) =>
+    rows.map((row) =>
+      [...row.querySelectorAll("td")]
+        .slice(0, 3)
+        .map((cell) => cell.textContent?.trim() ?? "")
+        .join("|"),
+    ),
+  );
+}
+
+test("admin registre, ledger-detail, emails, and audit table-wraps are keyboard-focusable when populated", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/registre");
+
+  const accountsSection = await ledgerAdminSection(page, "Comptes");
+  await expectFocusableTableWrap(accountsSection.locator(".table-wrap").first());
+
+  const transactionsSection = await ledgerAdminSection(page, "Transactions");
+  await expectFocusableTableWrap(transactionsSection.locator(".table-wrap").first());
+
+  const detailLink = transactionsSection.locator('a[href^="/admin/registre/"]').first();
+  await expect(detailLink).toBeVisible();
+  await detailLink.click();
+  await expect(page).toHaveURL(/\/admin\/registre\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(page);
+  await expect(
+    page
+      .locator("main")
+      .getByText(/Transaction équilibrée/i)
+      .first(),
+  ).toBeVisible();
+  await expectFocusableTableWrap(page.locator(".table-wrap").first());
+
+  await gotoAdmin(page, "/admin/emails");
+  await expectFocusableTableWrap(page.locator(".table-wrap").first());
+
+  await gotoAdmin(page, "/admin/audit");
+  await expectFocusableTableWrap(page.locator(".table-wrap").first());
+
+  expectNoPageProblems(problems);
+});
+
+test("admin registre accounts paginate independently of transactions via accounts_page, preserving the Type filter", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/registre?type=WELCOME_BONUS_MAD");
+
+  const accountsSection = await ledgerAdminSection(page, "Comptes");
+  const pageOneIdentities = await accountRowIdentities(accountsSection);
+  expect(pageOneIdentities, "accounts page 1 rows").toHaveLength(20);
+
+  const accountsNext = accountsSection.getByRole("link", { name: /suivant/i }).first();
+  await expect(accountsNext).toBeVisible();
+  const accountsNextHref = new URL((await accountsNext.getAttribute("href")) ?? "", E2E_BASE_URL)
+    .searchParams;
+  expect(accountsNextHref.get("accounts_page")).toBe("2");
+  expect(accountsNextHref.get("type")).toBe("WELCOME_BONUS_MAD");
+
+  await accountsNext.click();
+  await expectPageShell(page);
+  expect(new URL(page.url()).searchParams.get("accounts_page")).toBe("2");
+  expect(new URL(page.url()).searchParams.get("type")).toBe("WELCOME_BONUS_MAD");
+  await expect(page.getByLabel("Type", { exact: true })).toHaveValue("WELCOME_BONUS_MAD");
+
+  const pageTwoIdentities = await accountRowIdentities(await ledgerAdminSection(page, "Comptes"));
+  expect(pageTwoIdentities, "accounts page 2 rows").toHaveLength(20);
+  expect(pageTwoIdentities.filter((identity) => pageOneIdentities.includes(identity))).toEqual([]);
+
+  // Reciprocal direction: the transactions Suivant href keeps the applied
+  // type filter and the independent accounts page.
+  const transactionsSection = await ledgerAdminSection(page, "Transactions");
+  const transactionsNext = transactionsSection.getByRole("link", { name: /suivant/i }).first();
+  await expect(transactionsNext).toBeVisible();
+  const transactionsNextParams = new URL(
+    (await transactionsNext.getAttribute("href")) ?? "",
+    E2E_BASE_URL,
+  ).searchParams;
+  expect(transactionsNextParams.get("page")).toBe("2");
+  expect(transactionsNextParams.get("accounts_page")).toBe("2");
+  expect(transactionsNextParams.get("type")).toBe("WELCOME_BONUS_MAD");
+
+  expectNoPageProblems(problems);
+});
+
+test("admin registre Type filter driven by its French label shows only WELCOME_BONUS_MAD rows and reflects the selection", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/registre");
+
+  const typeSelect = page.getByLabel("Type", { exact: true });
+  await expect(typeSelect).toBeVisible();
+  await typeSelect.selectOption({ label: "Bonus de bienvenue (MAD)" });
+  const filterForm = typeSelect.locator("xpath=ancestor::form[1]");
+  await filterForm.locator('button[type="submit"]').first().click();
+  await expect(page).toHaveURL(/type=WELCOME_BONUS_MAD/);
+  await expectPageShell(page);
+  await expect(page.getByLabel("Type", { exact: true })).toHaveValue("WELCOME_BONUS_MAD");
+
+  // Type is the first column (Type/Date/Description/Détail).
+  const transactionsSection = await ledgerAdminSection(page, "Transactions");
+  const rows = transactionsSection.locator("tbody tr");
+  const rowCount = await rows.count();
+  expect(rowCount, "type-filtered transaction rows").toBeGreaterThanOrEqual(1);
+  for (let index = 0; index < rowCount; index += 1) {
+    await expect(rows.nth(index).locator("td").nth(0)).toHaveText("WELCOME_BONUS_MAD");
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("admin registre, emails, and audit empty states render their French copy with keyboard-focusable wraps", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  await gotoAdmin(page, "/admin/registre?page=999");
+  await expect(page.locator("main").getByText("Aucune transaction.").first()).toBeVisible();
+  const transactionsSection = await ledgerAdminSection(page, "Transactions");
+  await expectFocusableTableWrap(transactionsSection.locator(".table-wrap").first());
+
+  await gotoAdmin(page, "/admin/emails?page=999");
+  await expect(page.locator("main").getByText("Aucun e-mail.").first()).toBeVisible();
+  await expectFocusableTableWrap(page.locator(".table-wrap").first());
+
+  await gotoAdmin(page, "/admin/audit?action=zzz-no-match");
+  await expect(
+    page.locator("main").getByText("Aucun enregistrement d'audit.").first(),
+  ).toBeVisible();
+  await expectFocusableTableWrap(page.locator(".table-wrap").first());
+
+  expectNoPageProblems(problems);
+});
+
+test("admin registre unknown transaction id renders the French 404 error page", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  const response = await page.goto(`/admin/registre/${randomUUID()}`);
+  expect(response?.status()).toBe(404);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Transaction introuvable" }),
+  ).toBeVisible();
+  await expect(page.locator("main").getByText("Cette transaction n'existe pas.")).toBeVisible();
+  await expect(page.locator("main").getByText(/INTERNAL_ERROR|stack/i)).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [404]));
+});
+
+test("admin audit entity_type and entity_id form filters narrow to the seeded funded order", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  const seededOrderId = orderFixtureId("badge-funded", project());
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/audit");
+
+  const entityTypeInput = page.locator('input[name="entity_type"]').first();
+  const entityIdInput = page.locator('input[name="entity_id"]').first();
+  await expect(entityTypeInput).toBeVisible();
+  await expect(entityIdInput).toBeVisible();
+  await entityTypeInput.fill("ORDER");
+  await entityIdInput.fill(seededOrderId);
+  const filterForm = entityTypeInput.locator("xpath=ancestor::form[1]");
+  await filterForm.locator('button[type="submit"]').first().click();
+  await expectPageShell(page);
+  expect(new URL(page.url()).searchParams.get("entity_type")).toBe("ORDER");
+  expect(new URL(page.url()).searchParams.get("entity_id")).toBe(seededOrderId);
+  await expect(page.locator('input[name="entity_type"]')).toHaveValue("ORDER");
+  await expect(page.locator('input[name="entity_id"]')).toHaveValue(seededOrderId);
+
+  // Entité is the fourth column (Date/Acteur/Action/Entité/Détail).
+  const rows = page.locator("tbody tr");
+  const rowCount = await rows.count();
+  expect(rowCount, "entity-filtered audit rows").toBeGreaterThanOrEqual(1);
+  for (let index = 0; index < rowCount; index += 1) {
+    await expect(rows.nth(index).locator("td").nth(3)).toHaveText(`ORDER · ${seededOrderId}`);
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("admin audit actor filter narrows to the admin actor after an in-spec suspension", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Audit Acteur",
+    email: uniqueEmail("audit-acteur"),
+  };
+  const reason = `Suspension audit acteur ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+
+    // The admin's own id, read from the utilisateurs row link (UI only).
+    await gotoAdmin(page, `/admin/utilisateurs?q=${encodeURIComponent(E2E_ADMIN_EMAIL)}`);
+    const adminRow = page.getByRole("row").filter({ hasText: E2E_ADMIN_EMAIL }).first();
+    await expect(adminRow).toBeVisible();
+    const adminHref = await adminRow
+      .locator('a[href^="/admin/utilisateurs/"]')
+      .first()
+      .getAttribute("href");
+    const adminId = (adminHref ?? "").replace("/admin/utilisateurs/", "");
+    expect(adminId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+    await gotoUserDetailByEmail(page, registration.email);
+    const suspendForm = formWithButton(page, "Suspendre");
+    await suspendForm.getByLabel(/motif/i).fill(reason);
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page.locator("main").getByText("Suspendu", { exact: true }).first()).toBeVisible();
+
+    await gotoAdmin(page, `/admin/audit?actor=${adminId}&action=USER_SUSPENDED`);
+    await expect(page.locator('input[name="actor"]')).toHaveValue(adminId);
+    await expect(page.locator('input[name="action"]')).toHaveValue("USER_SUSPENDED");
+
+    // Acteur is the second column, Action the third (Date/Acteur/Action/...).
+    const rows = page.locator("tbody tr");
+    const rowCount = await rows.count();
+    expect(rowCount, "actor-filtered audit rows").toBeGreaterThanOrEqual(1);
+    for (let index = 0; index < rowCount; index += 1) {
+      await expect(rows.nth(index).locator("td").nth(1)).toHaveText(adminId);
+      await expect(rows.nth(index).locator("td").nth(2)).toHaveText("USER_SUSPENDED");
+    }
+    await expect(page.locator("main").getByText(reason).first()).toBeVisible();
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin emails mirrored notification row shows the dash in the Lien cell and no link", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Miroir",
+    email: uniqueEmail("miroir-email"),
+  };
+
+  try {
+    // Verification fires the EMAIL_VERIFICATION notification; its mirrored
+    // outbox row carries subject "Adresse e-mail vérifiée" and no token link.
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    let mirroredRow: Locator | null = null;
+    for (let pageNumber = 1; pageNumber <= 3 && mirroredRow === null; pageNumber += 1) {
+      await gotoAdmin(
+        page,
+        pageNumber === 1 ? "/admin/emails" : `/admin/emails?page=${pageNumber}`,
+      );
+      const candidate = page
+        .getByRole("row")
+        .filter({ hasText: registration.email })
+        .filter({ hasText: "Adresse e-mail vérifiée" })
+        .first();
+      if ((await candidate.count()) > 0) {
+        mirroredRow = candidate;
+      }
+    }
+    expect(mirroredRow, "mirrored verification row for the fresh user").not.toBeNull();
+    const row = mirroredRow as Locator;
+    await expect(row.locator("td").nth(0)).toHaveText(registration.email);
+    await expect(row.locator("td").nth(1)).toHaveText("Adresse e-mail vérifiée");
+    // Lien is the fourth column (Destinataire/Sujet/Date/Lien).
+    await expect(row.locator("td").nth(3)).toHaveText("—");
+    await expect(row.getByRole("link")).toHaveCount(0);
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin registre, a transaction detail, emails, and audit fit 390 px without horizontal overflow", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await gotoAdmin(page, "/admin/registre");
+  await expectNoHorizontalOverflow(page, "/admin/registre");
+
+  const transactionsSection = await ledgerAdminSection(page, "Transactions");
+  const detailLink = transactionsSection.locator('a[href^="/admin/registre/"]').first();
+  await expect(detailLink).toBeVisible();
+  await detailLink.click();
+  await expect(page).toHaveURL(/\/admin\/registre\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(page);
+  await expectNoHorizontalOverflow(page, "/admin/registre/:id (detail)");
+
+  await gotoAdmin(page, "/admin/emails");
+  await expectNoHorizontalOverflow(page, "/admin/emails");
+
+  await gotoAdmin(page, "/admin/audit");
+  await expectNoHorizontalOverflow(page, "/admin/audit");
+
+  expectNoPageProblems(problems);
+});

@@ -1192,6 +1192,8 @@ export type AdminLedgerPageProps = AdminPageProps & {
   selectedType: string;
   previousHref: string | null;
   nextHref: string | null;
+  accountsPreviousHref: string | null;
+  accountsNextHref: string | null;
 };
 
 export function AdminLedgerPage({
@@ -1203,6 +1205,8 @@ export function AdminLedgerPage({
   selectedType,
   previousHref,
   nextHref,
+  accountsPreviousHref,
+  accountsNextHref,
 }: AdminLedgerPageProps) {
   return (
     <Layout title="Registre" user={user} demoMode={demoMode} demoNow={demoNow}>
@@ -1210,7 +1214,7 @@ export function AdminLedgerPage({
       <p class="lede">Comptes du registre et transactions équilibrées de la plateforme.</p>
       <section aria-labelledby="admin-ledger-accounts-title">
         <h2 id="admin-ledger-accounts-title">Comptes</h2>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex={0}>
           <table>
             <thead>
               <tr>
@@ -1244,6 +1248,11 @@ export function AdminLedgerPage({
             </tbody>
           </table>
         </div>
+        <Pagination
+          label="Pagination des comptes"
+          previousHref={accountsPreviousHref}
+          nextHref={accountsNextHref}
+        />
       </section>
       <section aria-labelledby="admin-ledger-transactions-title">
         <h2 id="admin-ledger-transactions-title">Transactions</h2>
@@ -1269,7 +1278,7 @@ export function AdminLedgerPage({
             </div>
           </div>
         </form>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex={0}>
           <table>
             <thead>
               <tr>
@@ -1343,7 +1352,7 @@ export function AdminLedgerDetailPage({
           </dd>
         </dl>
       </section>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -1389,7 +1398,7 @@ export function AdminEmailsPage({
     <Layout title="E-mails" user={user} demoMode={demoMode} demoNow={demoNow}>
       <h1>E-mails</h1>
       <p class="lede">Boîte d'envoi locale : les courriels simulés et leurs liens.</p>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -1488,7 +1497,7 @@ export function AdminAuditPage({
           </div>
         </div>
       </form>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>

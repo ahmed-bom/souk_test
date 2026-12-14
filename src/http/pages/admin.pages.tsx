@@ -73,14 +73,19 @@ function parsePage(raw: string | undefined): number {
   return Number.isSafeInteger(page) && page >= 1 ? page : 1;
 }
 
-function buildHref(path: string, params: Record<string, string>, page: number): string {
+function buildHref(
+  path: string,
+  params: Record<string, string>,
+  page: number,
+  pageParam = "page",
+): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== "") {
       search.set(key, value);
     }
   }
-  search.set("page", String(page));
+  search.set(pageParam, String(page));
   return `${path}?${search.toString()}`;
 }
 
@@ -90,11 +95,12 @@ function pageLinks(
   page: number,
   total: number,
   limit: number,
+  pageParam = "page",
 ): { previousHref: string | null; nextHref: string | null } {
   const totalPages = Math.max(1, Math.ceil(total / limit));
   return {
-    previousHref: page > 1 ? buildHref(path, params, page - 1) : null,
-    nextHref: page < totalPages ? buildHref(path, params, page + 1) : null,
+    previousHref: page > 1 ? buildHref(path, params, page - 1, pageParam) : null,
+    nextHref: page < totalPages ? buildHref(path, params, page + 1, pageParam) : null,
   };
 }
 
@@ -753,7 +759,8 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
     const typeRaw = c.req.query("type") ?? "";
     const selectedType = (TRANSACTION_TYPES as readonly string[]).includes(typeRaw) ? typeRaw : "";
     const page = parsePage(c.req.query("page"));
-    const accounts = ledger.listAccounts({ page: 1, limit: PAGE_SIZE }).data;
+    const accountsPage = parsePage(c.req.query("accounts_page"));
+    const accountsResult = ledger.listAccounts({ page: accountsPage, limit: PAGE_SIZE });
     const result = ledger.listTransactions({
       ...(selectedType === "" ? {} : { type: selectedType as TransactionType }),
       page,
@@ -761,21 +768,31 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
     });
     const links = pageLinks(
       "/admin/registre",
-      { type: selectedType },
+      { type: selectedType, accounts_page: String(accountsPage) },
       page,
       result.total,
       PAGE_SIZE,
+    );
+    const accountsLinks = pageLinks(
+      "/admin/registre",
+      { type: selectedType, page: String(page) },
+      accountsPage,
+      accountsResult.total,
+      PAGE_SIZE,
+      "accounts_page",
     );
     return c.html(
       <AdminLedgerPage
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
-        accounts={accounts}
+        accounts={accountsResult.data}
         transactions={result.data}
         selectedType={selectedType}
         previousHref={links.previousHref}
         nextHref={links.nextHref}
+        accountsPreviousHref={accountsLinks.previousHref}
+        accountsNextHref={accountsLinks.nextHref}
       />,
     );
   });
