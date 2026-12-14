@@ -228,6 +228,8 @@ test("detail shows price, minimum, shipping, offer count, seller card, gallery a
   await expect(page.getByText(E2E_PUBLIC_SELLER_NAME).first()).toBeVisible();
   await expect(page.getByText(/Membre depuis/i).first()).toBeVisible();
   await expect(page.getByText(/Aucun avis/i).first()).toBeVisible();
+  // A seller with no reviews shows no decorative stars next to the text.
+  await expect(page.locator(".seller-stars")).toHaveCount(0);
   await expect(page.getByText(/prix en baisse/i).first()).toBeVisible();
 
   const gallery = page.locator('main img[src*="/media/listings/"]');
@@ -351,6 +353,18 @@ test("seller profile shows public stats and listings, and a French 404 for unkno
   await expect(page.getByText("Annonces actives", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Articles vendus", { exact: true })).toBeVisible();
   await expect(page.getByText("Avis", { exact: true })).toBeVisible();
+  // StatCard values for the public seller: 4 seeded actives + 30 fillers,
+  // nothing sold, and no reviews yet (hence no stars, just the text).
+  const statValue = (label: string) =>
+    page
+      .locator(".stat-card")
+      .filter({ has: page.getByText(label, { exact: true }) })
+      .locator(".stat-value");
+  await expect(statValue("Annonces actives")).toHaveText("34");
+  await expect(statValue("Articles vendus")).toHaveText("0");
+  await expect(statValue("Avis")).toHaveText("0");
+  await expect(page.getByText("Aucun avis", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".seller-stars")).toHaveCount(0);
   await expect(page.locator('main a[href^="/annonces/"]').first()).toBeVisible();
   await expect(page.getByText(/@/)).toHaveCount(0);
   expectNoPageProblems(problems);

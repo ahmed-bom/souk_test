@@ -261,6 +261,14 @@ const ORDER_SCENARIO_TITLES = {
   // shared clock) and a fresh open dispute for the no-JS resolution flow.
   "window-passed": "Commande livrée, délai de litige dépassé",
   "nojs-resolve": "Commande pour résolution sans JavaScript",
+  // M9-05 dedicated fixtures: one seller per mutating review flow (display
+  // before/after, SPLIT submit, no-JS submit) so parallel tests can never
+  // race another scenario's aggregate. The display seller also owns a
+  // seeded already-rated order for the before-submit display.
+  "review-display-seed": "Commande déjà évaluée du vendeur affiché",
+  "review-display": "Commande à évaluer pour l'affichage",
+  "review-split": "Commande partagée à évaluer",
+  "review-nojs": "Commande à évaluer sans JavaScript",
 } as const;
 
 export type E2EOrderScenario = keyof typeof ORDER_SCENARIO_TITLES;
@@ -311,6 +319,30 @@ export function orderReviewSellerEmail(projectName: string): string {
 
 export function orderReviewSellerName(projectName: string): string {
   return `Vendeur Avis ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
+}
+
+export function orderReviewDisplaySellerEmail(projectName: string): string {
+  return `commandes-vendeur-avis-affiche-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderReviewDisplaySellerName(projectName: string): string {
+  return `Vendeur Avis Affiché ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
+}
+
+export function orderReviewSplitSellerEmail(projectName: string): string {
+  return `commandes-vendeur-avis-partage-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderReviewSplitSellerName(projectName: string): string {
+  return `Vendeur Avis Partagé ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
+}
+
+export function orderReviewNojsSellerEmail(projectName: string): string {
+  return `commandes-vendeur-avis-nojs-${e2eOrdersProject(projectName)}@souk.test`;
+}
+
+export function orderReviewNojsSellerName(projectName: string): string {
+  return `Vendeur Avis Sans JS ${ORDERS_PROJECT_LABELS[e2eOrdersProject(projectName)]}`;
 }
 
 export function orderIntruderEmail(projectName: string): string {

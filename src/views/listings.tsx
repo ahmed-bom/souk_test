@@ -10,6 +10,7 @@ import type {
 } from "../services/listing.service.js";
 import { Alert, Avatar, EmptyState, PaginationLinks, StatCard } from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
+import { formatRating } from "./disputes.js";
 import { formatDate, formatDateTime, listingConditionLabel } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -53,7 +54,7 @@ function sellerRatingLabel(rating: number | null, reviewCount: number): string {
   if (rating === null || reviewCount === 0) {
     return "Aucun avis";
   }
-  return `${rating.toFixed(1)} / 5 — ${reviewCount} avis`;
+  return `${formatRating(rating)} — ${reviewCount} avis`;
 }
 
 function ListingCard({ listing }: { listing: ListingSummary }) {

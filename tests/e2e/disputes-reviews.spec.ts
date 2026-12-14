@@ -8,8 +8,14 @@ import {
   orderBuyerEmail,
   orderFixtureId,
   orderIntruderEmail,
+  orderListingId,
   orderListingTitle,
+  orderReviewDisplaySellerName,
+  orderReviewNojsSellerName,
+  orderReviewSellerEmail,
+  orderReviewSplitSellerName,
   orderSellerEmail,
+  orderSellerName,
 } from "./env.js";
 import {
   expectNoPageProblems,
@@ -1180,4 +1186,529 @@ test("admin cannot open a dispute, and unknown or non-party dispute pages leak n
   } finally {
     await buyerContext.close();
   }
+});
+
+// --- M9-05 audit additions (review page and seller rating clauses only) ---
+// Accessible contract pinned from the current markup: the star rating is a
+// native <select> labelled "Note" (required, options 1-5 labelled in
+// étoiles), not radio buttons; the comment is an optional textarea capped
+// at 500 characters. Native controls keep the form operable by keyboard
+// and without JavaScript.
+
+function statCardValue(page: Page, label: string): Locator {
+  return page
+    .locator(".stat-card")
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .locator(".stat-value");
+}
+
+async function expectSellerStars(page: Page, stars: string): Promise<void> {
+  await expect(page.locator(".seller-stars").first()).toHaveText(stars);
+}
+
+test("review form pins the star-rating select, optional comment and current seller rating", async ({
+  page,
+}) => {
+  const current = project();
+  const orderId = orderFixtureId("review-forbidden", current);
+  const problems = watchPage(page);
+  await loginBuyer(page);
+  await page.goto(`/commandes/${orderId}/avis`);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Laisser un avis", exact: true }),
+  ).toBeVisible();
+  // The shared order seller carries one seeded 4-star review.
+  await expect(page.getByText("Note actuelle : 4,0 / 5", { exact: true })).toBeVisible();
+  const orderLink = page.getByRole("link", {
+    name: orderListingTitle("review-forbidden", current),
+    exact: true,
+  });
+  await expect(orderLink).toBeVisible();
+  await expect(orderLink).toHaveAttribute("href", `/commandes/${orderId}`);
+  await expect(page.getByText(new RegExp(`Vendeur : ${orderSellerName(current)}`))).toBeVisible();
+
+  const rating = page.getByLabel("Note", { exact: true });
+  await expect(rating).toBeVisible();
+  expect(await rating.getAttribute("id")).toBe("review-rating");
+  expect(await rating.getAttribute("name")).toBe("rating");
+  expect(await rating.getAttribute("required")).not.toBeNull();
+  await expectExactOptions(rating, [
+    ["1", "1 étoile"],
+    ["2", "2 étoiles"],
+    ["3", "3 étoiles"],
+    ["4", "4 étoiles"],
+    ["5", "5 étoiles"],
+  ] as const);
+
+  const comment = page.getByLabel("Commentaire (facultatif)", { exact: true });
+  await expect(comment).toBeVisible();
+  expect(await comment.getAttribute("maxlength")).toBe("500");
+  expect(await comment.getAttribute("required")).toBeNull();
+  await expect(page.getByText("500 caractères maximum.", { exact: true })).toBeVisible();
+
+  const form = formWithButton(page, "Publier l'avis");
+  await expectHiddenFormFields(form);
+  await expect(form.getByRole("button", { name: "Publier l'avis", exact: true })).toBeVisible();
+  expectNoPageProblems(problems);
+});
+
+test("review rating is operable by keyboard from focus through the comment field", async ({
+  page,
+}) => {
+  const current = project();
+  const orderId = orderFixtureId("review-forbidden", current);
+  const problems = watchPage(page);
+  await loginBuyer(page);
+  await page.goto(`/commandes/${orderId}/avis`);
+  await expectPageShell(page);
+
+  const rating = page.getByLabel("Note", { exact: true });
+  await rating.focus();
+  await expect.poll(() => page.evaluate("document.activeElement?.id")).toBe("review-rating");
+  await expect(rating).toHaveValue("1");
+  await page.keyboard.press("ArrowDown");
+  await expect(rating).toHaveValue("2");
+  await page.keyboard.press("ArrowDown");
+  await expect(rating).toHaveValue("3");
+  await page.keyboard.press("ArrowUp");
+  await expect(rating).toHaveValue("2");
+
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate("document.activeElement?.id")).toBe("review-comment");
+  await page.keyboard.type("Commentaire saisi au clavier.");
+  await expect(page.getByLabel("Commentaire (facultatif)", { exact: true })).toHaveValue(
+    "Commentaire saisi au clavier.",
+  );
+
+  await page.keyboard.press("Tab");
+  const focusedLabel = await page.evaluate("document.activeElement?.textContent?.trim()");
+  expect(focusedLabel).toBe("Publier l'avis");
+  expectNoPageProblems(problems);
+});
+
+test("review validation rejects tampered ratings and an overlong comment and retains the comment", async ({
+  page,
+}) => {
+  const current = project();
+  const orderId = orderFixtureId("review-forbidden", current);
+  const problems = watchPage(page);
+  await loginBuyer(page);
+
+  const ratingAttempts = [
+    { tampered: "0", comment: "Commentaire conservé pour la note zéro." },
+    { tampered: "6", comment: "Commentaire conservé pour la note six." },
+    { tampered: "2.5", comment: "Commentaire conservé pour la note décimale." },
+  ] as const;
+
+  for (const attempt of ratingAttempts) {
+    await page.goto(`/commandes/${orderId}/avis`);
+    await expectPageShell(page);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Laisser un avis", exact: true }),
+    ).toBeVisible();
+    const form = formWithButton(page, "Publier l'avis");
+    // Bypass native guards and tamper the select value so the server-side
+    // French validation is exercised through a real browser form submit.
+    await form.evaluate((element, tampered) => {
+      element.setAttribute("novalidate", "");
+      const select = element.querySelector("#review-rating");
+      if (select !== null) {
+        select.value = tampered;
+      }
+    }, attempt.tampered);
+    await page.getByLabel("Commentaire (facultatif)", { exact: true }).fill(attempt.comment);
+    await form.getByRole("button", { name: "Publier l'avis", exact: true }).click();
+
+    await expectPageShell(page);
+    await expect(page).toHaveURL(new RegExp(`/commandes/${orderId}/avis(?:[?#]|$)`));
+    await expect(page.getByRole("alert").first()).toContainText(
+      "La note doit être un nombre entier entre 1 et 5.",
+    );
+    await expect(page.getByLabel("Commentaire (facultatif)", { exact: true })).toHaveValue(
+      attempt.comment,
+    );
+    await expect(page.getByLabel("Note", { exact: true })).toBeVisible();
+  }
+
+  // A missing rating field is rejected the same way.
+  await page.goto(`/commandes/${orderId}/avis`);
+  await expectPageShell(page);
+  const missingForm = formWithButton(page, "Publier l'avis");
+  await missingForm.evaluate((element) => {
+    element.setAttribute("novalidate", "");
+    element.querySelector("#review-rating")?.removeAttribute("name");
+  });
+  await page
+    .getByLabel("Commentaire (facultatif)", { exact: true })
+    .fill("Commentaire conservé sans champ de note.");
+  await missingForm.getByRole("button", { name: "Publier l'avis", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(new RegExp(`/commandes/${orderId}/avis(?:[?#]|$)`));
+  await expect(page.getByRole("alert").first()).toContainText(
+    "La note doit être un nombre entier entre 1 et 5.",
+  );
+  await expect(page.getByLabel("Commentaire (facultatif)", { exact: true })).toHaveValue(
+    "Commentaire conservé sans champ de note.",
+  );
+
+  // An overlong comment is rejected with the rating retained.
+  const overlong = "x".repeat(501);
+  await page.goto(`/commandes/${orderId}/avis`);
+  await expectPageShell(page);
+  const overlongForm = formWithButton(page, "Publier l'avis");
+  await overlongForm.evaluate((element) => {
+    element.setAttribute("novalidate", "");
+    element.querySelector("#review-comment")?.removeAttribute("maxlength");
+  });
+  await page.getByLabel("Note", { exact: true }).selectOption("5");
+  await page.getByLabel("Commentaire (facultatif)", { exact: true }).fill(overlong);
+  await overlongForm.getByRole("button", { name: "Publier l'avis", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(new RegExp(`/commandes/${orderId}/avis(?:[?#]|$)`));
+  await expect(page.getByRole("alert").first()).toContainText(
+    "Le commentaire doit contenir au maximum 500 caractères.",
+  );
+  await expect(page.getByLabel("Note", { exact: true })).toHaveValue("5");
+  await expect(page.getByLabel("Commentaire (facultatif)", { exact: true })).toHaveValue(overlong);
+
+  // No attempt above may have created a review.
+  await page.goto(`/commandes/${orderId}`);
+  await expectPageShell(page);
+  await expect(page.getByRole("link", { name: "Laisser un avis", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Avis de l'acheteur", exact: true }),
+  ).toHaveCount(0);
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("buyer cannot review funded, shipped, delivered, disputed, refunded or cancelled orders", async ({
+  page,
+}) => {
+  const current = project();
+  const problems = watchPage(page);
+  await loginBuyer(page);
+
+  const scenarios = [
+    "badge-funded",
+    "badge-shipped",
+    "badge-delivered",
+    "badge-disputed",
+    "badge-refunded",
+    "badge-cancelled",
+  ] as const;
+  for (const scenario of scenarios) {
+    const response = await page.goto(`/commandes/${orderFixtureId(scenario, current)}/avis`);
+    expect(response?.status(), scenario).toBe(409);
+    await expectPageShell(page);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Avis impossible", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Cette commande ne peut pas encore être évaluée.", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Note", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Commentaire (facultatif)", { exact: true })).toHaveCount(0);
+    await expect(control(page, "Publier l'avis")).toHaveCount(0);
+  }
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [409]));
+});
+
+test("only the buyer sees the review form: seller, review seller, admin and intruder are refused without leaks", async ({
+  browser,
+}) => {
+  const current = project();
+  const reviewOrder = orderFixtureId("review", current);
+  const reviewTitle = orderListingTitle("review", current);
+
+  async function expectBuyerOnlyRefusal(page: Page, email: string, orderId: string): Promise<void> {
+    const problems = watchPage(page);
+    try {
+      await login(page, email, E2E_ORDERS_PASSWORD);
+      const response = await page.goto(`/commandes/${orderId}/avis`);
+      expect(response?.status()).toBe(403);
+      await expectPageShell(page);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Accès refusé", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Seul l'acheteur de cette commande peut laisser un avis.", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(page.getByLabel("Note", { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel("Commentaire (facultatif)", { exact: true })).toHaveCount(0);
+      await expect(control(page, "Publier l'avis")).toHaveCount(0);
+      expectNoPageProblems(withoutExpectedHttpProblems(problems, [403]));
+    } finally {
+      await page.context().close();
+    }
+  }
+
+  // The order's own seller (shared seller on badge-split, review seller on review).
+  const sellerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  await expectBuyerOnlyRefusal(
+    await sellerContext.newPage(),
+    orderSellerEmail(current),
+    orderFixtureId("badge-split", current),
+  );
+  const reviewSellerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  await expectBuyerOnlyRefusal(
+    await reviewSellerContext.newPage(),
+    orderReviewSellerEmail(current),
+    reviewOrder,
+  );
+  const adminContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  await expectBuyerOnlyRefusal(await adminContext.newPage(), E2E_ADMIN_EMAIL, reviewOrder);
+
+  const intruderContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const intruderPage = await intruderContext.newPage();
+  const intruderProblems = watchPage(intruderPage);
+  try {
+    await login(intruderPage, orderIntruderEmail(current), E2E_ORDERS_PASSWORD);
+    const response = await intruderPage.goto(`/commandes/${reviewOrder}/avis`);
+    expect(response?.status()).toBe(403);
+    await expectPageShell(intruderPage);
+    await expect(
+      intruderPage.getByRole("heading", { level: 1, name: "Accès refusé", exact: true }),
+    ).toBeVisible();
+    await expect(
+      intruderPage.getByText("Vous n'avez pas accès à cette commande.", { exact: true }),
+    ).toBeVisible();
+    await expect(intruderPage.getByText(reviewTitle, { exact: true })).toHaveCount(0);
+    await expect(intruderPage.getByLabel("Note", { exact: true })).toHaveCount(0);
+    await expect(control(intruderPage, "Publier l'avis")).toHaveCount(0);
+    expectNoPageProblems(withoutExpectedHttpProblems(intruderProblems, [403]));
+  } finally {
+    await intruderContext.close();
+  }
+
+  const buyerContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const buyerPage = await buyerContext.newPage();
+  const buyerProblems = watchPage(buyerPage);
+  try {
+    await loginBuyer(buyerPage);
+    const unknown = await buyerPage.goto(`/commandes/e2e-order-introuvable-${current}/avis`);
+    expect(unknown?.status()).toBe(404);
+    await expectPageShell(buyerPage);
+    await expect(
+      buyerPage.getByRole("heading", { level: 1, name: "Commande introuvable", exact: true }),
+    ).toBeVisible();
+    await expect(
+      buyerPage.getByText("Cette commande n'existe pas.", { exact: true }),
+    ).toBeVisible();
+    await expect(buyerPage.getByLabel("Note", { exact: true })).toHaveCount(0);
+    expectNoPageProblems(withoutExpectedHttpProblems(buyerProblems, [404]));
+  } finally {
+    await buyerContext.close();
+  }
+});
+
+test("an already-reviewed order refuses a second review and shows the existing review on the order page", async ({
+  page,
+}) => {
+  const current = project();
+  const orderId = orderFixtureId("badge-completed", current);
+  const problems = watchPage(page);
+  await loginBuyer(page);
+
+  const response = await page.goto(`/commandes/${orderId}/avis`);
+  expect(response?.status()).toBe(409);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Avis déjà publié", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Vous avez déjà laissé un avis pour cette commande.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Note", { exact: true })).toHaveCount(0);
+  await expect(control(page, "Publier l'avis")).toHaveCount(0);
+
+  await page.goto(`/commandes/${orderId}`);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Avis de l'acheteur", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("4,0 / 5", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText("Très bon échange, article conforme.", { exact: true }),
+  ).toBeVisible();
+  await expect(control(page, "Laisser un avis")).toHaveCount(0);
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [409]));
+});
+
+test("buyer submits a review on a SPLIT order and a second visit is refused", async ({ page }) => {
+  const current = project();
+  const orderId = orderFixtureId("review-split", current);
+  const comment = "Partage accepté, merci <script>alert(1)</script>.";
+  const problems = watchPage(page);
+  let dialogOpened = false;
+  page.on("dialog", async (dialog) => {
+    dialogOpened = true;
+    await dialog.dismiss();
+  });
+  await loginBuyer(page);
+  await page.goto(`/commandes/${orderId}`);
+  await expectPageShell(page);
+  await expectStatusBadge(page, "Partagée");
+  const reviewLink = page.getByRole("link", { name: "Laisser un avis", exact: true });
+  await expect(reviewLink).toBeVisible();
+  await expect(reviewLink).toHaveAttribute("href", `/commandes/${orderId}/avis`);
+  await reviewLink.click();
+
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Laisser un avis", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Note actuelle : aucun avis pour le moment", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(new RegExp(`Vendeur : ${orderReviewSplitSellerName(current)}`)),
+  ).toBeVisible();
+
+  await page.getByLabel("Note", { exact: true }).selectOption("2");
+  await page.getByLabel("Commentaire (facultatif)", { exact: true }).fill(comment);
+  await formWithButton(page, "Publier l'avis")
+    .getByRole("button", { name: "Publier l'avis", exact: true })
+    .click();
+
+  await expectPageShell(page);
+  await expect(page).toHaveURL(new RegExp(`/commandes/${orderId}(?:[?#]|$)`));
+  await expect(
+    page.getByText("Avis publié. Merci pour votre retour.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Avis de l'acheteur", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("2,0 / 5", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(comment, { exact: true })).toBeVisible();
+  await expect(page.locator(".order-timeline")).toContainText("Avis reçu");
+  await expect(control(page, "Laisser un avis")).toHaveCount(0);
+  const injectedScripts = (await page.evaluate(
+    "Array.from(document.scripts).filter((script) => (script.textContent || '').includes('alert(1)')).length",
+  )) as number;
+  expect(injectedScripts).toBe(0);
+  expect(dialogOpened).toBe(false);
+
+  const again = await page.goto(`/commandes/${orderId}/avis`);
+  expect(again?.status()).toBe(409);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Avis déjà publié", exact: true }),
+  ).toBeVisible();
+  await expect(control(page, "Publier l'avis")).toHaveCount(0);
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [409]));
+});
+
+test("buyer submits a review with an empty comment and JavaScript disabled", async ({
+  browser,
+}) => {
+  const current = project();
+  const orderId = orderFixtureId("review-nojs", current);
+  const context = await browser.newContext({
+    baseURL: E2E_BASE_URL,
+    javaScriptEnabled: false,
+  });
+  const page = await context.newPage();
+  const problems = watchPage(page);
+  try {
+    await loginBuyer(page);
+    await page.goto(`/commandes/${orderId}/avis`);
+    await expectPageShell(page);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Laisser un avis", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Note actuelle : aucun avis pour le moment", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(new RegExp(`Vendeur : ${orderReviewNojsSellerName(current)}`)),
+    ).toBeVisible();
+
+    await page.getByLabel("Note", { exact: true }).selectOption("3");
+    await page.getByLabel("Commentaire (facultatif)", { exact: true }).fill("");
+    await page.getByRole("button", { name: "Publier l'avis", exact: true }).click();
+
+    await expectPageShell(page);
+    await expect(page).toHaveURL(new RegExp(`/commandes/${orderId}(?:[?#]|$)`));
+    await expect(
+      page.getByText("Avis publié. Merci pour votre retour.", { exact: true }),
+    ).toBeVisible();
+    const panel = page.locator("section.card").filter({
+      has: page.getByRole("heading", { level: 2, name: "Avis de l'acheteur", exact: true }),
+    });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("3,0 / 5", { exact: true })).toBeVisible();
+    // An empty comment stores null, so the panel shows rating and date only.
+    await expect(panel.locator("p")).toHaveCount(2);
+    await expect(page.locator(".order-timeline")).toContainText("Avis reçu");
+    await expect(control(page, "Laisser un avis")).toHaveCount(0);
+    expectNoPageProblems(problems);
+  } finally {
+    await context.close();
+  }
+});
+
+test("seller rating updates on the listing and the seller profile after a review is submitted", async ({
+  page,
+}) => {
+  const current = project();
+  const seedListingId = orderListingId("review-display-seed", current);
+  const displayOrderId = orderFixtureId("review-display", current);
+  const displayListingId = orderListingId("review-display", current);
+  const comment = "Second achat chez ce vendeur, service impeccable.";
+  const problems = watchPage(page);
+  await loginBuyer(page);
+
+  // Before: the seeded 4-star review drives listing and profile displays.
+  await page.goto(`/annonces/${seedListingId}`);
+  await expectPageShell(page);
+  await expect(page.getByText(orderReviewDisplaySellerName(current)).first()).toBeVisible();
+  await expect(page.locator(".seller-rating").first()).toHaveText("4,0 / 5 — 1 avis");
+  await expectSellerStars(page, "★★★★☆");
+  await page.getByRole("link", { name: "Voir le profil du vendeur" }).click();
+  await expect(page).toHaveURL(/\/vendeurs\//);
+  await expectPageShell(page);
+  await expect(page.locator(".seller-rating").first()).toHaveText("4,0 / 5 — 1 avis");
+  await expectSellerStars(page, "★★★★☆");
+  await expect(statCardValue(page, "Annonces actives")).toHaveText("0");
+  await expect(statCardValue(page, "Articles vendus")).toHaveText("2");
+  await expect(statCardValue(page, "Avis")).toHaveText("1");
+
+  // Submit a 5-star review; the average becomes 4.5 over two reviews.
+  await page.goto(`/commandes/${displayOrderId}/avis`);
+  await expectPageShell(page);
+  await expect(page.getByText("Note actuelle : 4,0 / 5", { exact: true })).toBeVisible();
+  await page.getByLabel("Note", { exact: true }).selectOption("5");
+  await page.getByLabel("Commentaire (facultatif)", { exact: true }).fill(comment);
+  await formWithButton(page, "Publier l'avis")
+    .getByRole("button", { name: "Publier l'avis", exact: true })
+    .click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(new RegExp(`/commandes/${displayOrderId}(?:[?#]|$)`));
+  await expect(page.getByText(comment, { exact: true })).toBeVisible();
+
+  // After: listing detail and seller profile show the updated average,
+  // count and decorative stars (4.5 rounds to five filled stars).
+  await page.goto(`/annonces/${displayListingId}`);
+  await expectPageShell(page);
+  await expect(page.locator(".seller-rating").first()).toHaveText("4,5 / 5 — 2 avis");
+  await expectSellerStars(page, "★★★★★");
+  await page.getByRole("link", { name: "Voir le profil du vendeur" }).click();
+  await expect(page).toHaveURL(/\/vendeurs\//);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: orderReviewDisplaySellerName(current),
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".seller-rating").first()).toHaveText("4,5 / 5 — 2 avis");
+  await expectSellerStars(page, "★★★★★");
+  await expect(statCardValue(page, "Annonces actives")).toHaveText("0");
+  await expect(statCardValue(page, "Articles vendus")).toHaveText("2");
+  await expect(statCardValue(page, "Avis")).toHaveText("2");
+  expectNoPageProblems(problems);
 });

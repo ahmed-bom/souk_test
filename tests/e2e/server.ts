@@ -82,8 +82,14 @@ import {
   orderIntruderEmail,
   orderListingId,
   orderListingTitle,
+  orderReviewDisplaySellerEmail,
+  orderReviewDisplaySellerName,
+  orderReviewNojsSellerEmail,
+  orderReviewNojsSellerName,
   orderReviewSellerEmail,
   orderReviewSellerName,
+  orderReviewSplitSellerEmail,
+  orderReviewSplitSellerName,
   orderSellerEmail,
   orderSellerName,
 } from "./env.js";
@@ -1161,6 +1167,18 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       orderReviewSellerEmail(project),
       orderReviewSellerName(project),
     );
+    const reviewDisplaySellerId = seedUser(
+      orderReviewDisplaySellerEmail(project),
+      orderReviewDisplaySellerName(project),
+    );
+    const reviewSplitSellerId = seedUser(
+      orderReviewSplitSellerEmail(project),
+      orderReviewSplitSellerName(project),
+    );
+    const reviewNojsSellerId = seedUser(
+      orderReviewNojsSellerEmail(project),
+      orderReviewNojsSellerName(project),
+    );
     seedUser(orderIntruderEmail(project), `Intrus Commandes ${project}`);
     seedUser(orderEmptyBuyerEmail(project), `Acheteur Commandes Vide ${project}`);
     seedUser(orderEmptySellerEmail(project), `Vendeur Commandes Vide ${project}`);
@@ -1646,6 +1664,67 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
         reason: "OTHER",
         description: "Le colis est arrivé sans les accessoires annoncés avec l'article.",
       },
+    });
+    // M9-05 fixtures: each seller below is touched by exactly one mutating
+    // review test (or only read), so seller aggregates stay deterministic
+    // under fullyParallel runs. The display seller owns one already-rated
+    // order (rating 4) plus the order its test reviews with a 5.
+    createScenario({
+      slug: "review-display-seed",
+      project,
+      status: "COMPLETED",
+      askAm: 73_000,
+      createdAt: at(28_000),
+      shipByAt: at(15 * day),
+      shippedAt: at(13 * day),
+      deliveredAt: at(11 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(4 * day),
+      completedAt: at(4 * day),
+      seller: reviewDisplaySellerId,
+      review: { rating: 4, comment: "Premier achat chez ce vendeur, article conforme." },
+    });
+    createScenario({
+      slug: "review-display",
+      project,
+      status: "COMPLETED",
+      askAm: 74_000,
+      createdAt: at(29_000),
+      shipByAt: at(16 * day),
+      shippedAt: at(14 * day),
+      deliveredAt: at(12 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(5 * day),
+      completedAt: at(5 * day),
+      seller: reviewDisplaySellerId,
+    });
+    createScenario({
+      slug: "review-split",
+      project,
+      status: "SPLIT",
+      askAm: 75_000,
+      createdAt: at(30_000),
+      shipByAt: at(17 * day),
+      shippedAt: at(15 * day),
+      deliveredAt: at(13 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(6 * day),
+      completedAt: at(6 * day),
+      seller: reviewSplitSellerId,
+    });
+    createScenario({
+      slug: "review-nojs",
+      project,
+      status: "COMPLETED",
+      askAm: 76_000,
+      createdAt: at(31_000),
+      shipByAt: at(18 * day),
+      shippedAt: at(16 * day),
+      deliveredAt: at(14 * day),
+      autoConfirmAt: at(1 * day),
+      disputeWindowEndsAt: at(7 * day),
+      completedAt: at(7 * day),
+      seller: reviewNojsSellerId,
     });
   }
 }

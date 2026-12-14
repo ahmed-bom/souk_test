@@ -2,7 +2,7 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { DisputeDto } from "../services/dispute.service.js";
 import type { OrderDetail } from "../services/order.service.js";
-import { Alert, Badge } from "./components.js";
+import { Alert, Badge, Button } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -316,14 +316,20 @@ export function ReviewPage({
           </div>
           <div class="field">
             <label for="review-comment">Commentaire (facultatif)</label>
-            <textarea id="review-comment" name="comment" rows={4} maxlength={500}>
+            <textarea
+              id="review-comment"
+              name="comment"
+              rows={4}
+              maxlength={500}
+              aria-describedby="review-comment-help"
+            >
               {commentValue}
             </textarea>
-            <span class="help">500 caractères maximum.</span>
+            <span id="review-comment-help" class="help">
+              500 caractères maximum.
+            </span>
           </div>
-          <button class="button" type="submit">
-            Publier l'avis
-          </button>
+          <Button>Publier l'avis</Button>
         </form>
       </section>
     </Layout>
