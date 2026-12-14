@@ -291,6 +291,88 @@ test("admin demo page shows the simulated date and every pinned control", async 
   expectNoPageProblems(problems);
 });
 
+// M10-07 demo controls page gap pins (manager audit):
+// - The reset confirmation dialog was only pinned for visibility/cancel/URL
+//   in tests/e2e/client-js.spec.ts ("demo reset asks for confirmation in a
+//   native dialog"); the pinned French dialog text and the still-authenticated
+//   post-cancel state are pinned below. "Confirmer" is never clicked in E2E:
+//   it would wipe the shared harness database (M7-08 safety rule); reset
+//   semantics are covered by tests/integration/demo-reset.test.ts.
+// - The :254 test above pins CSRF/idempotency hidden fields on only three of
+//   the five forms and no unit/amount field anywhere. All three advance
+//   forms are pinned below for action, unit, amount, CSRF, and idempotency.
+//   The 1d/7d advances themselves are deliberately not clicked on the shared
+//   server (manager scope decision; their semantics are covered by
+//   tests/integration/demo-time.test.ts).
+
+test("demo reset button asks for confirmation and Annuler keeps the admin on the demo page", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.goto("/admin/demo");
+  await expectPageShell(page);
+
+  const main = page.locator("main");
+  await expect(main.getByText(/Date simulée/i).first()).toBeVisible();
+
+  const resetButton = page.getByRole("button", { name: /Réinitialiser la démo/ }).first();
+  await expect(resetButton).toHaveAttribute(
+    "data-confirm",
+    "Réinitialiser complètement la démo ? Toutes les données actuelles seront perdues.",
+  );
+  await resetButton.click();
+
+  const dialog = page.locator("dialog.confirm-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Réinitialiser complètement la démo ?");
+  await dialog.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page).toHaveURL(/\/admin\/demo(?:[?#]|$)/);
+  await expectPageShell(page);
+  await expect(main.getByText(/Date simulée/i).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Réinitialiser la démo/ }).first()).toBeVisible();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin demo advance forms carry the pinned hidden unit and amount fields", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.goto("/admin/demo");
+  await expectPageShell(page);
+
+  const advanceForms = [
+    { pattern: /Avancer d['’]1 heure/, unit: "hours", amount: "1" },
+    { pattern: /Avancer d['’]1 jour/, unit: "days", amount: "1" },
+    { pattern: /Avancer de 7 jours/, unit: "days", amount: "7" },
+  ];
+  for (const advanceForm of advanceForms) {
+    const form = page
+      .getByRole("button", { name: advanceForm.pattern })
+      .first()
+      .locator("xpath=ancestor::form[1]");
+    await expect(form).toHaveAttribute("action", "/admin/demo/avancer");
+    await expect(form.locator('input[type="hidden"][name="unit"]')).toHaveCount(1);
+    await expect(form.locator('input[type="hidden"][name="unit"]')).toHaveValue(advanceForm.unit);
+    await expect(form.locator('input[type="hidden"][name="amount"]')).toHaveCount(1);
+    await expect(form.locator('input[type="hidden"][name="amount"]')).toHaveValue(
+      advanceForm.amount,
+    );
+    await expect(form.locator('input[type="hidden"][name="csrf_token"]')).toHaveCount(1);
+    await expect(form.locator('input[type="hidden"][name="csrf_token"]')).toHaveValue(/.+/);
+    await expect(form.locator('input[type="hidden"][name="idempotency_key"]')).toHaveCount(1);
+    await expect(form.locator('input[type="hidden"][name="idempotency_key"]')).toHaveValue(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+  }
+
+  expectNoPageProblems(problems);
+});
+
 test("admin demo page has no horizontal overflow at 390 px", async ({ page }) => {
   const problems = watchPage(page);
   await loginAdmin(page);
@@ -371,5 +453,64 @@ test.describe("demo clock controls (serial, shared-server safe)", () => {
     }
 
     expectNoPageProblems(problems);
+  });
+
+  // M10-07: a tampered advance must be rejected by the page handler with the
+  // pinned French alert. Alert-only date pin, deliberately: the parallel
+  // project may legitimately advance or reset the shared simulated clock
+  // between two banner snapshots (the race the test above retries around),
+  // so a date-unchanged assertion here would be flaky. The offset-unchanged
+  // guarantee for invalid input is pinned deterministically on a temporary
+  // database in tests/integration/demo-time.test.ts. A successful advance
+  // would redirect and re-render with no alert, so the alert discriminates
+  // rejection from success at page level.
+  test("tampered advance values are rejected with the French alert on the demo page", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const problems = watchPage(page);
+    await loginAdmin(page);
+    await page.goto("/admin/demo");
+    await expectPageShell(page);
+
+    const hourForm = (): Locator =>
+      page
+        .getByRole("button", { name: /Avancer d['’]1 heure/ })
+        .first()
+        .locator("xpath=ancestor::form[1]");
+    const hourButton = (): Locator =>
+      page.getByRole("button", { name: /Avancer d['’]1 heure/ }).first();
+
+    // Amount beyond the hours bound (720), submitted through the real form.
+    await hourForm().evaluate((element) => {
+      const amount = element.querySelector('input[type="hidden"][name="amount"]');
+      if (amount === null) {
+        throw new Error("amount hidden field missing on the 1-hour advance form");
+      }
+      amount.value = "99999";
+    });
+    await hourButton().click();
+    await expect(page.getByRole("alert").first()).toContainText("La durée à avancer est invalide.");
+    // Rejection renders the demo page in place on the POST response (the
+    // URL stays /admin/demo/avancer); only a successful advance 303-
+    // redirects to /admin/demo.
+    await expect(page).toHaveURL(/\/admin\/demo\/avancer(?:[?#]|$)/);
+    await expectPageShell(page);
+
+    // Unknown unit, submitted the same way on the re-rendered form.
+    await hourForm().evaluate((element) => {
+      const unit = element.querySelector('input[type="hidden"][name="unit"]');
+      if (unit === null) {
+        throw new Error("unit hidden field missing on the 1-hour advance form");
+      }
+      unit.value = "weeks";
+    });
+    await hourButton().click();
+    await expect(page.getByRole("alert").first()).toContainText("La durée à avancer est invalide.");
+    await expect(page).toHaveURL(/\/admin\/demo\/avancer(?:[?#]|$)/);
+    await expectPageShell(page);
+    await expect(hourButton()).toBeVisible();
+
+    expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
   });
 });
