@@ -868,18 +868,31 @@ test("admin emails shows the registration token link and pagination", async ({ b
     await expect(tokenLink).toBeVisible();
     expect(await tokenLink.getAttribute("href")).toContain(token ?? "");
 
-    // The outbox grows with every parallel spec; register throwaway accounts
-    // until the first page overflows so the pagination assertion cannot race
-    // a still-thin shared outbox.
-    let attempts = 0;
-    while ((await page.getByRole("link", { name: /suivant/i }).count()) === 0 && attempts < 10) {
-      attempts += 1;
+    // The outbox grows with every parallel spec, so a fixed filler count can
+    // race a still-thin shared outbox: subset runs start from an almost empty
+    // one and the previous cap of 10 fillers could never overflow the first
+    // page there (M10-06 residual, fixed in M10-08). The emails page shows 20
+    // rows per page, so "Suivant" appears only once the total exceeds those
+    // 20. Read the current total from the admin outbox API (this page is
+    // already signed in as admin) and register exactly enough fresh
+    // accounts — each registration adds exactly one verification outbox
+    // row — bounded by the page size. Rows added concurrently by other
+    // specs only increase the total, so the count can overshoot but never
+    // undershoot. The original visibility assertion below is unchanged.
+    const EMAILS_PAGE_SIZE = 20;
+    const outboxResponse = await page.request.get(`${E2E_BASE_URL}/api/v1/admin/outbox?limit=1`);
+    expect(outboxResponse.status(), "admin outbox API status").toBe(200);
+    const outboxTotal = ((await outboxResponse.json()) as { total?: unknown }).total;
+    expect(outboxTotal, "admin outbox API total").toEqual(expect.any(Number));
+    const fillerCount = Math.max(0, EMAILS_PAGE_SIZE + 1 - Number(outboxTotal));
+    expect(fillerCount, "bounded filler registrations").toBeLessThanOrEqual(EMAILS_PAGE_SIZE);
+    for (let index = 0; index < fillerCount; index += 1) {
       await register(userPage, {
         name: "Utilisateur Remplissage",
         email: uniqueEmail("emails-remplissage"),
       });
-      await gotoAdmin(page, "/admin/emails");
     }
+    await gotoAdmin(page, "/admin/emails");
     await expect(page.getByRole("link", { name: /suivant/i }).first()).toBeVisible();
 
     expectNoPageProblems(adminProblems);
