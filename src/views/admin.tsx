@@ -697,7 +697,7 @@ export function AdminCategoriesPage({
           </button>
         </form>
       </section>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -808,7 +808,7 @@ export function AdminListingsPage({
           </div>
         </div>
       </form>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -834,7 +834,9 @@ export function AdminListingsPage({
                   <td>{formatMinorAmount(listing.ask_am, "AM")}</td>
                   <td>{listingStatusLabel(listing.status)}</td>
                   <td>
-                    {listing.status === "ACTIVE" || listing.status === "PAUSED" ? (
+                    {listing.status === "ACTIVE" ||
+                    listing.status === "PAUSED" ||
+                    listing.status === "EXPIRED" ? (
                       <form
                         method="post"
                         action={`/admin/annonces/${listing.id}/retirer`}

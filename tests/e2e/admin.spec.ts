@@ -1569,3 +1569,279 @@ test("admin user detail overlong suspend reason renders the French invalid-motif
     await userContext.close();
   }
 });
+
+// M10-04 admin listings & categories contract (manager-pinned gaps;
+// TASKS.md M10-04: listing list/filter/remove, category CRUD, validation;
+// src/views/admin.tsx AdminCategoriesPage/AdminListingsPage;
+// src/http/pages/admin.pages.tsx categories + annonces handlers;
+// src/domain/listing.ts canAdminRemove = ACTIVE/PAUSED/EXPIRED && no funded
+// order):
+// - Already covered above and NOT re-pinned here: category happy-path CRUD
+//   on a throwaway (:480), seeded listing titles of every status across
+//   pages (:517 — titles only, no filter/status-cell/action-cell proof),
+//   and admin remove of a throwaway ACTIVE listing -> "Retirée" (:557).
+// - Both `.table-wrap`s must be keyboard-focusable (unconditional
+//   tabindex="0", the M9-06/M10-02/M10-03 precedent). Currently neither
+//   wrap carries tabindex, so the populated pins are RED. The annonces
+//   empty state IS reachable in E2E out-of-range (?page=999 ->
+//   "Aucune annonce trouvée.") even though no status filter is genuinely
+//   empty in the harness (every status has seeded rows), so the empty
+//   annonces wrap is pinned here instead of an integration test. The
+//   categories empty state is unreachable on the shared seeded DB (eight
+//   seeded categories, in-use ones undeletable), so categories is pinned
+//   populated only; the fix must place tabindex on the wrap itself
+//   (outside any row conditional) so empty renders inherit it.
+// - The Statut filter form was previously unpinned entirely (no select
+//   drive, no row-status proof). Seeded EXPIRED/SOLD/REMOVED rows come
+//   from tests/e2e/server.ts seedListingFixtures dashboard-* listings,
+//   read-only here: EXPIRED = listingFixtureTitle("Machine à café"),
+//   SOLD = listingFixtureTitle("Vélo de ville"), REMOVED =
+//   listingFixtureTitle("Livre ancien") — the same titles the :517 test
+//   already pins. EXPIRED must show the Retirer form per canAdminRemove
+//   (currently the view renders "—" for EXPIRED -> RED); SOLD/REMOVED
+//   must keep showing "—" with no Retirer form (regression pin).
+// - Remove validation bounds: the annonces retirer handler calls
+//   requireReason(reason, 3, 500) (admin.pages.tsx), so a 2-char reason
+//   renders the French "Le motif est requis (3 caractères minimum)."
+//   alert at HTTP 422 and mutates nothing; the category handlers map
+//   CONFLICT to HTTP 409 (not 200) with their pinned French alerts.
+// - Category duplicate create uses the first seeded name
+//   (SEEDED_CATEGORY_NAMES[0] = "Électronique", slug "electronique") and
+//   asserts the seeded slug row is still listed exactly once. Delete
+//   in-use targets "Maison" (slug "maison": the seeded home listing
+//   E2E_LISTING_HOME_TITLE and the dashboard-* fixtures all use it); the
+//   blocked delete asserts a no-op, so no seeded row is mutated.
+// - Rename-to-duplicate is deliberately NOT pinned here (manager:
+//   skip-with-report if it complicates the flow). The binding contract
+//   is duplicate-SLUG uniqueness (schema + docs/API.md §5, pinned in
+//   tests/integration/categories.test.ts), and the page rename handler
+//   sends only name_fr, so renaming a throwaway to a seeded display name
+//   currently succeeds and would duplicate a name on the shared DB,
+//   racing the duplicate-create count above. Whether display names must
+//   be unique (and whether a rename may re-derive the slug) is a manager
+//   decision, reported with this audit — not guessed in a test.
+// - Mutations target throwaways only (createThrowawayListing); seeded
+//   annonces/categories are read-only except the blocked delete-in-use.
+
+test("admin annonces and categories table-wraps are keyboard-focusable when populated and when annonces is empty", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  await gotoAdmin(page, "/admin/annonces");
+  const annoncesWrap = page.locator(".table-wrap").first();
+  await expect(annoncesWrap).toBeVisible();
+  await expect(annoncesWrap).toHaveAttribute("tabindex", "0");
+  await annoncesWrap.focus();
+  await expect(annoncesWrap).toBeFocused();
+
+  await gotoAdmin(page, "/admin/annonces?page=999");
+  await expect(page.locator("main").getByText("Aucune annonce trouvée.").first()).toBeVisible();
+  const emptyAnnoncesWrap = page.locator(".table-wrap").first();
+  await expect(emptyAnnoncesWrap).toBeVisible();
+  await expect(emptyAnnoncesWrap).toHaveAttribute("tabindex", "0");
+  await emptyAnnoncesWrap.focus();
+  await expect(emptyAnnoncesWrap).toBeFocused();
+
+  await gotoAdmin(page, "/admin/categories");
+  const categoriesWrap = page.locator(".table-wrap").first();
+  await expect(categoriesWrap).toBeVisible();
+  await expect(categoriesWrap).toHaveAttribute("tabindex", "0");
+  await categoriesWrap.focus();
+  await expect(categoriesWrap).toBeFocused();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin annonces Statut filter actually filters to Vendue via the select UI and to Retirée via status query", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/annonces");
+
+  const statusSelect = page.getByLabel("Statut", { exact: true });
+  await expect(statusSelect).toBeVisible();
+  await statusSelect.selectOption({ label: "Vendue" });
+  const filterForm = statusSelect.locator("xpath=ancestor::form[1]");
+  await filterForm.getByRole("button", { name: "Filtrer", exact: true }).click();
+  await expect(page).toHaveURL(/status=sold/);
+  await expectPageShell(page);
+
+  // Statut is the fourth column (Titre/Vendeur/Prix/Statut/Action).
+  const soldRows = page.locator("tbody tr");
+  const soldCount = await soldRows.count();
+  expect(soldCount, "sold-filtered rows").toBeGreaterThanOrEqual(1);
+  for (let index = 0; index < soldCount; index += 1) {
+    await expect(soldRows.nth(index).locator("td").nth(3)).toHaveText("Vendue");
+  }
+
+  await gotoAdmin(page, "/admin/annonces?status=removed");
+  const removedRows = page.locator("tbody tr");
+  const removedCount = await removedRows.count();
+  expect(removedCount, "removed-filtered rows").toBeGreaterThanOrEqual(1);
+  for (let index = 0; index < removedCount; index += 1) {
+    await expect(removedRows.nth(index).locator("td").nth(3)).toHaveText("Retirée");
+  }
+
+  expectNoPageProblems(problems);
+});
+
+test("admin annonces EXPIRED seeded listing shows the Retirer form", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  const expiredTitle = listingFixtureTitle("Machine à café", project());
+  const row = await gotoRowAcrossPages(page, "/admin/annonces?status=expired", expiredTitle);
+  await expect(row).toContainText(listingSellerName(project()));
+  await expect(row.locator("td").nth(3)).toHaveText("Expirée");
+
+  // Read-only presence pin: the seeded EXPIRED row is never submitted.
+  const removeForm = formWithButton(row, "Retirer");
+  await expect(removeForm).toBeVisible();
+  await expect(removeForm.locator('input[name="reason"]')).toHaveCount(1);
+  await expect(removeForm.getByLabel(/motif/i)).toBeVisible();
+  await expectHiddenFormFields(removeForm, { idempotency: true });
+
+  expectNoPageProblems(problems);
+});
+
+test("admin annonces SOLD and REMOVED seeded listings show no Retirer form", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  const soldTitle = listingFixtureTitle("Vélo de ville", project());
+  const soldRow = await gotoRowAcrossPages(page, "/admin/annonces?status=sold", soldTitle);
+  await expect(soldRow.locator("td").nth(3)).toHaveText("Vendue");
+  await expect(soldRow.locator("td").nth(4)).toHaveText("—");
+  await expect(soldRow.getByRole("button", { name: "Retirer", exact: true })).toHaveCount(0);
+  await expect(soldRow.locator('input[name="reason"]')).toHaveCount(0);
+
+  const removedTitle = listingFixtureTitle("Livre ancien", project());
+  const removedRow = await gotoRowAcrossPages(page, "/admin/annonces?status=removed", removedTitle);
+  await expect(removedRow.locator("td").nth(3)).toHaveText("Retirée");
+  await expect(removedRow.locator("td").nth(4)).toHaveText("—");
+  await expect(removedRow.getByRole("button", { name: "Retirer", exact: true })).toHaveCount(0);
+  await expect(removedRow.locator('input[name="reason"]')).toHaveCount(0);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin annonces remove with a two-character reason shows the French motif error and keeps the listing Active", async ({
+  browser,
+  page,
+}) => {
+  const problems = watchPage(page);
+  const title = `Annonce motif court ${randomUUID().slice(0, 8)}`;
+  await createThrowawayListing(browser, title);
+
+  await loginAdmin(page);
+  const row = await gotoRowAcrossPages(page, "/admin/annonces", title, 3);
+  await expect(row.locator("td").nth(3)).toHaveText("Active");
+
+  const removeForm = formWithButton(row, "Retirer");
+  await expect(removeForm.locator('input[name="reason"]')).toHaveCount(1);
+  await removeForm.getByLabel(/motif/i).fill("ab");
+  await removeForm.getByRole("button", { name: "Retirer", exact: true }).click();
+  await expectPageShell(page);
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Le motif est requis" }).first(),
+  ).toBeVisible();
+  await expect(
+    page.locator("main").getByText("Le motif est requis (3 caractères minimum)."),
+  ).toBeVisible();
+
+  // The rejected submit re-renders page 1 only; re-find the throwaway by
+  // navigation so the still-Active proof cannot race pagination.
+  const stillActiveRow = await gotoRowAcrossPages(page, "/admin/annonces", title, 3);
+  await expect(stillActiveRow.locator("td").nth(3)).toHaveText("Active");
+  const retryForm = formWithButton(stillActiveRow, "Retirer");
+  await expect(retryForm).toBeVisible();
+  await expect(retryForm.locator('input[name="reason"]')).toHaveCount(1);
+
+  // Cleanup: remove the throwaway properly with a valid reason.
+  await retryForm.getByLabel(/motif/i).fill(`Retrait administration ${randomUUID().slice(0, 8)}`);
+  await retryForm.getByRole("button", { name: "Retirer", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(/\/admin\/annonces(?:[?#]|$)/);
+
+  const removedRow = await gotoRowAcrossPages(page, "/admin/annonces", title, 3);
+  await expect(removedRow).toContainText(/retirée/i);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [422]));
+});
+
+test("admin categories duplicate create with a seeded name shows the conflict alert and lists the seeded category once", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/categories");
+
+  const seededName = SEEDED_CATEGORY_NAMES[0];
+  const createForm = formWithButton(page, "Créer la catégorie");
+  await createForm.getByLabel("Nom", { exact: true }).fill(seededName);
+  await createForm.getByRole("button", { name: "Créer la catégorie", exact: true }).click();
+  await expectPageShell(page);
+  await expect(page).toHaveURL(/\/admin\/categories(?:[?#]|$)/);
+
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Une catégorie avec ce nom existe déjà." }).first(),
+  ).toBeVisible();
+
+  // Slug-scoped count: "electronique" is SEEDED_CATEGORY_NAMES[0]'s slug.
+  const seededRows = page.locator("tbody tr").filter({ hasText: "electronique" });
+  await expect(seededRows).toHaveCount(1);
+  await expect(seededRows.first()).toContainText(seededName);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [409]));
+});
+
+test("admin categories delete of an in-use seeded category is blocked with the French alert and stays listed", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoAdmin(page, "/admin/categories");
+
+  // "Maison" (slug "maison") is the seeded home listing's category and is
+  // referenced by many seeded listings, so the delete must be a no-op.
+  const maisonRow = page.locator("tbody tr").filter({ hasText: "maison" }).first();
+  await expect(maisonRow).toBeVisible();
+  await expect(maisonRow).toContainText("Maison");
+  await maisonRow.getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expectPageShell(page);
+  // The blocked delete re-renders in place at the POST URL (no redirect).
+  await expect(page).toHaveURL(/\/admin\/categories(?:\/[^/]+\/supprimer)?(?:[?#]|$)/);
+
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({
+        hasText: "Cette catégorie est utilisée par des annonces et ne peut pas être supprimée.",
+      })
+      .first(),
+  ).toBeVisible();
+
+  const stillListed = page.locator("tbody tr").filter({ hasText: "maison" });
+  await expect(stillListed).toHaveCount(1);
+  await expect(stillListed.first()).toContainText("Maison");
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [409]));
+});
+
+test("admin annonces and categories fit 390 px without horizontal overflow", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await gotoAdmin(page, "/admin/annonces");
+  await expectNoHorizontalOverflow(page, "/admin/annonces");
+
+  await gotoAdmin(page, "/admin/categories");
+  await expectNoHorizontalOverflow(page, "/admin/categories");
+
+  expectNoPageProblems(problems);
+});
