@@ -461,7 +461,7 @@ export function AdminUsersPage({
           </div>
         </div>
       </form>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex={0}>
         <table>
           <thead>
             <tr>
@@ -548,7 +548,7 @@ export function AdminUserDetailPage({
           <dt>Inscrit le</dt>
           <dd>{formatDateTime(target.created_at)}</dd>
         </dl>
-        {target.status === "active" ? (
+        {target.id === user.id ? null : target.status === "active" ? (
           <form method="post" action={`/admin/utilisateurs/${target.id}/suspendre`} class="stack">
             <input type="hidden" name="csrf_token" value={csrfToken} />
             <input type="hidden" name="idempotency_key" value={suspendKey} />

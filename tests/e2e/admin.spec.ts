@@ -7,6 +7,7 @@ import {
   E2E_BASE_URL,
   E2E_LISTING_HOME_TITLE,
   E2E_LISTING_PASSWORD,
+  E2E_PUBLIC_SELLER_EMAIL,
   E2E_WALLET_EMPTY_EMAIL,
   E2E_WALLET_PASSWORD,
   LISTING_IMAGE_PATH,
@@ -1158,4 +1159,413 @@ test("admin dashboard preview sections fit 390 px without horizontal overflow", 
   await expectNoHorizontalOverflow(page, "/admin");
 
   expectNoPageProblems(problems);
+});
+
+// M10-03 admin users pages contract (manager-pinned gaps; TASKS.md M10-03,
+// src/views/admin.tsx AdminUsersPage/AdminUserDetailPage,
+// src/http/pages/admin.pages.tsx utilisateurs handlers + renderUserDetail):
+// - List: the `.table-wrap` is keyboard-focusable (tabindex="0"
+//   unconditionally, populated and empty — the M9-06/M10-02 precedent). The
+//   empty state IS reachable in E2E via ?q=zzz-no-match on the shared DB
+//   (unlike the M10-02 KYC queue), so both states are pinned here and no
+//   integration page test is needed.
+// - Filters actually filter (the pre-existing list test pins only <option>
+//   existence): ?status=suspended shows an in-spec suspended user and
+//   ?status=active excludes them (also driven once through the select UI);
+//   ?kyc_status=not_submitted contains a fresh user and ?kyc_status=pending
+//   excludes them. The harness admin (E2E_ADMIN_EMAIL, seeded APPROVED in
+//   tests/e2e/server.ts seedAdmin and never mutated by any spec — approved
+//   users cannot resubmit) pins approved-includes/pending-excludes read-only
+//   and deterministically on the shared DB.
+// - Detail contents beyond headings: the "Historique des vérifications"
+//   section shows the submitted fullName + the French pending label
+//   ("En attente"); after a suspension the "Audit récent" section shows the
+//   USER_SUSPENDED action (the metadata reason is already pinned above and
+//   in the /admin/audit test); the "Annonces" section of the seeded public
+//   seller (E2E_PUBLIC_SELLER_EMAIL, read-only in every spec) shows the
+//   seeded home listing title. Offers/orders content is deliberately not
+//   pinned: no seeded user with a deterministic offer/order row is read-only
+//   across both projects — reported, not forced.
+// - Self-suspension (manager decision): the logged-in admin's OWN detail
+//   page renders NO "Suspendre" form (the service already rejects
+//   self-suspension with a flash; the form must simply not be offered).
+// - Unknown id: renderUserDetail maps the service NOT_FOUND to the French
+//   404 error page ("Utilisateur introuvable" / "Cet utilisateur n'existe
+//   pas.") — pinned at HTTP 404 with the page shell, no stack leak.
+// - Detail at 390px: a populated detail (fresh user with wallet stats) has
+//   no horizontal overflow. An overlong (201-char) suspend reason bypasses
+//   maxlength via evaluate (mirroring the blank-motif pattern above) and
+//   renders the French "Le motif est invalide." flash, user still active.
+// Every scenario registers its own throwaway user; shared seeded users are
+// visited read-only and never suspended.
+
+async function gotoUserDetailByEmail(page: Page, email: string): Promise<void> {
+  await gotoAdmin(page, `/admin/utilisateurs?q=${encodeURIComponent(email)}`);
+  const row = page.getByRole("row").filter({ hasText: email }).first();
+  await expect(row).toBeVisible();
+  await row.locator('a[href^="/admin/utilisateurs/"]').first().click();
+  await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+  await expectPageShell(page);
+}
+
+async function userDetailSection(page: Page, headingName: string): Promise<Locator> {
+  const heading = page
+    .locator("main")
+    .getByRole("heading", { name: headingName, exact: true })
+    .first();
+  await expect(heading).toBeVisible();
+  const section = heading.locator("xpath=ancestor::section[1]");
+  if ((await section.count()) > 0) {
+    return section;
+  }
+  return page.locator("main");
+}
+
+test("admin users table-wrap is keyboard-focusable when populated and when empty", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  await gotoAdmin(page, "/admin/utilisateurs");
+  const wrap = page.locator(".table-wrap").first();
+  await expect(wrap).toBeVisible();
+  await expect(wrap).toHaveAttribute("tabindex", "0");
+  await wrap.focus();
+  await expect(wrap).toBeFocused();
+
+  await gotoAdmin(page, "/admin/utilisateurs?q=zzz-no-match");
+  await expect(
+    page
+      .locator("main")
+      .getByText(/aucun.*utilisateur|utilisateur.*trouv/i)
+      .first(),
+  ).toBeVisible();
+  const emptyWrap = page.locator(".table-wrap").first();
+  await expect(emptyWrap).toBeVisible();
+  await expect(emptyWrap).toHaveAttribute("tabindex", "0");
+  await emptyWrap.focus();
+  await expect(emptyWrap).toBeFocused();
+
+  expectNoPageProblems(problems);
+});
+
+test("admin users status filter actually filters by suspended and active", async ({
+  browser,
+  page,
+}) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Filtre Statut",
+    email: uniqueEmail("filtre-statut"),
+  };
+  const reason = `Suspension filtre ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    await gotoUserDetailByEmail(page, registration.email);
+    const suspendForm = formWithButton(page, "Suspendre");
+    await suspendForm.getByLabel(/motif/i).fill(reason);
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page.locator("main").getByText("Suspendu", { exact: true }).first()).toBeVisible();
+
+    const q = encodeURIComponent(registration.email);
+
+    await gotoAdmin(page, `/admin/utilisateurs?q=${q}&status=suspended`);
+    const suspendedRow = page.getByRole("row").filter({ hasText: registration.email }).first();
+    await expect(suspendedRow).toBeVisible();
+    await expect(suspendedRow).toContainText(/suspendu/i);
+
+    await gotoAdmin(page, `/admin/utilisateurs?q=${q}&status=active`);
+    await expect(page.getByRole("row").filter({ hasText: registration.email })).toHaveCount(0);
+    await expect(
+      page
+        .locator("main")
+        .getByText(/aucun.*utilisateur|utilisateur.*trouv/i)
+        .first(),
+    ).toBeVisible();
+
+    // Drive the select UI once: choosing "Suspendu" and submitting the GET
+    // form must land on the suspended-filtered list with the row back.
+    const statusSelect = page.getByLabel("Statut", { exact: true });
+    await statusSelect.selectOption("suspended");
+    const filterForm = statusSelect.locator("xpath=ancestor::form[1]");
+    await filterForm.getByRole("button", { name: "Rechercher", exact: true }).click();
+    await expect(page).toHaveURL(/status=suspended/);
+    await expectPageShell(page);
+    await expect(
+      page.getByRole("row").filter({ hasText: registration.email }).first(),
+    ).toBeVisible();
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin users KYC filter actually filters by not_submitted, pending, and approved", async ({
+  browser,
+  page,
+}) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Filtre KYC",
+    email: uniqueEmail("filtre-kyc"),
+  };
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    const q = encodeURIComponent(registration.email);
+
+    await gotoAdmin(page, `/admin/utilisateurs?q=${q}&kyc_status=not_submitted`);
+    await expect(
+      page.getByRole("row").filter({ hasText: registration.email }).first(),
+    ).toBeVisible();
+
+    await gotoAdmin(page, `/admin/utilisateurs?q=${q}&kyc_status=pending`);
+    await expect(page.getByRole("row").filter({ hasText: registration.email })).toHaveCount(0);
+    await expect(
+      page
+        .locator("main")
+        .getByText(/aucun.*utilisateur|utilisateur.*trouv/i)
+        .first(),
+    ).toBeVisible();
+
+    // Seeded harness admin: APPROVED (seedAdmin in tests/e2e/server.ts),
+    // read-only here. Scoped by q so parallel specs cannot affect the row.
+    await gotoAdmin(
+      page,
+      `/admin/utilisateurs?q=${encodeURIComponent(E2E_ADMIN_EMAIL)}&kyc_status=approved`,
+    );
+    await expect(page.getByRole("row").filter({ hasText: E2E_ADMIN_EMAIL }).first()).toBeVisible();
+
+    await gotoAdmin(
+      page,
+      `/admin/utilisateurs?q=${encodeURIComponent(E2E_ADMIN_EMAIL)}&kyc_status=pending`,
+    );
+    await expect(page.getByRole("row").filter({ hasText: E2E_ADMIN_EMAIL })).toHaveCount(0);
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin user detail KYC history shows the submitted name and the French pending label", async ({
+  browser,
+  page,
+}) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Candidat Historique",
+    email: uniqueEmail("historique-kyc"),
+  };
+  const kycFullName = `Candidat Historique ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await registerAndVerify(userPage, registration);
+    await submitKyc(userPage, { fullName: kycFullName, idNumber: `CIN-${randomUUID()}` });
+
+    await loginAdmin(page);
+    await gotoUserDetailByEmail(page, registration.email);
+
+    const section = await userDetailSection(page, "Historique des vérifications");
+    await expect(section.getByText(kycFullName).first()).toBeVisible();
+    await expect(section.getByText(/en attente/i).first()).toBeVisible();
+    await expect(section.getByText(/aucune vérification/i)).toHaveCount(0);
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin user detail recent audit shows the USER_SUSPENDED action after suspension", async ({
+  browser,
+  page,
+}) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Audit Detail",
+    email: uniqueEmail("audit-detail"),
+  };
+  const reason = `Suspension audit detail ${randomUUID().slice(0, 8)}`;
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    await gotoUserDetailByEmail(page, registration.email);
+    const suspendForm = formWithButton(page, "Suspendre");
+    await suspendForm.getByLabel(/motif/i).fill(reason);
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page.locator("main").getByText("Suspendu", { exact: true }).first()).toBeVisible();
+
+    const section = await userDetailSection(page, "Audit récent");
+    await expect(section.getByText("USER_SUSPENDED").first()).toBeVisible();
+    await expect(section.getByText(reason).first()).toBeVisible();
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin user detail annonces section shows a seeded listing of the public seller", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoUserDetailByEmail(page, E2E_PUBLIC_SELLER_EMAIL);
+
+  const section = await userDetailSection(page, "Annonces");
+  await expect(section.getByText(E2E_LISTING_HOME_TITLE).first()).toBeVisible();
+  expect(await section.locator("li").count()).toBeGreaterThanOrEqual(1);
+  await expect(section.getByText(/aucune annonce/i)).toHaveCount(0);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin user detail renders no suspend form on the logged-in admin's own page", async ({
+  page,
+}) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+  await gotoUserDetailByEmail(page, E2E_ADMIN_EMAIL);
+
+  await expect(page.locator("main").getByText(E2E_ADMIN_EMAIL).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Suspendre", exact: true })).toHaveCount(0);
+  await expect(page.locator('input[name="reason"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Réactiver", exact: true })).toHaveCount(0);
+
+  expectNoPageProblems(problems);
+});
+
+test("admin user detail for an unknown id renders the French 404 error page", async ({ page }) => {
+  const problems = watchPage(page);
+  await loginAdmin(page);
+
+  const response = await page.goto(`/admin/utilisateurs/${randomUUID()}`);
+  expect(response?.status()).toBe(404);
+  await expectPageShell(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Utilisateur introuvable" }),
+  ).toBeVisible();
+  await expect(page.locator("main").getByText("Cet utilisateur n'existe pas.")).toBeVisible();
+  await expect(page.locator("main").getByText(/INTERNAL_ERROR|stack/i)).toHaveCount(0);
+
+  expectNoPageProblems(withoutExpectedHttpProblems(problems, [404]));
+});
+
+test("admin user detail fits 390 px without horizontal overflow", async ({ browser, page }) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Mobile Detail",
+    email: uniqueEmail("mobile-detail"),
+  };
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoUserDetailByEmail(page, registration.email);
+
+    await expect(
+      page
+        .locator("main")
+        .getByText(/MAD disponible/i)
+        .first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator("main")
+        .getByText(/1[.\s\u00a0\u202f]?000,00\s*MAD/i)
+        .first(),
+    ).toBeVisible();
+    await expectNoHorizontalOverflow(page, "/admin/utilisateurs/:id (detail)");
+
+    expectNoPageProblems(adminProblems);
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
+});
+
+test("admin user detail overlong suspend reason renders the French invalid-motif error and stays active", async ({
+  browser,
+  page,
+}) => {
+  const userContext = await browser.newContext({ baseURL: E2E_BASE_URL });
+  const userPage = await userContext.newPage();
+  const userProblems = watchPage(userPage);
+  const adminProblems = watchPage(page);
+
+  const registration: Registration = {
+    name: "Utilisateur Motif Long",
+    email: uniqueEmail("motif-long"),
+  };
+
+  try {
+    await registerAndVerify(userPage, registration);
+
+    await loginAdmin(page);
+    await gotoUserDetailByEmail(page, registration.email);
+
+    const suspendForm = formWithButton(page, "Suspendre");
+    const reasonInput = suspendForm.locator('input[name="reason"]');
+    await expect(reasonInput).toHaveCount(1);
+    // Bypass maxlength + native validation so the server-side French error
+    // is exercised (mirrors the blank-motif pattern above).
+    await reasonInput.evaluate((element) => {
+      element.removeAttribute("maxlength");
+      element.value = "x".repeat(201);
+    });
+    await suspendForm.evaluate((element) => {
+      element.setAttribute("novalidate", "");
+    });
+    await suspendForm.getByRole("button", { name: "Suspendre", exact: true }).click();
+    await expectPageShell(page);
+    await expect(page).toHaveURL(/\/admin\/utilisateurs\/[^/]+(?:[?#]|$)/);
+
+    const main = page.locator("main");
+    await expect(main.getByText("Le motif est invalide.", { exact: true })).toBeVisible();
+    await expect(main.getByText("Actif", { exact: true }).first()).toBeVisible();
+    await expect(main.getByText("Suspendu", { exact: true })).toHaveCount(0);
+
+    expectNoPageProblems(withoutExpectedHttpProblems(adminProblems, [422]));
+    expectNoPageProblems(userProblems);
+  } finally {
+    await userContext.close();
+  }
 });
