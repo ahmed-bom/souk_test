@@ -247,6 +247,15 @@ const ORDER_SCENARIO_TITLES = {
   "admin-release": "Commande pour versement au vendeur",
   "admin-split": "Commande pour partage",
   "review-forbidden": "Commande terminée sans avis",
+  // M9-03 dedicated fixtures: free-shipping wording, ship validation
+  // failures, and the ship-details / no-JS confirm / no-JS cancel flows each
+  // get their own per-project order so a mutating test never races another
+  // scenario's rows on the shared buyer/seller accounts.
+  "free-shipping": "Commande livraison gratuite incluse",
+  "ship-validation": "Commande à valider avant l'expédition",
+  "ship-details": "Commande expédiée avec suivi détaillé",
+  "nojs-confirm": "Commande à réceptionner sans JavaScript",
+  "nojs-cancel": "Commande à annuler sans JavaScript",
 } as const;
 
 export type E2EOrderScenario = keyof typeof ORDER_SCENARIO_TITLES;

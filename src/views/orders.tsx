@@ -2,7 +2,7 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { OrderStatusLabel } from "../domain/order.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { OrderDetail, OrderListItem } from "../services/order.service.js";
-import { Alert, Badge } from "./components.js";
+import { Alert, Badge, EmptyState } from "./components.js";
 import { DisputeStatusBadge, disputeReasonLabel, formatRating } from "./disputes.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
@@ -78,11 +78,9 @@ export function OrderListPage({ user, demoMode, demoNow, role, rows }: OrderList
           : "Suivez les commandes reçues sur vos annonces et expédiez-les dans les délais."}
       </p>
       {rows.length === 0 ? (
-        <div class="card empty-state">
-          <p>
-            {isBuyer ? "Aucune commande pour le moment." : "Aucune commande reçue pour le moment."}
-          </p>
-        </div>
+        <EmptyState>
+          {isBuyer ? "Aucune commande pour le moment." : "Aucune commande reçue pour le moment."}
+        </EmptyState>
       ) : (
         <ul class="order-list">
           {rows.map((order) => (

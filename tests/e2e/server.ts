@@ -1569,6 +1569,52 @@ function seedOrderFixtures(client: ReturnType<typeof openDatabase>, adminId: str
       disputeWindowEndsAt: at(4 * day),
       completedAt: at(4 * day),
     });
+    // M9-03 dedicated fixtures (see env.ts ORDER_SCENARIO_TITLES): the
+    // validation order is only ever submitted invalid input, so it stays
+    // FUNDED; the other three are the single mutating flow of their test.
+    createScenario({
+      slug: "free-shipping",
+      project,
+      status: "FUNDED",
+      askAm: 67_000,
+      shippingAm: 0,
+      createdAt: at(21_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "ship-validation",
+      project,
+      status: "FUNDED",
+      askAm: 66_000,
+      createdAt: at(22_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "ship-details",
+      project,
+      status: "FUNDED",
+      askAm: 68_000,
+      createdAt: at(23_000),
+      shipByAt: now + 2 * day,
+    });
+    createScenario({
+      slug: "nojs-confirm",
+      project,
+      status: "SHIPPED",
+      askAm: 69_000,
+      createdAt: at(24_000),
+      shipByAt: at(4 * day),
+      shippedAt: at(day),
+      autoConfirmAt: now + 13 * day,
+    });
+    createScenario({
+      slug: "nojs-cancel",
+      project,
+      status: "FUNDED",
+      askAm: 70_000,
+      createdAt: at(25_000),
+      shipByAt: now + 2 * day,
+    });
   }
 }
 
