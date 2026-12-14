@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M8 complete, M9 in progress
+**Status:** Approved 2026-12-02; M0–M9 complete, M10 next
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -594,10 +594,11 @@
   Test gate: Tests pass on desktop and mobile viewport; no console errors.
   Evidence: new `tests/e2e/full-loop.spec.ts` (4 tests × 2 projects, real-UI flows, dedicated seeded fixtures): loop 1 pins exact money (top-up 1 000 → buy 500 → 499 AM; offer 350 + 30 hold + 2 AM fee; counter 400 adds only 50 → escrow 430; +7d time travel → COMPLETED, seller credited 430; 5★ review shown on order/listing/profile); loop 2 Buy Now (531 preview, escrow 530); loop 3 buyer-cancel and no-ship auto-cancel (fee kept, escrow refunded); loop 4 dispute refund/release/split via UI (odd split 480,01 → buyer 240,00 / seller 240,01). Clock containment: serial describes with a filesystem lock across both projects for the time-sensitive loops, advance→assert→reset in finally, seeded deadlines hardened to +30d and harness session TTL to 30d in `server.ts` (production 7d expiry remains integration-covered). Two consecutive standalone runs 8/8 green; disputes-reviews + seller-listings spot-check 132 green. Known residual: under fully-parallel local runs a +7d sweep can expire a runtime-created offer in `offers.spec.ts` (observed 2/2 combined runs) — mitigated at the M9-08 gate by running with `CI=1` (workers=1, deterministic); never by weakening that test. No production bugs found. Tester + Manager signed 2026-12-14.
 
-- [ ] **M9-08 — M9 gate**
+- [x] **M9-08 — M9 gate**
   Owner: Manager · Depends: M9-01 through M9-07
   Acceptance: Buyer and seller flows are complete in the browser.
   Test gate: `make check`; manager review; commit `feat: add buyer and seller application pages`; tag `v0.9.0`.
+  Evidence: per user workflow override (2026-12-14) each M9 task ran targeted specs + typecheck/lint with per-task commits; the full gate ran once here: `CI=1 make check` green (Biome 229 files, typecheck, 87 Vitest files / 1771 tests, **382 Playwright passed** serially — deterministic under workers=1, avoiding the known shared-clock race from M9-07); `npm run coverage` exits 0 (global 97.29/94.77/99.79/97.38; services 98.06/95.86; thresholds unchanged). Manager reviewed every diff for ownership/minimality across M9-01…M9-07. Final `ponytail-review` over the v0.8.0…HEAD production diff (11 files, +299/−76): **Ship** — no must-fix or should-fix findings; two nice-to-haves recorded (move `formatRating` from `disputes.tsx` to `format.ts` when next touched; seller-stats derivation comment mentions the test fixture). Carried residuals: M9-06 negative-assertion pins for M10 hardening; seller/admin `.table-wrap` focusability lands with M10. Tester + Manager signed M9 on 2026-12-14.
 
 ---
 
@@ -771,7 +772,7 @@
 | M6 Orders | Done | Tester + Manager, 2026-12-11 |
 | M7 Admin and demo | Done | Tester + Manager, 2026-12-13 |
 | M8 Public UI | Done | Manager, 2026-12-13 |
-| M9 Buyer/seller UI | In progress (M9-01 done) | — |
+| M9 Buyer/seller UI | Done | Tester + Manager, 2026-12-14 |
 | M10 Admin UI | Not started | — |
 | M11 Security | Not started | — |
 | M12 Deployment | Not started | — |
