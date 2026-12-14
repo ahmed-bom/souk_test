@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { closeDatabase, openDatabase } from "./db/client.js";
 import { migrateDatabase } from "./db/migrate.js";
+import { ensureDemoSeeded } from "./services/demo.service.js";
 
 function start(): void {
   const config = loadConfig(process.env);
@@ -10,6 +11,7 @@ function start(): void {
 
   try {
     migrateDatabase(client);
+    ensureDemoSeeded(client, config);
   } catch (error) {
     closeDatabase(client);
     throw error;

@@ -181,6 +181,7 @@ const USERS: UserPlan[] = [
   },
 ];
 
+export const DEMO_ADMIN_ID = seedId(1001);
 export const DEMO_HAMZA_ID = seedId(1009);
 export const DEMO_VERIFIED_EMAILS = USERS.filter((user) => user.verified).map((user) => user.email);
 

@@ -602,6 +602,17 @@
 
 ---
 
+## Hotfix — first-run demo bootstrap (2026-12-14)
+
+- [x] **HF-01 — Seed the demo dataset on server startup**
+  Owner: Backend (tests: Tester) · Depends: M7-05
+  Problem (user report, verified in `data/souk.db`): `make run` migrated but seeded nothing; the full demo dataset existed only behind the admin-only demo reset, which needs an admin — a bootstrap dead end (no admin login, no listings, a newly registered user stuck at pending KYC). This pulls the startup seeding already specified in M12-01 forward into `src/index.ts`.
+  Acceptance: with `DEMO_MODE=true`, startup seeds the full demo dataset (9 users incl. `admin@souk.ma`, 20 listings, 8 categories) when no demo admin exists yet, without wiping pre-existing rows (a registered unapproved user survives and becomes admin-approvable); restart never reseeds; with `DEMO_MODE=false` no demo accounts are ever seeded. `make run` on a fresh database is immediately usable with the README demo accounts.
+  Test gate: spawned-server tests (fresh DB, pre-existing-user DB, restart idempotence, demo-off) red first, then green; `make check` green.
+  Evidence: `ensureDemoSeeded` in `src/services/demo.service.ts` (called from `src/index.ts` after migrate, before listen; no-op when `DEMO_MODE=false` or the fixed demo admin id exists — suspended admin counts as present; never wipes, never clears uploads; token issuance shared with `resetDemo` via `issueDemoSeedTokens`). `tests/integration/demo-bootstrap.test.ts` (5 spawned-server tests, real temp SQLite): red first (expected 9 users, got 0), then green incl. suspended-admin and demo-off pins. Tester gate PASS (53/53 targeted, 1776 unit tests, coverage thresholds pass; services branches 95.34% — `ensureDemoSeeded` runs in the spawned child, outside in-process coverage instrumentation, same blind spot as the M1-10 smoke). Manager: `CI=1 make check` green (382 Playwright); verified on the user's real `data/souk.db` — admin password login works (303 → `/admin/kyc`), 10 users (9 demo + preserved `test@gmail.com` PENDING)/8 categories/20 listings, restart healthy with identical counts; pre-change backup at `/tmp/souk-before-bootstrap.db`. Accepted residual: a non-demo row claiming a reserved demo email/id before first seeding makes startup fail loudly (rolled back, nothing overwritten) — tester-adjudicated acceptable; do not "fix" with an email guard or upsert. Tester + Manager signed 2026-12-14.
+
+---
+
 ## M10 — Admin pages
 
 - [ ] **M10-01 — Admin dashboard page**

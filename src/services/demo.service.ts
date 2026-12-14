@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type DbClient, withTransaction } from "../db/client.js";
 import {
+  DEMO_ADMIN_ID,
   DEMO_HAMZA_ID,
   DEMO_VERIFIED_EMAILS,
   type DemoSeedCounts,
@@ -13,11 +14,11 @@ import { migrateDatabase } from "../db/migrate.js";
 import { auditLog, users } from "../db/schema.js";
 import { seedDatabase } from "../db/seed.js";
 import { appError } from "../domain/errors.js";
-import type { Clock } from "../lib/clock.js";
-import type { Crypto } from "../lib/crypto.js";
+import { type Clock, createClock } from "../lib/clock.js";
+import { type Crypto, createCrypto } from "../lib/crypto.js";
 import { createFiles } from "../lib/files.js";
-import type { AuthService, AuthSession } from "./auth.service.js";
-import type { EmailTokenService } from "./email-token.service.js";
+import { type AuthService, type AuthSession, createAuthService } from "./auth.service.js";
+import { createEmailTokenService, type EmailTokenService } from "./email-token.service.js";
 import { createListingSweepTasks, createOrderSweepTasks } from "./sweep.service.js";
 
 export type { DemoSeedCounts };
@@ -120,6 +121,13 @@ function clearUploadContents(config: Config): void {
   }
 }
 
+function issueDemoSeedTokens(emailTokens: EmailTokenService): void {
+  emailTokens.issueVerification(DEMO_HAMZA_ID);
+  for (const email of DEMO_VERIFIED_EMAILS) {
+    emailTokens.requestPasswordReset(email);
+  }
+}
+
 export function createDemoService(options: CreateDemoServiceOptions): DemoService {
   const { client, config, clock, crypto, emailTokens, auth } = options;
   const sweepTasks = [
@@ -138,10 +146,7 @@ export function createDemoService(options: CreateDemoServiceOptions): DemoServic
         crypto,
         files: createFiles(config.uploadDir),
       });
-      emailTokens.issueVerification(DEMO_HAMZA_ID);
-      for (const email of DEMO_VERIFIED_EMAILS) {
-        emailTokens.requestPasswordReset(email);
-      }
+      issueDemoSeedTokens(emailTokens);
       return counts;
     },
 
@@ -220,4 +225,28 @@ export function createDemoService(options: CreateDemoServiceOptions): DemoServic
       return session;
     },
   };
+}
+
+export function ensureDemoSeeded(client: DbClient, config: Config): void {
+  if (!config.demoMode) {
+    return;
+  }
+
+  const demoAdmin = client.db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, DEMO_ADMIN_ID))
+    .get();
+  if (demoAdmin !== undefined) {
+    return;
+  }
+
+  const clock = createClock(client);
+  const crypto = createCrypto();
+  const auth = createAuthService({ client, crypto, clock, config });
+  const emailTokens = createEmailTokenService({ client, crypto, clock, config, auth });
+
+  seedDatabase(client);
+  seedDemoDatabase(client, { clock, crypto, files: createFiles(config.uploadDir) });
+  issueDemoSeedTokens(emailTokens);
 }
