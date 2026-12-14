@@ -159,6 +159,15 @@ const OFFER_SCENARIO_TITLES = {
   "no-js": "Objet sans JavaScript",
   mobile: "Objet pour vérification mobile",
   statuses: "Objet avec statuts terminaux",
+  // M9-02 gap fixtures: read-only detail/counter pages, the status-filter
+  // pair, and the no-JS chains each get their own listing so a mutating
+  // test can never race another project's (or test's) rows.
+  "countered-detail": "Objet pour détail de contre-offre",
+  "counter-expired": "Objet pour contre-offre expirée",
+  "nojs-counter": "Objet pour contre-offre sans JavaScript",
+  "nojs-withdraw": "Objet pour retrait sans JavaScript",
+  "nojs-buy-now": "Objet pour achat immédiat sans JavaScript",
+  filters: "Objet pour filtres de statut",
 } as const;
 
 export type E2EOfferScenario = keyof typeof OFFER_SCENARIO_TITLES;

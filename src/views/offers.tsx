@@ -4,7 +4,7 @@ import type { OfferStatusLabel } from "../domain/offer.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { ListingDetail } from "../services/listing.service.js";
 import type { OfferDetail, OfferListItem } from "../services/offer.service.js";
-import { Alert, Badge } from "./components.js";
+import { Alert, Badge, EmptyState } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -36,6 +36,52 @@ const OFFER_STATUS_BADGE_CLASSES: Record<OfferStatusLabel, string> = {
 
 export function OfferStatusBadge({ status }: { status: OfferStatusLabel }) {
   return <Badge tone={OFFER_STATUS_BADGE_CLASSES[status]}>{OFFER_STATUS_LABELS[status]}</Badge>;
+}
+
+const OFFER_STATUS_OPTIONS = Object.keys(OFFER_STATUS_LABELS) as OfferStatusLabel[];
+
+/**
+ * GET status filter shared by the buyer and seller offer lists. The query
+ * parameter is named `status` (the `statut` key stays reserved for the
+ * page flash messages). Option labels reuse the French badge labels and
+ * are carried by the `label` attribute (browse-page precedent) so status
+ * badge text remains unique on the page.
+ */
+function OfferStatusFilterForm({
+  action,
+  selectId,
+  selectedStatus,
+}: {
+  action: string;
+  selectId: string;
+  selectedStatus: OfferStatusLabel | "";
+}) {
+  return (
+    <form method="get" action={action} class="filter-panel">
+      <div class="filter-grid">
+        <div class="field">
+          <label for={selectId}>Statut de l'offre</label>
+          <select id={selectId} name="status">
+            <option value="" selected={selectedStatus === ""}>
+              Tous les statuts
+            </option>
+            {OFFER_STATUS_OPTIONS.map((status) => (
+              <option
+                value={status}
+                label={OFFER_STATUS_LABELS[status]}
+                selected={selectedStatus === status}
+              />
+            ))}
+          </select>
+        </div>
+        <div class="filter-submit">
+          <button class="button" type="submit">
+            Filtrer
+          </button>
+        </div>
+      </div>
+    </form>
+  );
 }
 
 export function OfferKycNoticePage({
@@ -232,10 +278,12 @@ export function BuyerOffersPage({
   demoMode,
   demoNow,
   rows,
+  selectedStatus,
   flashMessage,
   errorMessage,
 }: CommonPageProps & {
   rows: BuyerOfferRow[];
+  selectedStatus: OfferStatusLabel | "";
   flashMessage: string | null;
   errorMessage: string | null;
 }) {
@@ -245,10 +293,13 @@ export function BuyerOffersPage({
       <p class="lede">Suivez vos offres et répondez aux contre-offres des vendeurs.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
+      <OfferStatusFilterForm
+        action="/offres"
+        selectId="buyer-offer-status"
+        selectedStatus={selectedStatus}
+      />
       {rows.length === 0 ? (
-        <div class="card empty-state">
-          <p>Aucune offre pour le moment.</p>
-        </div>
+        <EmptyState>Aucune offre pour le moment.</EmptyState>
       ) : (
         <ul class="offer-list">
           {rows.map(({ offer, href }) => (
@@ -281,11 +332,13 @@ export function SellerOffersPage({
   demoMode,
   demoNow,
   rows,
+  selectedStatus,
   csrfToken,
   flashMessage,
   errorMessage,
 }: CommonPageProps & {
   rows: SellerOfferRow[];
+  selectedStatus: OfferStatusLabel | "";
   csrfToken: string;
   flashMessage: string | null;
   errorMessage: string | null;
@@ -296,10 +349,13 @@ export function SellerOffersPage({
       <p class="lede">Acceptez, refusez ou contre-proposez les offres reçues sur vos annonces.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
+      <OfferStatusFilterForm
+        action="/vendre/offres"
+        selectId="seller-offer-status"
+        selectedStatus={selectedStatus}
+      />
       {rows.length === 0 ? (
-        <div class="card empty-state">
-          <p>Aucune offre reçue pour le moment.</p>
-        </div>
+        <EmptyState>Aucune offre reçue pour le moment.</EmptyState>
       ) : (
         <ul class="offer-list">
           {rows.map(({ offer, actionKey }) => {

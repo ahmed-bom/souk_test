@@ -898,6 +898,36 @@ function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
       shippingAm: 3_000,
       offerCount: 3,
     });
+    seedListing("countered-detail", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("counter-expired", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("nojs-counter", {
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      offerCount: 1,
+    });
+    seedListing("nojs-withdraw", {
+      askAm: 90_000,
+      minOfferAm: 45_000,
+      shippingAm: 2_000,
+      offerCount: 1,
+    });
+    seedListing("nojs-buy-now", {
+      askAm: 80_000,
+      minOfferAm: 40_000,
+      shippingAm: 3_000,
+      offerCount: 0,
+    });
 
     const withdrawBuyerId = seedBuyer("withdraw", project);
     seedPendingOffer("withdraw", withdrawBuyerId, 60_000);
@@ -935,11 +965,95 @@ function seedOfferFixtures(client: ReturnType<typeof openDatabase>): void {
       });
     }
 
+    // M9-02 read-only fixtures: a countered parent whose counter stays
+    // pending, and a counter already expired, neither mutated by any spec.
+    const counteredDetailBuyerId = seedBuyer("countered-detail", project);
+    seedCounter("countered-detail", counteredDetailBuyerId);
+
+    const counterExpiredBuyerId = seedBuyer("counter-expired", project);
+    const expiredParent = seedPendingOffer("counter-expired", counterExpiredBuyerId, 60_000);
+    createOffer(client, {
+      id: offerCounterRowId("counter-expired", project),
+      kind: "SELLER_COUNTER",
+      listing: offerListingId("counter-expired", project),
+      parentOffer: expiredParent,
+      amount: 70_000,
+      feeAm: 0,
+      status: "EXPIRED",
+    });
+
+    // M9-02 no-JS fixtures: one pending offer per chained action.
+    const noJsCounterBuyerId = seedBuyer("nojs-counter", project);
+    seedPendingOffer("nojs-counter", noJsCounterBuyerId, 60_000);
+
+    const noJsWithdrawBuyerId = seedBuyer("nojs-withdraw", project);
+    seedPendingOffer("nojs-withdraw", noJsWithdrawBuyerId, 60_000);
+
+    // M9-02 status-filter pair: a dedicated seller and buyer whose only
+    // listing carries one offer per seeded status (no COUNTERED row), so
+    // filtering either list can assert exact counts without racing the
+    // shared offer seller or the statuses buyer above.
+    const filtersSellerId = seedFixtureUser(
+      client,
+      crypto,
+      {
+        email: offerUserEmail("seller", "filters", project),
+        name: offerUserName("seller", "filters", project),
+        kycStatus: "APPROVED",
+        password: E2E_OFFERS_PASSWORD,
+      },
+      now,
+    );
+    fundFixtureWallet(client, filtersSellerId);
+    scenarioIndex += 1;
+    const filtersCreatedAt = now - 200_000 - scenarioIndex * 1_000;
+    const filtersListing = createListing(client, {
+      id: offerListingId("filters", project),
+      seller: filtersSellerId,
+      category: category("maison"),
+      title: offerListingTitle("filters", project),
+      description: `Description de test pour ${offerListingTitle("filters", project)}, annonce du vendeur ${offerUserName("seller", "filters", project)}.`,
+      condition: "BON_ETAT",
+      city: "Casablanca",
+      askAm: 100_000,
+      minOfferAm: 50_000,
+      shippingAm: 3_000,
+      initialAskAm: 100_000,
+      offerCount: 6,
+      priceDropEnabled: 0,
+      status: "ACTIVE",
+      expiresAt: now + 30 * DAY_MS,
+      createdAt: filtersCreatedAt,
+      updatedAt: filtersCreatedAt,
+    });
+    addListingImage(client, filtersListing.id, "jpegA", 0);
+    const filtersBuyerId = seedBuyer("filters", project);
+    for (const [status, amount] of [
+      ["PENDING", 60_000],
+      ["WITHDRAWN", 61_000],
+      ["REJECTED", 62_000],
+      ["ACCEPTED", 55_000],
+      ["EXPIRED", 56_000],
+      ["CANCELLED", 57_000],
+    ] as const) {
+      const filterOffer = createOffer(client, {
+        id: offerRowId(`filters-${status.toLowerCase()}`, project),
+        listing: filtersListing.id,
+        buyer: filtersBuyerId,
+        amount,
+        status,
+      });
+      if (status === "PENDING") {
+        postOfferHold(client, filtersBuyerId, filterOffer.amountAm + filterOffer.shippingAm);
+      }
+    }
+
     // Buyers used by happy-path and read-only auth flows.
     seedBuyer("happy", project);
     seedBuyer("validation", project);
     seedBuyer("buy-now", project);
     seedBuyer("no-js", project);
+    seedBuyer("nojs-buy-now", project);
     seedObserver("buy-now", project);
     seedObserver("idor", project);
 

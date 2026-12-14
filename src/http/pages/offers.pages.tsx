@@ -6,6 +6,7 @@ import type { DbClient } from "../../db/client.js";
 import { appError, ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js";
 import { FEE_AM } from "../../domain/fees.js";
 import { parseAmount } from "../../domain/money.js";
+import { OFFER_STATUS_LABELS, type OfferStatusLabel } from "../../domain/offer.js";
 import type { Clock } from "../../lib/clock.js";
 import type { Crypto } from "../../lib/crypto.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
@@ -65,6 +66,16 @@ type RenderStatus = {
 function flashMessage(c: Context, messages: Record<string, string>): string | null {
   const key = c.req.query("statut");
   return key === undefined ? null : (messages[key] ?? null);
+}
+
+/**
+ * Status filter for the offer lists. Uses the `status` query parameter: the
+ * `statut` key is already the flash-message namespace above. Values are the
+ * lowercase labels `offers.list` expects; unknown values mean "no filter".
+ */
+function offerStatusFilter(c: Context): OfferStatusLabel | "" {
+  const raw = (c.req.query("status") ?? "").toLowerCase();
+  return OFFER_STATUS_LABELS.some((status) => status === raw) ? (raw as OfferStatusLabel) : "";
 }
 
 function viewerOf(user: AuthUser): OfferViewer {
@@ -239,8 +250,13 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
   }
 
-  function buyerRows(user: AuthUser): BuyerOfferRow[] {
-    const result = offers.list(viewerOf(user), { role: "buyer", page: 1, limit: PAGE_SIZE });
+  function buyerRows(user: AuthUser, status: OfferStatusLabel | ""): BuyerOfferRow[] {
+    const result = offers.list(viewerOf(user), {
+      role: "buyer",
+      ...(status === "" ? {} : { status }),
+      page: 1,
+      limit: PAGE_SIZE,
+    });
     return result.data
       .filter((offer) => offer.kind === "buyer_offer")
       .map((offer) => ({
@@ -252,7 +268,11 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
   function renderBuyerOffers(
     c: Context,
     user: AuthUser,
-    options: { flashMessage: string | null; errorMessage: string | null } & {
+    options: {
+      selectedStatus: OfferStatusLabel | "";
+      flashMessage: string | null;
+      errorMessage: string | null;
+    } & {
       status?: ContentfulStatusCode;
     },
   ) {
@@ -261,7 +281,8 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
-        rows={buyerRows(user)}
+        rows={buyerRows(user, options.selectedStatus)}
+        selectedStatus={options.selectedStatus}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
       />
@@ -269,8 +290,13 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
   }
 
-  function sellerRows(user: AuthUser): SellerOfferRow[] {
-    const result = offers.list(viewerOf(user), { role: "seller", page: 1, limit: PAGE_SIZE });
+  function sellerRows(user: AuthUser, status: OfferStatusLabel | ""): SellerOfferRow[] {
+    const result = offers.list(viewerOf(user), {
+      role: "seller",
+      ...(status === "" ? {} : { status }),
+      page: 1,
+      limit: PAGE_SIZE,
+    });
     return result.data.map((offer: OfferListItem) => ({
       offer,
       actionKey: randomUUID(),
@@ -280,7 +306,11 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
   function renderSellerOffers(
     c: Context,
     user: AuthUser,
-    options: { flashMessage: string | null; errorMessage: string | null } & {
+    options: {
+      selectedStatus: OfferStatusLabel | "";
+      flashMessage: string | null;
+      errorMessage: string | null;
+    } & {
       status?: ContentfulStatusCode;
     },
   ) {
@@ -289,7 +319,8 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
-        rows={sellerRows(user)}
+        rows={sellerRows(user, options.selectedStatus)}
+        selectedStatus={options.selectedStatus}
         csrfToken={formToken(c)}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
@@ -519,6 +550,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
   app.get("/offres", requirePageAuth(), (c) => {
     const user = currentUser(c);
     return renderBuyerOffers(c, user, {
+      selectedStatus: offerStatusFilter(c),
       flashMessage: flashMessage(c, BUYER_FLASH_MESSAGES),
       errorMessage: null,
     });
@@ -593,6 +625,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
   app.get("/vendre/offres", requireKyc("Offres reçues"), (c) => {
     const user = currentUser(c);
     return renderSellerOffers(c, user, {
+      selectedStatus: offerStatusFilter(c),
       flashMessage: flashMessage(c, SELLER_FLASH_MESSAGES),
       errorMessage: null,
     });
@@ -612,6 +645,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
           throw error;
         }
         return renderSellerOffers(c, user, {
+          selectedStatus: "",
           flashMessage: null,
           errorMessage: error.message,
           status: ERROR_HTTP_STATUS[error.code],
@@ -634,6 +668,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
           throw error;
         }
         return renderSellerOffers(c, user, {
+          selectedStatus: "",
           flashMessage: null,
           errorMessage: error.message,
           status: ERROR_HTTP_STATUS[error.code],
