@@ -69,13 +69,15 @@ export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
   };
 
   const renderWallet = (c: Context, user: AuthUser, options: RenderOptions = {}) => {
+    const summary = wallet.getSummary(user.id);
     const page = (
       <WalletPage
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
-        summary={wallet.getSummary(user.id)}
+        summary={summary}
+        walletPill={{ madMinor: summary.mad_available, amMinor: summary.am_available }}
         transactions={wallet.listTransactions(user.id, { page: 1, limit: 20 })}
         formKeys={{ topUp: randomUUID(), buyAm: randomUUID(), sellAm: randomUUID() }}
         successMessage={options.successMessage ?? null}

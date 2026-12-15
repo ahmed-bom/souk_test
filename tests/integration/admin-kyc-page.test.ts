@@ -51,7 +51,13 @@ describe("GET /admin/kyc page (empty queue)", () => {
     expect(body).toContain("Aucune vérification d");
     expect(body).toContain("identité pour ce filtre.");
 
-    const wrapTag = /<div[^>]*class="table-wrap"[^>]*>/.exec(body)?.[0] ?? "";
+    // P3 added the sk-table-wrap token alongside table-wrap, so the class
+    // attribute may carry additional tokens. Equal strength: the div must
+    // still carry the exact `table-wrap` class token (checked by splitting
+    // the class attribute, not by substring) and tabindex="0" below.
+    const wrapTag = /<div[^>]*class="[^"]*\btable-wrap\b[^"]*"[^>]*>/.exec(body)?.[0] ?? "";
+    const wrapClasses = (/class="([^"]*)"/.exec(wrapTag)?.[1] ?? "").split(/\s+/).filter(Boolean);
+    expect(wrapClasses, "empty queue table-wrap class token").toContain("table-wrap");
     expect(wrapTag, "empty queue table-wrap tag").toContain('tabindex="0"');
   });
 });

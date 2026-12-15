@@ -1020,23 +1020,24 @@ The design-taste-frontend skill is not used in this build. The tokens, component
 
 ### 11.2 Design tokens
 
-- Background: `#F7F1E8`.
-- Surface: `#FFFFFF`.
-- Ink: `#1E1B18`.
+- Background: `#EFE7DA` (sandstone).
+- Surface: `#FFFDF8` (warm white).
+- Ink: `#221D18`.
 - Muted ink: `#6B6259`.
 - Border: `#E6DDD2`.
-- Primary: `#C25B3A`.
-- Primary dark: `#9E452B`.
-- Secondary: `#6B7A4F`.
-- Gold: `#D9A441`.
-- Danger: `#B43B36`.
-- Success: `#3F7D5A`.
+- Primary: `#9C3B22` (burnt clay — actions, links, focus ring).
+- Primary dark: `#7E2D18`.
+- Secondary: `#55663C` (olive).
+- Accent: `#C99A3C` (brass — sparingly: escrow-held amounts, badges).
+- Danger: `#B3372E`.
+- Success: `#3E7A52`.
+- Night (hero, vault simulator, footer only): `#1C1A17`, night ink `#F5EDDE`.
 - Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64.
 - Radius: 8, 12, 16, 999.
 - Body: 16 px / 1.6. Small: 14 px. Heading scale: 20, 24, 32, 40, 56.
 - Focus ring: 2 px primary outline with 2 px offset.
 - Motion: 150–200 ms ease; respect `prefers-reduced-motion`.
-- M8 adoption (user-approved, from the `frontend_ex` palais reference): warm-night palette (`#171614`/`#1F1C18`, ink `#F7EFE2`) and cobalt/turquoise/emerald/gold-strong extensions in `tokens.css`; self-hosted Cinzel + Cormorant Garamond + Inter (OFL, `public/fonts/`) — still **no external font requests**; richer motion (hero entrance, frieze drift, hover lifts) strictly disabled under `prefers-reduced-motion`. Tokens live in `public/css/tokens.css`, imported by `base.css`.
+- Palette rebuild (user-approved, 2026-12-15, UX-01) supersedes the original token values above and the M8 cobalt/turquoise/emerald extensions: cobalt and turquoise are removed from tokens and UI entirely (no blue accents, glows, or focus colours). Self-hosted Cinzel + Cormorant Garamond + Inter (OFL, `public/fonts/`) retained — still **no external font requests**; richer motion (hero entrance, frieze drift, hover lifts) strictly disabled under `prefers-reduced-motion`. Tokens live in `public/css/tokens.css`, imported by `base.css`.
 
 ### 11.3 Page map
 

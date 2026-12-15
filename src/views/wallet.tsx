@@ -5,9 +5,9 @@ import type {
   WalletTransaction,
   WalletTransactionPage,
 } from "../services/wallet.service.js";
-import { Alert, Button, StatCard, TextField, Toast } from "./components.js";
+import { Alert, Button, Eyebrow, StatCard, TextField, Toast } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type WalletPill } from "./layout.js";
 
 export type WalletFormKeys = {
   topUp: string;
@@ -25,6 +25,7 @@ export type WalletPageProps = {
   formKeys: WalletFormKeys;
   successMessage: string | null;
   errorMessage: string | null;
+  walletPill?: WalletPill | undefined;
 };
 
 function formatSignedAmount(transaction: WalletTransaction): string {
@@ -52,13 +53,14 @@ export function WalletLockedPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
+      <Eyebrow>Trésorerie & parité</Eyebrow>
       <h1>Portefeuille</h1>
-      <section class="card">
+      <section class="card sk-card">
         <Alert kind="info">
           La vérification d'identité est requise pour accéder à votre portefeuille.
         </Alert>
         <p>
-          <a class="button" href="/kyc">
+          <a class="sk-btn sk-btn--primary" href="/kyc">
             Vérifier mon identité
           </a>
         </p>
@@ -77,6 +79,7 @@ export function WalletPage({
   formKeys,
   successMessage,
   errorMessage,
+  walletPill,
 }: WalletPageProps) {
   return (
     <Layout
@@ -85,7 +88,9 @@ export function WalletPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
     >
+      <Eyebrow>Trésorerie & parité</Eyebrow>
       <h1>Portefeuille</h1>
       <p class="lede">Suivez vos soldes de démonstration et convertissez vos MAD en AM.</p>
       {successMessage === null ? null : <Toast>{successMessage}</Toast>}
@@ -99,18 +104,22 @@ export function WalletPage({
         <div class="wallet-stats">
           <StatCard
             label="MAD disponible"
+            accent="secondary"
             value={<span class="pop-balance">{formatMad(fromMinor(summary.mad_available))}</span>}
           />
           <StatCard
             label="AM disponible"
+            accent="gold"
             value={<span class="pop-balance">{formatAm(fromMinor(summary.am_available))}</span>}
           />
           <StatCard
             label="AM retenu"
+            accent="success"
             value={<span class="pop-balance">{formatAm(fromMinor(summary.am_held))}</span>}
           />
           <StatCard
             label="AM en séquestre"
+            accent="primary"
             value={<span class="pop-balance">{formatAm(fromMinor(summary.am_escrow))}</span>}
           />
         </div>
@@ -132,8 +141,13 @@ export function WalletPage({
             ? "1 transaction au total."
             : `${transactions.total} transactions au total.`}
         </p>
-        <div class="table-wrap" tabindex={transactions.data.length === 0 ? undefined : 0}>
-          <table class={transactions.data.length === 0 ? "wallet-table-empty" : undefined}>
+        <div
+          class="table-wrap sk-table-wrap"
+          tabindex={transactions.data.length === 0 ? undefined : 0}
+        >
+          <table
+            class={transactions.data.length === 0 ? "wallet-table-empty sk-table" : "sk-table"}
+          >
             <thead>
               <tr>
                 <th scope="col">Date</th>
@@ -173,7 +187,7 @@ function WalletTopUpForm({
   idempotencyKey: string;
 }) {
   return (
-    <section class="card wallet-form-card" aria-labelledby="wallet-topup-title">
+    <section class="card sk-card wallet-form-card" aria-labelledby="wallet-topup-title">
       <h3 id="wallet-topup-title">Recharger des MAD</h3>
       <p class="muted">Ajoutez de faux MAD pour tester vos conversions.</p>
       <form method="post" action="/portefeuille/recharger" class="stack">
@@ -207,7 +221,7 @@ function WalletBuyForm({
   idempotencyKey: string;
 }) {
   return (
-    <section class="card wallet-form-card" aria-labelledby="wallet-buy-title">
+    <section class="card sk-card wallet-form-card" aria-labelledby="wallet-buy-title">
       <h3 id="wallet-buy-title">Acheter des AM</h3>
       <p class="muted">Taux de démonstration : 1 AM = 1 MAD.</p>
       <form method="post" action="/portefeuille/acheter-am" class="stack">
@@ -237,7 +251,7 @@ function WalletSellForm({
   idempotencyKey: string;
 }) {
   return (
-    <section class="card wallet-form-card" aria-labelledby="wallet-sell-title">
+    <section class="card sk-card wallet-form-card" aria-labelledby="wallet-sell-title">
       <h3 id="wallet-sell-title">Vendre des AM</h3>
       <p class="muted">Taux de démonstration : 1 AM = 1 MAD.</p>
       <form method="post" action="/portefeuille/vendre-am" class="stack">

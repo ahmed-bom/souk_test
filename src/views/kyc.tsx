@@ -1,6 +1,6 @@
 import type { AuthUser } from "../services/auth.service.js";
 import type { KycIdType, KycOwnerStatus } from "../services/kyc.service.js";
-import { Alert, Button, StatusBadge, TextField } from "./components.js";
+import { Alert, Button, SelectField, StatusBadge, TextField } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -47,7 +47,7 @@ export function KycStatusPage({
         portefeuille.
       </p>
       {error === null ? null : <Alert kind="error">{error}</Alert>}
-      <section class="card status-panel" aria-labelledby="kyc-status-title">
+      <section class="card sk-card status-panel" aria-labelledby="kyc-status-title">
         <div class="status-heading">
           <h2 id="kyc-status-title">Statut de la vérification</h2>
           <StatusBadge status={status} />
@@ -87,7 +87,7 @@ export function KycStatusPage({
 
 function KycForm({ csrfToken, values }: { csrfToken: string; values: KycFormValues }) {
   return (
-    <section class="card" aria-labelledby="kyc-form-title">
+    <section class="card sk-card" aria-labelledby="kyc-form-title">
       <h2 id="kyc-form-title">Envoyer une pièce d'identité</h2>
       <form method="post" action="/kyc" enctype="multipart/form-data" class="stack">
         <input type="hidden" name="csrf_token" value={csrfToken} />
@@ -99,17 +99,14 @@ function KycForm({ csrfToken, values }: { csrfToken: string; values: KycFormValu
           value={values.fullName}
           required
         />
-        <div class="field">
-          <label for="id_type">Type de pièce</label>
-          <select id="id_type" name="id_type" required>
-            <option value="CIN" selected={values.idType === "CIN"}>
-              CIN
-            </option>
-            <option value="PASSPORT" selected={values.idType === "PASSPORT"}>
-              Passeport
-            </option>
-          </select>
-        </div>
+        <SelectField id="id_type" label="Type de pièce" name="id_type" required>
+          <option value="CIN" selected={values.idType === "CIN"}>
+            CIN
+          </option>
+          <option value="PASSPORT" selected={values.idType === "PASSPORT"}>
+            Passeport
+          </option>
+        </SelectField>
         <TextField
           id="id_number"
           label="Numéro de la pièce"

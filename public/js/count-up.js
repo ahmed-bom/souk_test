@@ -1,29 +1,69 @@
 export function initCountUps() {
-  const els = [...document.querySelectorAll("[data-count]")];
+  const els = [
+    ...document.querySelectorAll(
+      ".sk-stat-num[data-count], #hdr-mad[data-count], #hdr-am[data-count]",
+    ),
+  ];
   if (els.length === 0) {
     return;
   }
-  if (
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    !("requestAnimationFrame" in window)
-  ) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) {
     return;
   }
-  const fmt = new Intl.NumberFormat("fr-MA");
-  for (const el of els) {
+  // A flash toast on load signals a balance change: pop the wallet pill
+  // once (SSR analogue of the ex triggerBalancePop).
+  if (document.querySelector(".toast") !== null) {
+    const pill = document.getElementById("header-wallet-pill");
+    if (pill !== null) {
+      pill.classList.add("pop-balance");
+    }
+  }
+  if (!("requestAnimationFrame" in window)) {
+    return;
+  }
+  const intFmt = new Intl.NumberFormat("fr-MA", { maximumFractionDigits: 0 });
+  const minorFmt = new Intl.NumberFormat("fr-MA", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const animate = (el) => {
     const target = Number.parseInt(el.getAttribute("data-count") ?? "", 10) || 0;
+    const isMinor = el.getAttribute("data-count-format") === "minor";
+    const format = (value) => (isMinor ? minorFmt.format(value / 100) : intFmt.format(value));
+    // Durations mirror the ex sources: header countUp 600ms, stat counters 1350ms.
+    const dur = isMinor ? 600 : 1350;
     const t0 = performance.now();
-    const dur = 480;
     const step = (now) => {
       const p = Math.min(1, (now - t0) / dur);
       const e = 1 - (1 - p) ** 3;
-      el.textContent = fmt.format(Math.round(target * e));
+      el.textContent = format(Math.round(target * e));
       if (p < 1) {
         requestAnimationFrame(step);
       } else {
-        el.textContent = fmt.format(target);
+        el.textContent = format(target);
       }
     };
     requestAnimationFrame(step);
+  };
+  if (!("IntersectionObserver" in window)) {
+    for (const el of els) {
+      animate(el);
+    }
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          animate(entry.target);
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.1 },
+  );
+  for (const el of els) {
+    observer.observe(el);
   }
 }

@@ -83,12 +83,16 @@ export function registerNotificationsPages(app: Hono, deps: NotificationsPagesDe
       limit: PAGE_SIZE,
     });
     const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+    const unreadCount = unreadOnly
+      ? result.total
+      : result.data.filter((row) => row.read_at === null).length;
     return c.html(
       <NotificationsPage
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        navCounts={{ notifications: unreadCount }}
         rows={result.data}
         unreadOnly={unreadOnly}
         previousHref={page > 1 ? buildHref(unreadOnly, page - 1) : null}

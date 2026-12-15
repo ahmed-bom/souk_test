@@ -25,7 +25,7 @@ export function LoginPage({ user, demoMode, demoNow, csrfToken, email, error }: 
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Connexion</h1>
         <p class="lede">Retrouvez votre compte pour suivre vos annonces et vos commandes.</p>
         {error === null ? null : <Alert kind="error">{error}</Alert>}
@@ -89,7 +89,7 @@ export function RegisterPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Créer un compte</h1>
         <p class="lede">Rejoignez Souk pour acheter et vendre en toute confiance.</p>
         {formError === null ? null : <Alert kind="error">{formError}</Alert>}
@@ -156,7 +156,7 @@ export function RegisterSuccessPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Compte créé</h1>
         <Alert kind="success">
           Votre compte a bien été créé. Un e-mail de vérification a été envoyé à {email}.
@@ -195,7 +195,7 @@ export function VerificationPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Vérifier mon adresse e-mail</h1>
         <p class="lede">
           Confirmez votre adresse pour recevoir votre bonus de bienvenue et débloquer les
@@ -232,7 +232,7 @@ export function VerificationResultPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>{success ? "Adresse e-mail vérifiée" : "Lien de vérification invalide"}</h1>
         {success ? (
           <>
@@ -243,7 +243,7 @@ export function VerificationResultPage({
           <Alert kind="error">{message}</Alert>
         )}
         <p>
-          <a class="button" href={user === null ? "/connexion" : "/kyc"}>
+          <a class="sk-btn sk-btn--primary" href={user === null ? "/connexion" : "/kyc"}>
             {user === null ? "Se connecter" : "Poursuivre vers la vérification d'identité"}
           </a>
         </p>
@@ -270,7 +270,7 @@ export function ForgotPasswordPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Mot de passe oublié</h1>
         <p class="lede">
           Indiquez votre adresse e-mail. Si un compte lui correspond, nous vous enverrons un lien de
@@ -302,13 +302,13 @@ export function ForgotPasswordSentPage({ user, demoMode, demoNow, csrfToken }: A
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Demande envoyée</h1>
         <Alert kind="success">
           Si un compte correspond à cette adresse, un e-mail de réinitialisation a été envoyé.
         </Alert>
         <p>
-          <a class="button button-secondary" href="/connexion">
+          <a class="sk-btn sk-btn--secondary" href="/connexion">
             Retour à la connexion
           </a>
         </p>
@@ -337,7 +337,7 @@ export function ResetPasswordPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Réinitialiser le mot de passe</h1>
         <p class="lede">Choisissez un nouveau mot de passe pour votre compte.</p>
         <form method="post" action="/reinitialiser" class="stack">
@@ -370,14 +370,14 @@ export function ResetPasswordSuccessPage({ user, demoMode, demoNow, csrfToken }:
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <section class="auth-panel">
+      <section class="auth-panel sk-card">
         <h1>Mot de passe réinitialisé</h1>
         <Alert kind="success">
           Votre mot de passe a été modifié. Vous pouvez maintenant vous connecter avec votre nouveau
           mot de passe.
         </Alert>
         <p>
-          <a class="button" href="/connexion">
+          <a class="sk-btn sk-btn--primary" href="/connexion">
             Se connecter
           </a>
         </p>

@@ -2,7 +2,14 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { OrderStatusLabel } from "../domain/order.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { OrderDetail, OrderListItem } from "../services/order.service.js";
-import { Alert, Badge, EmptyState } from "./components.js";
+import {
+  Alert,
+  Badge,
+  EmptyState,
+  Eyebrow,
+  OrderTimeline,
+  type OrderTimelineStep,
+} from "./components.js";
 import { DisputeStatusBadge, disputeReasonLabel, formatRating } from "./disputes.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
@@ -58,6 +65,45 @@ export function OrderStatusBadge({ status }: { status: OrderStatusLabel }) {
   return <Badge tone={ORDER_STATUS_BADGE_CLASSES[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
 }
 
+const TIMELINE_STEP_LABELS = ["Commande financée", "Expédiée", "Livrée", "Terminée"] as const;
+
+/**
+ * Status progress steps for the order detail pages. Mapping from
+ * `order.status` (lowercase labels): funded/shipped/delivered advance one
+ * step at a time; disputed freezes on "Livrée"; split ends on "Terminée"
+ * with the dispute-resolution meta; completed is all done; cancelled and
+ * refunded restart on the first step with the status label as meta.
+ */
+export function orderTimelineSteps(order: OrderDetail): OrderTimelineStep[] {
+  const steps = (states: OrderTimelineStep["state"][], metas: (string | undefined)[] = []) =>
+    TIMELINE_STEP_LABELS.map((label, index) => ({
+      label,
+      state: states[index] ?? "todo",
+      meta: metas[index],
+    }));
+  switch (order.status) {
+    case "funded":
+      return steps(["active", "todo", "todo", "todo"]);
+    case "shipped":
+      return steps(["done", "active", "todo", "todo"]);
+    case "delivered":
+    case "disputed":
+      return steps(["done", "done", "active", "todo"]);
+    case "split":
+      return steps(
+        ["done", "done", "done", "active"],
+        [undefined, undefined, undefined, "Litige résolu"],
+      );
+    case "completed":
+      return steps(["done", "done", "done", "done"]);
+    case "cancelled":
+    case "refunded":
+      return steps(["active", "todo", "todo", "todo"], [ORDER_STATUS_LABELS[order.status]]);
+    default:
+      return steps(["active", "todo", "todo", "todo"]);
+  }
+}
+
 type OrderListPageProps = CommonPageProps & {
   role: "buyer" | "seller";
   rows: OrderListItem[];
@@ -80,6 +126,7 @@ export function OrderListPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
+      <Eyebrow>Contrats actifs</Eyebrow>
       <h1>{isBuyer ? "Mes commandes" : "Commandes reçues"}</h1>
       <p class="lede">
         {isBuyer
@@ -93,7 +140,7 @@ export function OrderListPage({
       ) : (
         <ul class="order-list">
           {rows.map((order) => (
-            <li class="order-card">
+            <li class="order-card sk-card">
               <div class="order-card-header">
                 <h2 class="order-card-title">
                   <a href={`/commandes/${order.id}`}>{order.listing_title}</a>
@@ -155,7 +202,7 @@ export function OrderDetailPage({
       <h1>Commande</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card">
+      <section class="card sk-card">
         <div class="status-heading">
           <h2 class="order-card-title">
             <a href={`/annonces/${order.listing_id}`}>{order.listing_title}</a>
@@ -228,7 +275,7 @@ export function OrderDetailPage({
           )}
         </dl>
       </section>
-      <section class="card">
+      <section class="card sk-card">
         <h2>Parties</h2>
         <dl class="details">
           <dt>Vendeur</dt>
@@ -244,7 +291,7 @@ export function OrderDetailPage({
         </dl>
       </section>
       {hasActions ? (
-        <section class="card">
+        <section class="card sk-card">
           <h2>Actions</h2>
           {canShip ? (
             <form method="post" action={`/commandes/${order.id}/expedier`} class="stack">
@@ -272,7 +319,7 @@ export function OrderDetailPage({
                   required
                 />
               </div>
-              <button class="button" type="submit">
+              <button class="sk-btn sk-btn--primary" type="submit">
                 Expédier
               </button>
             </form>
@@ -283,23 +330,23 @@ export function OrderDetailPage({
                 <form method="post" action={`/commandes/${order.id}/confirmer`}>
                   <input type="hidden" name="csrf_token" value={csrfToken} />
                   <input type="hidden" name="idempotency_key" value={confirmKey} />
-                  <button class="button" type="submit">
+                  <button class="sk-btn sk-btn--primary" type="submit">
                     Confirmer la réception
                   </button>
                 </form>
               ) : null}
               {canCancel ? (
-                <a class="button button-secondary" href={`/commandes/${order.id}/annuler`}>
+                <a class="sk-btn sk-btn--secondary" href={`/commandes/${order.id}/annuler`}>
                   Annuler la commande
                 </a>
               ) : null}
               {canDispute ? (
-                <a class="button" href={`/commandes/${order.id}/litige`}>
+                <a class="sk-btn sk-btn--primary" href={`/commandes/${order.id}/litige`}>
                   Ouvrir un litige
                 </a>
               ) : null}
               {canReview ? (
-                <a class="button" href={`/commandes/${order.id}/avis`}>
+                <a class="sk-btn sk-btn--primary" href={`/commandes/${order.id}/avis`}>
                   Laisser un avis
                 </a>
               ) : null}
@@ -308,7 +355,7 @@ export function OrderDetailPage({
         </section>
       ) : null}
       {order.dispute === null ? null : (
-        <section class="card">
+        <section class="card sk-card">
           <div class="status-heading">
             <h2>Litige</h2>
             <DisputeStatusBadge status={order.dispute.status} />
@@ -326,21 +373,22 @@ export function OrderDetailPage({
             )}
           </dl>
           <p>
-            <a class="button button-secondary" href={`/litiges/${order.dispute.id}`}>
+            <a class="sk-btn sk-btn--secondary" href={`/litiges/${order.dispute.id}`}>
               Voir le litige
             </a>
           </p>
         </section>
       )}
       {order.review === null ? null : (
-        <section class="card">
+        <section class="card sk-card">
           <h2>Avis de l'acheteur</h2>
           <p class="seller-rating">{formatRating(order.review.rating)}</p>
           {order.review.comment === null ? null : <p>{order.review.comment}</p>}
           <p class="muted">Publié le {formatDateTime(order.review.created_at)}</p>
         </section>
       )}
-      <section class="card">
+      <OrderTimeline steps={orderTimelineSteps(order)} />
+      <section class="card sk-card">
         <h2>Historique</h2>
         {order.timeline.length === 0 ? (
           <p class="muted">Aucun événement pour le moment.</p>
@@ -390,7 +438,7 @@ export function OrderCancelPage({
       <h1>Annuler la commande</h1>
       <p class="lede">{order.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card">
+      <section class="card sk-card">
         <div class="status-heading">
           <h2 class="order-card-title">{order.listing_title}</h2>
           <OrderStatusBadge status={order.status} />
@@ -413,12 +461,12 @@ export function OrderCancelPage({
         <form method="post" action={`/commandes/${order.id}/annuler`} class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-          <button class="button button-danger" type="submit" disabled={!canConfirm}>
+          <button class="sk-btn sk-btn--danger" type="submit" disabled={!canConfirm}>
             Confirmer l'annulation
           </button>
         </form>
         <p>
-          <a class="button button-secondary" href={`/commandes/${order.id}`}>
+          <a class="sk-btn sk-btn--secondary" href={`/commandes/${order.id}`}>
             Retour à la commande
           </a>
         </p>

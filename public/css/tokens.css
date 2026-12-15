@@ -1,6 +1,9 @@
-/* Design tokens (PLAN.md section 11.2) plus the extended palais palette
-   adopted for M8 from the frontend_ex reference. Self-hosted fonts only:
-   no external font requests (CSP font-src 'self'). */
+/* Design tokens (PLAN.md section 11.2 as amended 2026-12-15, UX-01):
+   sandstone background, warm-white surface, burnt-clay primary, olive
+   secondary, brass accent, night sections. Self-hosted fonts only:
+   no external font requests (CSP font-src 'self'). One merged :root;
+   legacy token names still referenced by base.css are aliased to the
+   new hues so no var() reference dangles. */
 
 @font-face {
   font-family: "Cinzel";
@@ -75,40 +78,39 @@
 }
 
 :root {
-  --bg: #f7f2e8;
-  --surface: #ffffff;
-  --surface-tint: #efe7d8;
-  --surface-glaze: rgba(251, 248, 243, 0.94);
-  --ink: #18181b;
-  --muted: #57534e;
-  --muted-ink: #57534e;
-  --border: #e4dac8;
-  --primary: #c25b3a;
-  --primary-dark: #9e4427;
-  --primary-tint: #fcece6;
-  --secondary: #6b7a4f;
-  --cobalt: #1b4980;
-  --cobalt-dark: #13355e;
-  --cobalt-tint: #e8f0fa;
-  --turquoise: #2d7d87;
-  --turquoise-tint: #e5f4f5;
-  --emerald: #2e6b4e;
-  --emerald-dark: #21503a;
-  --emerald-tint: #e7f4ed;
-  --gold: #d9a441;
-  --gold-strong: #e8ba62;
-  --gold-dark: #9c6e19;
-  --gold-hairline: rgba(226, 168, 62, 0.36);
-  --ochre: #b8863b;
-  --danger: #b43b36;
-  --danger-dark: #8e2925;
-  --success: #3f7d5a;
-  --night: #171614;
-  --night-soft: #1f1c18;
-  --night-ink: #f7efe2;
-  --night-muted: #cfc3b0;
-  --focus: 2px solid var(--cobalt);
+  --bg: #efe7da;
+  --bg-sand: #efe7da;
+  --surface: #fffdf8;
+  --surface-white: #fffdf8;
+  --surface-tint: #f5efe2;
+  --surface-glaze: rgba(255, 253, 248, 0.94);
+  --ink: #221d18;
+  --muted: #6b6259;
+  --muted-ink: #6b6259;
+  --border: #e6ddd2;
+  --border-strong: #d6c6ac;
+  --primary: #9c3b22;
+  --primary-dark: #7e2d18;
+  --primary-tint: #f8e9e1;
+  --secondary: #55663c;
+  --accent: #c99a3c;
+  --gold: #c99a3c;
+  --gold-strong: #c99a3c;
+  --gold-dark: #9a7326;
+  --gold-hairline: rgba(201, 154, 60, 0.36);
+  --ochre: #a87c2a;
+  --danger: #b3372e;
+  --danger-dark: #96281f;
+  --success: #3e7a52;
+  --success-dark: #2f6245;
+  --success-tint: #eaf2ec;
+  --night: #1c1a17;
+  --night-soft: #26221e;
+  --night-ink: #f5edde;
+  --night-muted: #d8cbb6;
+  --focus: 2px solid var(--primary);
   --focus-offset: 2px;
+  --demo-banner-h: 44px;
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
@@ -117,23 +119,21 @@
   --motion-med: 340ms var(--ease-glide);
   --motion-slow: 480ms var(--ease-settle);
   --motion-spring: 460ms var(--ease-spring);
-  --shadow: 0 8px 24px rgba(30, 27, 24, 0.06);
-  --shadow-overlay: 0 22px 54px rgba(24, 24, 27, 0.2), 0 4px 12px rgba(24, 24, 27, 0.07);
-  --shadow-lift: 0 14px 32px rgba(24, 24, 27, 0.11), 0 2px 8px rgba(24, 24, 27, 0.05);
-  --shadow-glow-cobalt: 0 0 0 4px rgba(27, 73, 128, 0.14), 0 10px 26px rgba(27, 73, 128, 0.2);
-  --shadow-glow-gold: 0 0 0 4px rgba(226, 168, 62, 0.18), 0 10px 26px rgba(226, 168, 62, 0.24);
+  --shadow: 0 8px 24px rgba(34, 29, 24, 0.06);
+  --shadow-overlay: 0 22px 54px rgba(34, 29, 24, 0.2), 0 4px 12px rgba(34, 29, 24, 0.07);
+  --shadow-lift: 0 14px 32px rgba(34, 29, 24, 0.11), 0 2px 8px rgba(34, 29, 24, 0.05);
+  --shadow-glow-gold: 0 0 0 4px rgba(201, 154, 60, 0.18), 0 10px 26px rgba(201, 154, 60, 0.24);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
-  --zellige-frieze: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%231B4980'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23D9A441'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23D9A441'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%231B4980'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%231B4980'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%231B4980'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%231B4980'/%3E%3C/svg%3E");
-  --zellige-frieze-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%23E8BA62'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23C25B3A'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23C25B3A'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%23E8BA62'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%23E8BA62'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%23E8BA62'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%23E8BA62'/%3E%3C/svg%3E");
-  --zellige-rosette-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%231B4980' stroke-opacity='0.09' stroke-width='1'%3E%3Cpolygon points='40,6 47,25 66,14 55,33 74,40 55,47 66,66 47,55 40,74 33,55 14,66 25,47 6,40 25,33 14,14 33,25'/%3E%3Cpolygon points='40,18 52,28 62,40 52,52 40,62 28,52 18,40 28,28' stroke='%232E6B4E' stroke-opacity='0.10'/%3E%3Ccircle cx='40' cy='40' r='6' stroke='%23B8863B' stroke-opacity='0.16'/%3E%3Cpath d='M0 0L14 14M80 0L66 14M0 80L14 66M80 80L66 66' stroke='%235BA4A4' stroke-opacity='0.14'/%3E%3C/g%3E%3C/svg%3E");
-  --space-4: 4px;
-  --space-8: 8px;
-  --space-12: 12px;
-  --space-16: 16px;
-  --space-24: 24px;
-  --space-32: 32px;
-  --space-48: 48px;
-  --space-64: 64px;
+  --zellige-frieze: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%239C3B22'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23C99A3C'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23C99A3C'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%239C3B22'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%2355663C'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%2355663C'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%2355663C'/%3E%3C/svg%3E");
+  --zellige-frieze-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%23C99A3C'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%239C3B22'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23C99A3C'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%239C3B22'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%23C99A3C'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%23C99A3C'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%23C99A3C'/%3E%3C/svg%3E");
+  --zellige-rosette-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%239C3B22' stroke-opacity='0.09' stroke-width='1'%3E%3Cpolygon points='40,6 47,25 66,14 55,33 74,40 55,47 66,66 47,55 40,74 33,55 14,66 25,47 6,40 25,33 14,14 33,25'/%3E%3Cpolygon points='40,18 52,28 62,40 52,52 40,62 28,52 18,40 28,28' stroke='%2355663C' stroke-opacity='0.10'/%3E%3Ccircle cx='40' cy='40' r='6' stroke='%23C99A3C' stroke-opacity='0.16'/%3E%3Cpath d='M0 0L14 14M80 0L66 14M0 80L14 66M80 80L66 66' stroke='%2355663C' stroke-opacity='0.14'/%3E%3C/g%3E%3C/svg%3E");
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
   --radius-8: 8px;
   --radius-12: 12px;
   --radius-16: 16px;
@@ -142,9 +142,11 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-pill: 999px;
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans:
+    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: "Cinzel", Georgia, serif;
   --font-accent: "Cormorant Garamond", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-body: 16px;
   --font-small: 14px;
   --font-h3: 20px;
@@ -152,98 +154,9 @@
   --font-h1-sm: 32px;
   --font-h1: 40px;
   --font-display-size: 56px;
-}
-
-/* UI-02 Phase 1: verbatim frontend_ex :root adoption — ex custom properties.
-   Later declarations win where a name collides with the legacy :root above;
-   legacy-only aliases (--bg, --surface, --muted-ink, --space-16/24/32/48/64,
-   --radius-sm/md/lg/pill, --font-body/small/h*, --shadow) stay for current pages. */
-:root {
-  --font-display: "Cinzel", Georgia, serif;
-  --font-accent: "Cormorant Garamond", Georgia, serif;
-  --font-sans:
-    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
   --text-base: 16px;
   --text-sm: 14px;
   --leading-base: 1.55;
-
-  --bg-sand: #f7f2e8;
-  --surface-white: #ffffff;
-  --surface-tint: #efe7d8;
-  --surface-glaze: rgba(251, 248, 243, 0.94);
-
-  --ink: #18181b;
-  --muted: #57534e;
-  --border: #e4dac8;
-  --border-strong: #cbbba0;
-
-  --night: #171614;
-  --night-soft: #1f1c18;
-  --night-ink: #f7efe2;
-  --night-muted: #cfc3b0;
-
-  --primary: #c25b3a;
-  --primary-dark: #9e4427;
-  --primary-tint: #fcece6;
-
-  --cobalt: #1b4980;
-  --cobalt-dark: #13355e;
-  --cobalt-tint: #e8f0fa;
-
-  --turquoise: #2d7d87;
-  --turquoise-tint: #e5f4f5;
-
-  --emerald: #2e6b4e;
-  --emerald-dark: #21503a;
-  --emerald-tint: #e7f4ed;
-
-  --gold: #d9a441;
-  --gold-strong: #e8ba62;
-  --gold-dark: #9c6e19;
-  --gold-hairline: rgba(226, 168, 62, 0.36);
-  --ochre: #b8863b;
-
-  --danger: #b43b36;
-  --danger-dark: #8e2925;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
-
-  --radius-8: 8px;
-  --radius-12: 12px;
-  --radius-16: 16px;
-  --radius-full: 9999px;
-
-  --focus: 2px solid var(--cobalt);
-  --focus-offset: 2px;
-  --demo-banner-h: 44px;
-
-  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
-
-  --motion-fast: 140ms var(--ease-glide);
-  --motion: 220ms var(--ease-glide);
-  --motion-med: 340ms var(--ease-glide);
-  --motion-slow: 480ms var(--ease-settle);
-  --motion-spring: 460ms var(--ease-spring);
-
-  --shadow-overlay: 0 22px 54px rgba(24, 24, 27, 0.2), 0 4px 12px rgba(24, 24, 27, 0.07);
-  --shadow-lift: 0 14px 32px rgba(24, 24, 27, 0.11), 0 2px 8px rgba(24, 24, 27, 0.05);
-  --shadow-glow-cobalt: 0 0 0 4px rgba(27, 73, 128, 0.14), 0 10px 26px rgba(27, 73, 128, 0.2);
-  --shadow-glow-gold: 0 0 0 4px rgba(226, 168, 62, 0.18), 0 10px 26px rgba(226, 168, 62, 0.24);
-
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
-  --zellige-frieze: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%231B4980'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23D9A441'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23D9A441'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%231B4980'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%231B4980'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%231B4980'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%231B4980'/%3E%3C/svg%3E");
-  --zellige-frieze-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='28' viewBox='0 0 128 28'%3E%3Cpolygon points='32,2 45,14 32,26 19,14' fill='%23E8BA62'/%3E%3Cpolygon points='32,8 38,14 32,20 26,14' fill='%23C25B3A'/%3E%3Cpolygon points='96,3 107,14 96,25 85,14' fill='%23C25B3A'/%3E%3Cpolygon points='96,8.5 101.5,14 96,19.5 90.5,14' fill='%23E8BA62'/%3E%3Ccircle cx='0' cy='14' r='4.5' fill='%23E8BA62'/%3E%3Ccircle cx='64' cy='14' r='4.5' fill='%23E8BA62'/%3E%3Ccircle cx='128' cy='14' r='4.5' fill='%23E8BA62'/%3E%3C/svg%3E");
-  --zellige-rosette-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cg fill='none' stroke='%231B4980' stroke-opacity='0.09' stroke-width='1'%3E%3Cpolygon points='40,6 47,25 66,14 55,33 74,40 55,47 66,66 47,55 40,74 33,55 14,66 25,47 6,40 25,33 14,14 33,25'/%3E%3Cpolygon points='40,18 52,28 62,40 52,52 40,62 28,52 18,40 28,28' stroke='%232E6B4E' stroke-opacity='0.10'/%3E%3Ccircle cx='40' cy='40' r='6' stroke='%23B8863B' stroke-opacity='0.16'/%3E%3Cpath d='M0 0L14 14M80 0L66 14M0 80L14 66M80 80L66 66' stroke='%235BA4A4' stroke-opacity='0.14'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 @media (prefers-reduced-motion: reduce) {

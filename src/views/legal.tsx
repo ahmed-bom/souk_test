@@ -35,7 +35,7 @@ export function LegalPage({
       </Alert>
       <div class="legal-content">
         {sections.map((section) => (
-          <section class="legal-section">
+          <section class="legal-section sk-card">
             <h2>{section.heading}</h2>
             {section.paragraphs.map((paragraph) => (
               <p>{paragraph}</p>

@@ -2,7 +2,7 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { DisputeDto } from "../services/dispute.service.js";
 import type { OrderDetail } from "../services/order.service.js";
-import { Alert, Badge, Button } from "./components.js";
+import { Alert, Badge, Button, SelectField, TextareaField } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -88,7 +88,7 @@ export function OpenDisputePage({
         Décrivez précisément le motif pour permettre à l'administration de statuer.
       </p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card">
+      <section class="card sk-card">
         <p class="muted">
           Commande : <a href={`/commandes/${order.id}`}>{order.listing_title}</a>
         </p>
@@ -103,38 +103,33 @@ export function OpenDisputePage({
         <form method="post" action={`/commandes/${order.id}/litige`} class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-          <div class="field">
-            <label for="dispute-reason">Motif</label>
-            <select id="dispute-reason" name="reason" required>
-              <option value="NOT_AS_DESCRIBED" selected={reasonValue === "NOT_AS_DESCRIBED"}>
-                Non conforme à la description
-              </option>
-              <option value="DAMAGED" selected={reasonValue === "DAMAGED"}>
-                Colis endommagé
-              </option>
-              <option value="NOT_RECEIVED" selected={reasonValue === "NOT_RECEIVED"}>
-                Non reçu
-              </option>
-              <option value="OTHER" selected={reasonValue === "OTHER"}>
-                Autre
-              </option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="dispute-description">Description</label>
-            <textarea
-              id="dispute-description"
-              name="description"
-              rows={4}
-              minlength={10}
-              maxlength={2000}
-              required
-            >
-              {descriptionValue}
-            </textarea>
-            <span class="help">10 à 2 000 caractères.</span>
-          </div>
-          <button class="button" type="submit">
+          <SelectField id="dispute-reason" label="Motif" name="reason" required>
+            <option value="NOT_AS_DESCRIBED" selected={reasonValue === "NOT_AS_DESCRIBED"}>
+              Non conforme à la description
+            </option>
+            <option value="DAMAGED" selected={reasonValue === "DAMAGED"}>
+              Colis endommagé
+            </option>
+            <option value="NOT_RECEIVED" selected={reasonValue === "NOT_RECEIVED"}>
+              Non reçu
+            </option>
+            <option value="OTHER" selected={reasonValue === "OTHER"}>
+              Autre
+            </option>
+          </SelectField>
+          <TextareaField
+            id="dispute-description"
+            label="Description"
+            name="description"
+            rows={4}
+            minLength={10}
+            maxLength={2000}
+            required
+            hint="10 à 2 000 caractères."
+          >
+            {descriptionValue}
+          </TextareaField>
+          <button class="sk-btn sk-btn--primary" type="submit">
             Ouvrir le litige
           </button>
         </form>
@@ -174,7 +169,7 @@ export function DisputePage({
       <h1>Litige</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card">
+      <section class="card sk-card">
         <div class="status-heading">
           <h2 class="order-card-title">{dispute.order.listing_title}</h2>
           <DisputeStatusBadge status={dispute.status} />
@@ -184,12 +179,12 @@ export function DisputePage({
           {formatAm(fromMinor(dispute.order.total_am))}
         </p>
         <p>
-          <a class="button button-secondary" href={`/commandes/${dispute.order.id}`}>
+          <a class="sk-btn sk-btn--secondary" href={`/commandes/${dispute.order.id}`}>
             Voir la commande
           </a>
         </p>
       </section>
-      <section class="card">
+      <section class="card sk-card">
         <h2>Motif et description</h2>
         <dl class="details">
           <dt>Motif</dt>
@@ -201,7 +196,7 @@ export function DisputePage({
         </dl>
       </section>
       {hasResolution ? (
-        <section class="card">
+        <section class="card sk-card">
           <h2>Résolution</h2>
           <dl class="details">
             <dt>Statut</dt>
@@ -230,40 +225,35 @@ export function DisputePage({
         </section>
       ) : null}
       {canResolve ? (
-        <section class="card">
+        <section class="card sk-card">
           <h2>Résoudre le litige</h2>
           <form method="post" action={`/litiges/${dispute.id}/resoudre`} class="stack">
             <input type="hidden" name="csrf_token" value={csrfToken} />
             <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-            <div class="field">
-              <label for="dispute-resolution">Décision</label>
-              <select id="dispute-resolution" name="resolution" required>
-                <option value="remboursement" selected={resolutionValue === "remboursement"}>
-                  Remboursement
-                </option>
-                <option value="versement" selected={resolutionValue === "versement"}>
-                  Versement au vendeur
-                </option>
-                <option value="partage" selected={resolutionValue === "partage"}>
-                  Partage
-                </option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="dispute-note">Note</label>
-              <textarea
-                id="dispute-note"
-                name="note"
-                rows={3}
-                minlength={1}
-                maxlength={500}
-                required
-              >
-                {noteValue ?? ""}
-              </textarea>
-              <span class="help">1 à 500 caractères.</span>
-            </div>
-            <button class="button" type="submit">
+            <SelectField id="dispute-resolution" label="Décision" name="resolution" required>
+              <option value="remboursement" selected={resolutionValue === "remboursement"}>
+                Remboursement
+              </option>
+              <option value="versement" selected={resolutionValue === "versement"}>
+                Versement au vendeur
+              </option>
+              <option value="partage" selected={resolutionValue === "partage"}>
+                Partage
+              </option>
+            </SelectField>
+            <TextareaField
+              id="dispute-note"
+              label="Note"
+              name="note"
+              rows={3}
+              minLength={1}
+              maxLength={500}
+              required
+              hint="1 à 500 caractères."
+            >
+              {noteValue ?? ""}
+            </TextareaField>
+            <button class="sk-btn sk-btn--primary" type="submit">
               Résoudre le litige
             </button>
           </form>
@@ -309,7 +299,7 @@ export function ReviewPage({
         {sellerRating === null ? "aucun avis pour le moment" : formatRating(sellerRating)}
       </p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card">
+      <section class="card sk-card">
         <p class="muted">
           Commande : <a href={`/commandes/${order.id}`}>{order.listing_title}</a> · Vendeur :{" "}
           {order.seller.name}
@@ -317,31 +307,23 @@ export function ReviewPage({
         <form method="post" action={`/commandes/${order.id}/avis`} class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-          <div class="field">
-            <label for="review-rating">Note</label>
-            <select id="review-rating" name="rating" required>
-              {[1, 2, 3, 4, 5].map((rating) => (
-                <option value={String(rating)} selected={ratingValue === String(rating)}>
-                  {rating === 1 ? "1 étoile" : `${rating} étoiles`}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div class="field">
-            <label for="review-comment">Commentaire (facultatif)</label>
-            <textarea
-              id="review-comment"
-              name="comment"
-              rows={4}
-              maxlength={500}
-              aria-describedby="review-comment-help"
-            >
-              {commentValue}
-            </textarea>
-            <span id="review-comment-help" class="help">
-              500 caractères maximum.
-            </span>
-          </div>
+          <SelectField id="review-rating" label="Note" name="rating" required>
+            {[1, 2, 3, 4, 5].map((rating) => (
+              <option value={String(rating)} selected={ratingValue === String(rating)}>
+                {rating === 1 ? "1 étoile" : `${rating} étoiles`}
+              </option>
+            ))}
+          </SelectField>
+          <TextareaField
+            id="review-comment"
+            label="Commentaire (facultatif)"
+            name="comment"
+            rows={4}
+            maxLength={500}
+            hint="500 caractères maximum."
+          >
+            {commentValue}
+          </TextareaField>
           <Button>Publier l'avis</Button>
         </form>
       </section>

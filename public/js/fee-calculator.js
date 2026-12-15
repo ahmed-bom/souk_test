@@ -1,3 +1,7 @@
+// PLAN flat fees in minor units: offer 2 AM, buy-now 1 AM (wallet conversion stays 1 AM below).
+const OFFER_FEE_MINOR = 200;
+const BUY_NOW_FEE_MINOR = 100;
+
 const AMOUNT_FORMAT = new Intl.NumberFormat("fr-MA", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -37,10 +41,14 @@ function initOfferCalculator() {
       holdOut.textContent = formatMinor(hold, "AM");
     }
     if (totalOut !== null) {
-      totalOut.textContent = formatMinor(hold, "AM");
+      totalOut.textContent = formatMinor(hold + OFFER_FEE_MINOR, "AM");
     }
     if (savingsOut !== null) {
-      savingsOut.textContent = formatMinor(Math.max(0, askMinor - amountMinor), "AM");
+      // Mirror SSR offerPreview: buy-now total (ask + shipping + buyNow fee) minus offer total (hold + offer fee).
+      savingsOut.textContent = formatMinor(
+        Math.max(0, askMinor + shippingMinor + BUY_NOW_FEE_MINOR - (hold + OFFER_FEE_MINOR)),
+        "AM",
+      );
     }
   });
 }

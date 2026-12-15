@@ -2,7 +2,7 @@ import type { AuthUser } from "../services/auth.service.js";
 import type { NotificationDto } from "../services/notification.service.js";
 import { Badge, Button, EmptyState, PaginationLinks } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts } from "./layout.js";
 
 export type NotificationsPageProps = {
   user: AuthUser;
@@ -13,6 +13,7 @@ export type NotificationsPageProps = {
   unreadOnly: boolean;
   previousHref: string | null;
   nextHref: string | null;
+  navCounts?: NavCounts | undefined;
 };
 
 export function NotificationsPage({
@@ -24,6 +25,7 @@ export function NotificationsPage({
   unreadOnly,
   previousHref,
   nextHref,
+  navCounts,
 }: NotificationsPageProps) {
   const hasUnread = rows.some((row) => row.read_at === null);
   return (
@@ -33,16 +35,17 @@ export function NotificationsPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      navCounts={navCounts}
     >
       <h1>Notifications</h1>
       <p class="lede">Suivez l'activité de votre compte, de la vérification aux commandes.</p>
       <div class="actions">
         {unreadOnly ? (
-          <a class="button button-secondary" href="/notifications">
+          <a class="sk-btn sk-btn--secondary" href="/notifications">
             Toutes les notifications
           </a>
         ) : (
-          <a class="button button-secondary" href="/notifications?unread=true">
+          <a class="sk-btn sk-btn--secondary" href="/notifications?unread=true">
             Non lues uniquement
           </a>
         )}
@@ -62,7 +65,7 @@ export function NotificationsPage({
           {rows.map((row) => {
             const unread = row.read_at === null;
             return (
-              <li class="offer-card">
+              <li class="offer-card sk-card">
                 <div class="offer-card-header">
                   <h2 class="offer-card-title">{row.title}</h2>
                   {unread ? <Badge tone="badge-pending">Non lue</Badge> : null}

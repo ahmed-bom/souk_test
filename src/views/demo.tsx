@@ -18,14 +18,14 @@ export const DEMO_ACCOUNTS = [
 
 export function DemoAccountsPanel({ csrfToken }: { csrfToken: string }) {
   return (
-    <section class="card demo-panel" aria-labelledby="demo-accounts-title">
+    <section class="card sk-card demo-panel" aria-labelledby="demo-accounts-title">
       <h2 id="demo-accounts-title">Comptes de démonstration</h2>
       <p class="muted">Connectez-vous en un clic avec un compte de démonstration.</p>
       <div class="demo-accounts">
         {DEMO_ACCOUNTS.map((account) => (
           <form method="post" action={`/demo/login/${account.key}`}>
             <input type="hidden" name="csrf_token" value={csrfToken} />
-            <button class="button button-secondary" type="submit">
+            <button class="sk-btn sk-btn--secondary" type="submit">
               {account.name}
             </button>
           </form>
@@ -71,7 +71,7 @@ export function AdminDemoPage({
       <h1>Démonstration</h1>
       <p class="lede">Contrôlez l'horloge simulée et réinitialisez les données de démonstration.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card" aria-labelledby="demo-clock-title">
+      <section class="card sk-card" aria-labelledby="demo-clock-title">
         <h2 id="demo-clock-title">Horloge simulée</h2>
         <p class="demo-simulated-date">Date simulée : {formatDateTime(demoNow)}</p>
         <div class="stack">
@@ -80,7 +80,7 @@ export function AdminDemoPage({
             <input type="hidden" name="idempotency_key" value={advanceHourKey} />
             <input type="hidden" name="unit" value="hours" />
             <input type="hidden" name="amount" value="1" />
-            <button class="button" type="submit">
+            <button class="sk-btn sk-btn--primary" type="submit">
               {raw("Avancer d'1 heure")}
             </button>
           </form>
@@ -89,7 +89,7 @@ export function AdminDemoPage({
             <input type="hidden" name="idempotency_key" value={advanceDayKey} />
             <input type="hidden" name="unit" value="days" />
             <input type="hidden" name="amount" value="1" />
-            <button class="button" type="submit">
+            <button class="sk-btn sk-btn--primary" type="submit">
               {raw("Avancer d'1 jour")}
             </button>
           </form>
@@ -98,20 +98,20 @@ export function AdminDemoPage({
             <input type="hidden" name="idempotency_key" value={advanceWeekKey} />
             <input type="hidden" name="unit" value="days" />
             <input type="hidden" name="amount" value="7" />
-            <button class="button" type="submit">
+            <button class="sk-btn sk-btn--primary" type="submit">
               Avancer de 7 jours
             </button>
           </form>
           <form method="post" action="/admin/demo/horloge/reinitialiser" class="actions">
             <input type="hidden" name="csrf_token" value={csrfToken} />
             <input type="hidden" name="idempotency_key" value={clockResetKey} />
-            <button class="button button-secondary" type="submit">
+            <button class="sk-btn sk-btn--secondary" type="submit">
               {raw("Réinitialiser l'horloge")}
             </button>
           </form>
         </div>
       </section>
-      <section class="card" aria-labelledby="demo-reset-title">
+      <section class="card sk-card" aria-labelledby="demo-reset-title">
         <h2 id="demo-reset-title">Réinitialisation complète</h2>
         <p class="muted">
           Les données sont supprimées puis réinitialisées. Vous devrez vous reconnecter ensuite.
@@ -120,7 +120,7 @@ export function AdminDemoPage({
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={demoResetKey} />
           <button
-            class="button button-danger"
+            class="sk-btn sk-btn--danger"
             type="submit"
             data-confirm="Réinitialiser complètement la démo ? Toutes les données actuelles seront perdues."
           >

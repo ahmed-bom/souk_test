@@ -1,18 +1,23 @@
+import { FEE_AM } from "../domain/fees.js";
 import { LISTING_CITIES } from "../domain/listing.js";
 import { formatAm, fromMinor, MINOR_PER_AM } from "../domain/money.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { Category } from "../services/category.service.js";
-import type {
-  ListingDetail,
-  ListingListPage,
-  ListingSummary,
-  SellerProfile,
-} from "../services/listing.service.js";
-import { Alert, Avatar, EmptyState, PaginationLinks, StatCard } from "./components.js";
+import type { ListingDetail, ListingListPage, SellerProfile } from "../services/listing.service.js";
+import {
+  Alert,
+  Avatar,
+  EmptyState,
+  Eyebrow,
+  ListingCard,
+  PaginationLinks,
+  SelectField,
+  StatCard,
+} from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
 import { formatRating } from "./disputes.js";
 import { formatDate, formatDateTime, listingConditionLabel } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 export type BrowseFilters = {
   q: string;
@@ -58,40 +63,6 @@ function sellerRatingLabel(rating: number | null, reviewCount: number): string {
   return `${formatRating(rating)} — ${reviewCount} avis`;
 }
 
-function ListingCard({ listing }: { listing: ListingSummary }) {
-  return (
-    <article class="listing-card" data-reveal>
-      <a class="listing-card-link" href={`/annonces/${listing.id}`}>
-        <span class="listing-card-media">
-          {listing.image === null ? (
-            <span class="listing-image-placeholder" aria-hidden="true" />
-          ) : (
-            <img
-              class="listing-card-image"
-              src={listing.image.url}
-              alt={`${listing.title} — vue 1`}
-              loading="lazy"
-            />
-          )}
-        </span>
-        <div class="listing-card-body">
-          {listing.price_drop_enabled ? (
-            <div class="listing-card-badges">
-              <span class="badge badge-pending">Baisse de prix</span>
-            </div>
-          ) : null}
-          <h2 class="listing-card-title">{listing.title}</h2>
-          <p class="listing-price">{formatAm(fromMinor(listing.ask_am))}</p>
-          <p class="listing-meta">
-            <span>{listingConditionLabel(listing.condition)}</span>
-            <span class="listing-city">{listing.city}</span>
-          </p>
-        </div>
-      </a>
-    </article>
-  );
-}
-
 export type HomeStats = {
   activeListings: number;
   sellers: number;
@@ -104,6 +75,46 @@ export type HomeCategoryTile = {
   count: number;
   imageUrl: string | null;
 };
+
+// Verbatim from frontend_ex renderHome vaultStages (illustrative 1 380 AM scenario).
+const VAULT_STAGES = [
+  {
+    num: "I",
+    badge: "Négociation",
+    title: "Offre & contre-offre signée",
+    desc: "L’acheteur soumet une offre en A-Money (au-dessus du seuil fixé par le maâlem). Le vendeur accepte ou contre-propose en un geste.",
+    amBuyer: "1 600 AM",
+    amEscrow: "0 AM",
+    amSeller: "0 AM",
+  },
+  {
+    num: "II",
+    badge: "Séquestre verrouillé",
+    title: "Fonds gelés dans le coffre A-Money",
+    desc: "Dès l’accord, le total (1 200 AM + 60 AM frais + 120 AM livraison = 1 380 AM) est débité de l’acheteur et verrouillé sous séquestre.",
+    amBuyer: "220 AM",
+    amEscrow: "1 380 AM",
+    amSeller: "0 AM",
+  },
+  {
+    num: "III",
+    badge: "Expédition & Délai 7j",
+    title: "Livraison suivie & contrôle qualité",
+    desc: "Le colis quitte Fès ou Marrakech. À la livraison, une fenêtre de litige de 7 jours protège l’acheteur avant libération.",
+    amBuyer: "220 AM",
+    amEscrow: "1 380 AM",
+    amSeller: "0 AM",
+  },
+  {
+    num: "IV",
+    badge: "Contrat réglé",
+    title: "Libération intégrale à l’artisan",
+    desc: "L’acheteur confirme la réception ou laisse un avis : les 1 380 AM sont libérés et le contrat est archivé dans le registre.",
+    amBuyer: "220 AM",
+    amEscrow: "0 AM",
+    amSeller: "+1 320 AM",
+  },
+] as const;
 
 const JOURNEY_STEPS = [
   {
@@ -132,11 +143,15 @@ export function HomePage({
   csrfToken,
   stats,
   categoryTiles,
+  walletPill,
+  navCounts,
 }: PageShellProps & {
   listings: ListingListPage;
   csrfToken?: string;
   stats: HomeStats;
   categoryTiles: HomeCategoryTile[];
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
 }) {
   const featured = listings.data.filter((listing) => listing.price_drop_enabled).slice(0, 4);
   const featuredListings = featured.length > 0 ? featured : listings.data.slice(0, 4);
@@ -147,20 +162,32 @@ export function HomePage({
       : [0, 1, 2].map((index) => availableHeroImages[index % availableHeroImages.length]);
   const heroArchClasses = ["arch-1", "arch-2", "arch-3"] as const;
   const heroParallaxFactors = ["0.35", "0.20", "0.50"] as const;
+  const pullquoteImageUrl =
+    heroImages[0]?.image?.url ??
+    categoryTiles.find((tile) => tile.imageUrl !== null)?.imageUrl ??
+    null;
   return (
-    <Layout title="Accueil" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
-      <section class="night hero-night">
+    <Layout
+      title="Accueil"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+    >
+      <section class="night hero-night sk-hero sk-night">
         <div class="hero-grid">
           <div>
-            <p class="eyebrow">Marché marocain, offres négociées</p>
+            <p class="eyebrow sk-eyebrow">Marché marocain, offres négociées</p>
             <h1 class="hero-title">
               Négociez comme au souk,
               <br />
               <span class="shimmer-word">réglez comme en palais.</span>
             </h1>
             <p class="hero-lede">
-              Des objets d'occasion vérifiés, des offres transparentes et un paiement séquestré
-              jusqu'à la livraison confirmée.
+              Des objets d'occasion vérifiés, des offres transparentes et un paiement séquestré{" "}
+              <span class="sk-serif-accent">jusqu'à la livraison confirmée.</span>
             </p>
             <form class="hero-search" method="get" action="/annonces">
               <label class="visually-hidden" for="hero-q">
@@ -173,20 +200,20 @@ export function HomePage({
                 placeholder="Que recherchez-vous ?"
                 autocomplete="off"
               />
-              <button class="button" type="submit">
+              <button class="sk-btn sk-btn--primary" type="submit">
                 Lancer la recherche
               </button>
             </form>
             <div class="actions hero-actions">
-              <a class="button" href="/annonces">
+              <a class="sk-btn sk-btn--primary" href="/annonces">
                 Explorer les annonces
               </a>
-              <a class="button button-secondary" href="/vendre">
+              <a class="sk-btn sk-btn--outline" href="/vendre">
                 Vendre un objet
               </a>
             </div>
             <ul class="trust-chips">
-              <li class="trust-chip">
+              <li class="trust-chip sk-hero-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path
                     d="M12 2l8 3v6c0 5-3.5 8.6-8 11-4.5-2.4-8-6-8-11V5l8-3z"
@@ -197,7 +224,7 @@ export function HomePage({
                 </svg>
                 Paiement séquestré
               </li>
-              <li class="trust-chip">
+              <li class="trust-chip sk-hero-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <circle
                     cx="12"
@@ -216,7 +243,7 @@ export function HomePage({
                 </svg>
                 Vendeurs vérifiés
               </li>
-              <li class="trust-chip">
+              <li class="trust-chip sk-hero-chip">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path
                     d="M12 3v18M7 7.5c0-1.7 2.2-2.5 5-2.5s5 1.3 5 3c0 4-10 2.5-10 6.5 0 1.7 2.2 2.5 5 2.5s5-.8 5-2.5"
@@ -233,7 +260,10 @@ export function HomePage({
             {heroArchClasses.map((archClass, index) => {
               const listing = heroImages[index];
               return (
-                <div class={`arch-frame ${archClass}`} data-parallax={heroParallaxFactors[index]}>
+                <div
+                  class={`arch-frame sk-hero-arch-img ${archClass}`}
+                  data-parallax={heroParallaxFactors[index]}
+                >
                   {listing === undefined || listing.image === null ? null : (
                     <img
                       class="arch-img"
@@ -247,21 +277,21 @@ export function HomePage({
             })}
           </div>
         </div>
-        <div class="stats-strip">
+        <div class="stats-strip sk-hairline-top">
           <div>
-            <p class="stat-num" data-count={stats.activeListings}>
+            <p class="stat-num sk-stat-num" data-count={stats.activeListings}>
               {stats.activeListings}
             </p>
             <p class="stat-cap">annonces actives</p>
           </div>
           <div>
-            <p class="stat-num" data-count={stats.sellers}>
+            <p class="stat-num sk-stat-num" data-count={stats.sellers}>
               {stats.sellers}
             </p>
             <p class="stat-cap">vendeurs</p>
           </div>
           <div>
-            <p class="stat-num" data-count={stats.orders}>
+            <p class="stat-num sk-stat-num" data-count={stats.orders}>
               {stats.orders}
             </p>
             <p class="stat-cap">commandes</p>
@@ -271,23 +301,31 @@ export function HomePage({
 
       {categoryTiles.length === 0 ? null : (
         <section class="home-section" aria-labelledby="home-categories-title">
+          <p class="sk-eyebrow">Collections</p>
           <h2 id="home-categories-title">Catégories</h2>
-          <div class="cat-grid">
+          <div class="cat-grid sk-stagger">
             {categoryTiles.map((tile) => (
               <a
-                class="cat-tile"
+                class="cat-tile sk-cat-arch"
                 href={`/annonces?category=${encodeURIComponent(tile.slug)}`}
                 data-reveal
+                data-sk-reveal
               >
-                {tile.imageUrl === null ? (
-                  <span class="cat-tile-img cat-tile-placeholder" aria-hidden="true" />
-                ) : (
-                  <img class="cat-tile-img" src={tile.imageUrl} alt="" loading="lazy" />
-                )}
-                <span class="cat-tile-name">{tile.name}</span>
-                <span class="cat-tile-count">
-                  {tile.count === 1 ? "1 annonce" : `${tile.count} annonces`}
-                </span>
+                <figure>
+                  <span class="sk-arch">
+                    {tile.imageUrl === null ? (
+                      <span class="cat-tile-img cat-tile-placeholder" aria-hidden="true" />
+                    ) : (
+                      <img class="cat-tile-img" src={tile.imageUrl} alt="" loading="lazy" />
+                    )}
+                  </span>
+                  <figcaption>
+                    <span class="cat-tile-name">{tile.name}</span>
+                    <span class="cat-tile-count sk-cat-count">
+                      {tile.count === 1 ? "1 annonce" : `${tile.count} annonces`}
+                    </span>
+                  </figcaption>
+                </figure>
               </a>
             ))}
           </div>
@@ -297,7 +335,7 @@ export function HomePage({
       {featuredListings.length === 0 ? null : (
         <section class="listing-section home-section" aria-labelledby="featured-listings-title">
           <h2 id="featured-listings-title">À la une</h2>
-          <div class="listing-grid">
+          <div class="listing-grid sk-stagger">
             {featuredListings.map((listing) => (
               <ListingCard listing={listing} />
             ))}
@@ -312,7 +350,7 @@ export function HomePage({
             <p>Aucune annonce disponible pour le moment.</p>
           </div>
         ) : (
-          <div class="listing-grid">
+          <div class="listing-grid sk-stagger">
             {listings.data.map((listing) => (
               <ListingCard listing={listing} />
             ))}
@@ -323,13 +361,82 @@ export function HomePage({
         </p>
       </section>
 
+      <section class="night vault-section sk-night" aria-labelledby="vault-title">
+        <p class="sk-eyebrow">Simulateur du séquestre A-Money</p>
+        <h2 id="vault-title">Quatre gestes, zéro confiance aveugle</h2>
+        <p>
+          <span class="sk-serif-accent">cliquez sur chaque étape pour inspecter les flux AM</span>
+        </p>
+        <div class="vault-tabs" role="tablist" aria-label="Étapes du séquestre">
+          {VAULT_STAGES.map((stage, index) => (
+            <button
+              type="button"
+              role="tab"
+              class="sk-vault-tab"
+              data-vault-step={index}
+              aria-selected={index === 0 ? "true" : "false"}
+            >
+              Étape {stage.num} · {stage.badge}
+            </button>
+          ))}
+        </div>
+        {VAULT_STAGES.map((stage, index) => (
+          <div class="vault-panel" role="tabpanel" data-vault-panel={index} hidden={index !== 0}>
+            <span class="sk-medallion" aria-hidden="true">
+              {stage.num}
+            </span>
+            <h3>{stage.title}</h3>
+            <p>{stage.desc}</p>
+            <div class="vault-amounts">
+              <div>
+                <span>Acheteur</span>
+                <strong>{stage.amBuyer}</strong>
+              </div>
+              <div>
+                <span>Coffre Séquestre</span>
+                <strong>{stage.amEscrow}</strong>
+              </div>
+              <div>
+                <span>Artisan</span>
+                <strong>{stage.amSeller}</strong>
+              </div>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section
+        class="pullquote-section home-section"
+        aria-label="Témoignage"
+        data-reveal
+        data-sk-reveal
+      >
+        <figure class="pullquote-portrait" aria-hidden="true">
+          <span class="sk-arch pullquote-arch">
+            {pullquoteImageUrl === null ? null : <img src={pullquoteImageUrl} alt="" />}
+          </span>
+        </figure>
+        <div>
+          <Eyebrow>Parole d’acheteur</Eyebrow>
+          <blockquote class="sk-pullquote">
+            « J’ai réglé ma table en zellige de Fès en trois gestes : offre négociée, séquestre
+            A-Money, confirmation à la livraison. Le maâlem a été payé le jour même — c’est la
+            noblesse du souk, sécurisée. »
+          </blockquote>
+          <p>
+            <strong>Youssef B.</strong> <span>Acheteur vérifié · Casablanca</span>{" "}
+            <span class="sk-badge sk-badge--secondary">Avis 5/5</span>
+          </p>
+        </div>
+      </section>
+
       <section class="journey home-section" aria-labelledby="journey-title">
         <p class="eyebrow">Séquestre Souk</p>
         <h2 id="journey-title">Comment ça marche</h2>
         <ol class="steps-grid">
           {JOURNEY_STEPS.map((step, index) => (
-            <li class="step" data-reveal>
-              <span class="medallion" aria-hidden="true">
+            <li class="step" data-reveal data-sk-reveal>
+              <span class="medallion sk-medallion" aria-hidden="true">
                 {index + 1}
               </span>
               <h3>{step.title}</h3>
@@ -339,7 +446,7 @@ export function HomePage({
         </ol>
       </section>
 
-      <section class="seller-cta home-section" aria-labelledby="seller-cta-title">
+      <section class="seller-cta home-section zellige-corner-bg" aria-labelledby="seller-cta-title">
         <div>
           <h2 id="seller-cta-title">Vendez ce que vous n'utilisez plus</h2>
           <p>
@@ -348,9 +455,14 @@ export function HomePage({
             ou contre-proposez chaque offre.
           </p>
         </div>
-        <a class="button" href="/vendre">
-          Publier une annonce
-        </a>
+        <div class="seller-cta-actions">
+          <a class="sk-btn sk-btn--primary" href="/vendre">
+            Publier une annonce
+          </a>
+          <a class="sk-btn sk-btn--outline" href="/kyc">
+            Vérification (KYC)
+          </a>
+        </div>
       </section>
       {demoMode && csrfToken !== undefined ? <DemoAccountsPanel csrfToken={csrfToken} /> : null}
     </Layout>
@@ -382,11 +494,39 @@ export function BrowsePage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
-      <h1>Explorer les annonces</h1>
+      <Eyebrow>Catalogue artisanal</Eyebrow>
+      <h1>
+        Explorer les annonces{" "}
+        <span id="browse-count-badge" class="sk-badge">
+          {listings.total} annonce{listings.total === 1 ? "" : "s"}
+        </span>
+      </h1>
       <p class="lede">Filtrez par catégorie, état, ville et prix pour trouver votre objet.</p>
 
+      <fieldset class="quick-cat-bar">
+        <legend class="visually-hidden">Filtrer rapidement par catégorie</legend>
+        <a
+          data-quick-cat=""
+          href="/annonces?category="
+          aria-current={filters.category === "" ? "page" : undefined}
+          class="quick-cat-link sk-btn sk-btn--outline sk-btn--sm"
+        >
+          Toutes
+        </a>
+        {categories.map((category) => (
+          <a
+            data-quick-cat={category.slug}
+            href={`/annonces?category=${encodeURIComponent(category.slug)}`}
+            aria-current={filters.category === category.slug ? "page" : undefined}
+            class="quick-cat-link sk-btn sk-btn--outline sk-btn--sm"
+          >
+            {category.name_fr}
+          </a>
+        ))}
+      </fieldset>
+
       <div class="browse-layout">
-        <details class="filter-drawer filter-panel" open>
+        <details class="filter-drawer filter-panel sk-card" open>
           <summary class="filter-toggle">Filtres et recherche</summary>
           <form method="get" action="/annonces">
             <div class="filter-grid">
@@ -394,39 +534,30 @@ export function BrowsePage({
                 <label for="browse-q">Recherche</label>
                 <input id="browse-q" name="q" type="search" value={filters.q} />
               </div>
-              <div class="field">
-                <label for="browse-category">Catégorie</label>
-                <select id="browse-category" name="category">
-                  <option value="">Toutes les catégories</option>
-                  {categories.map((category) => (
-                    <option value={category.slug} selected={filters.category === category.slug}>
-                      {category.name_fr}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div class="field">
-                <label for="browse-condition">État</label>
-                <select id="browse-condition" name="condition">
-                  <option value="">Tous les états</option>
-                  {CONDITION_OPTIONS.map((condition) => (
-                    <option
-                      value={condition.value}
-                      label={condition.label}
-                      selected={filters.condition === condition.value}
-                    />
-                  ))}
-                </select>
-              </div>
-              <div class="field">
-                <label for="browse-city">Ville</label>
-                <select id="browse-city" name="city">
-                  <option value="">Toutes les villes</option>
-                  {LISTING_CITIES.map((city) => (
-                    <option value={city} label={city} selected={filters.city === city} />
-                  ))}
-                </select>
-              </div>
+              <SelectField id="browse-category" label="Catégorie" name="category">
+                <option value="">Toutes les catégories</option>
+                {categories.map((category) => (
+                  <option value={category.slug} selected={filters.category === category.slug}>
+                    {category.name_fr}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField id="browse-condition" label="État" name="condition">
+                <option value="">Tous les états</option>
+                {CONDITION_OPTIONS.map((condition) => (
+                  <option
+                    value={condition.value}
+                    label={condition.label}
+                    selected={filters.condition === condition.value}
+                  />
+                ))}
+              </SelectField>
+              <SelectField id="browse-city" label="Ville" name="city">
+                <option value="">Toutes les villes</option>
+                {LISTING_CITIES.map((city) => (
+                  <option value={city} label={city} selected={filters.city === city} />
+                ))}
+              </SelectField>
               <div class="field">
                 <label for="browse-min">Prix min (MAD)</label>
                 <input
@@ -449,18 +580,15 @@ export function BrowsePage({
                   value={filters.max}
                 />
               </div>
-              <div class="field">
-                <label for="browse-sort">Trier par</label>
-                <select id="browse-sort" name="sort">
-                  {SORT_OPTIONS.map((sort) => (
-                    <option value={sort.value} selected={filters.sort === sort.value}>
-                      {sort.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField id="browse-sort" label="Trier par" name="sort">
+                {SORT_OPTIONS.map((sort) => (
+                  <option value={sort.value} selected={filters.sort === sort.value}>
+                    {sort.label}
+                  </option>
+                ))}
+              </SelectField>
               <div class="filter-submit">
-                <button class="button" type="submit">
+                <button class="sk-btn sk-btn--primary" type="submit">
                   Filtrer
                 </button>
               </div>
@@ -480,7 +608,7 @@ export function BrowsePage({
               </p>
             </div>
           ) : (
-            <div class="listing-grid">
+            <div class="listing-grid sk-stagger">
               {listings.data.map((listing) => (
                 <ListingCard listing={listing} />
               ))}
@@ -544,7 +672,7 @@ export function ListingDetailPage({
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
 
       <div class="listing-detail">
-        <div class="listing-media">
+        <div class="listing-media sk-card">
           <figure class="gallery-main" id="vue-1">
             {listing.images.length === 0 ? null : (
               <img src={listing.images[0]?.url} alt={`${listing.title} — vue 1`} loading="eager" />
@@ -574,7 +702,46 @@ export function ListingDetailPage({
 
         <aside class="listing-aside" aria-label="Détails de l'annonce">
           <section class="price-block">
-            <p class="price-ask">{formatAm(fromMinor(listing.ask_am))}</p>
+            <div class="sk-price-block">
+              <p class="sk-price-row">
+                <span>Prix demandé</span>
+                <strong>{formatAm(fromMinor(listing.ask_am))}</strong>
+              </p>
+              <p class="sk-price-row">
+                <span>Offre minimum</span>
+                <strong>{formatAm(fromMinor(listing.min_offer_am))}</strong>
+              </p>
+              <p class="sk-price-row">
+                <span>Frais de livraison</span>
+                <strong>
+                  {listing.shipping_am === 0
+                    ? "Gratuite"
+                    : formatAm(fromMinor(listing.shipping_am))}
+                </strong>
+              </p>
+              {isActive && !offersDisabled ? (
+                <>
+                  <p class="sk-price-row">
+                    <span>Frais de service</span>
+                    <span id="calc-fee">{formatAm(fromMinor(FEE_AM.offer))}</span>
+                  </p>
+                  <p class="sk-price-row sk-price-total">
+                    <span>Total si acceptée</span>
+                    <strong id="calc-total">
+                      {formatAm(fromMinor(listing.ask_am + listing.shipping_am + FEE_AM.offer))}
+                    </strong>
+                  </p>
+                </>
+              ) : null}
+              {isActive ? (
+                <p class="sk-price-row">
+                  <span>Total achat immédiat</span>
+                  <strong id="calc-buynow-total">
+                    {formatAm(fromMinor(listing.ask_am + listing.shipping_am + FEE_AM.buyNow))}
+                  </strong>
+                </p>
+              ) : null}
+            </div>
             {hasPriceDrop ? (
               <>
                 <p class="price-drop">
@@ -589,18 +756,6 @@ export function ListingDetailPage({
               </>
             ) : null}
             <dl class="price-list">
-              <div class="price-row">
-                <dt>Offre minimum</dt>
-                <dd>{formatAm(fromMinor(listing.min_offer_am))}</dd>
-              </div>
-              <div class="price-row">
-                <dt>Frais de livraison</dt>
-                <dd>
-                  {listing.shipping_am === 0
-                    ? "Gratuite"
-                    : formatAm(fromMinor(listing.shipping_am))}
-                </dd>
-              </div>
               <div class="price-row">
                 <dt>Offres</dt>
                 <dd>{offerCountLabel(listing.offer_count)}</dd>
@@ -633,11 +788,11 @@ export function ListingDetailPage({
                     prix demandé. Utilisez « Acheter maintenant » pour l'acquérir.
                   </p>
                 ) : (
-                  <a class="button" href={offerHref}>
+                  <a class="sk-btn sk-btn--primary" href={offerHref}>
                     Faire une offre
                   </a>
                 )}
-                <a class="button button-secondary" href={buyNowHref}>
+                <a class="sk-btn sk-btn--secondary" href={buyNowHref}>
                   Acheter maintenant
                 </a>
               </div>
@@ -646,7 +801,7 @@ export function ListingDetailPage({
             )}
           </section>
 
-          <section class="seller-card" aria-labelledby="listing-seller-title">
+          <section class="seller-card sk-card" aria-labelledby="listing-seller-title">
             <h2 id="listing-seller-title">Vendeur</h2>
             <div class="seller-identity">
               <Avatar name={listing.seller.name} />
@@ -708,9 +863,9 @@ export function SellerProfilePage({
       </section>
 
       <div class="wallet-stats home-section">
-        <StatCard label="Annonces actives" value={seller.active_listing_count} />
-        <StatCard label="Articles vendus" value={seller.sold_count} />
-        <StatCard label="Avis" value={seller.review_count} />
+        <StatCard label="Annonces actives" value={seller.active_listing_count} accent="secondary" />
+        <StatCard label="Articles vendus" value={seller.sold_count} accent="gold" />
+        <StatCard label="Avis" value={seller.review_count} accent="success" />
       </div>
 
       <section aria-labelledby="seller-listings-title">

@@ -4,7 +4,15 @@ import { formatAm, fromMinor } from "../domain/money.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { Category } from "../services/category.service.js";
 import type { ListingDetail, ListingRemovalQuote } from "../services/listing.service.js";
-import { Alert, Badge, Button, StatCard, StatusBadge } from "./components.js";
+import {
+  Alert,
+  Badge,
+  Button,
+  SelectField,
+  StatCard,
+  StatusBadge,
+  TextareaField,
+} from "./components.js";
 import { listingConditionLabel, listingDurationLabel, listingStatusLabel } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -44,7 +52,7 @@ export function SellerKycNoticePage({ user, demoMode, demoNow, csrfToken }: Comm
   return (
     <Layout title="Vendre" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>Vendre un objet</h1>
-      <section class="card">
+      <section class="card sk-card">
         <Alert kind="info">
           La vérification d'identité est requise pour publier et gérer des annonces.
         </Alert>
@@ -55,7 +63,7 @@ export function SellerKycNoticePage({ user, demoMode, demoNow, csrfToken }: Comm
         ) : null}
         <p>Complétez votre vérification pour accéder à votre espace vendeur.</p>
         <p>
-          <a class="button" href="/kyc">
+          <a class="sk-btn sk-btn--primary" href="/kyc">
             Vérifier mon identité
           </a>
         </p>
@@ -94,30 +102,30 @@ export function SellerListingsPage({
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
       {stats === null ? null : (
         <div class="wallet-stats home-section">
-          <StatCard label="Annonces actives" value={stats.activeCount} />
-          <StatCard label="Annonces en pause" value={stats.pausedCount} />
-          <StatCard label="Articles vendus" value={stats.soldCount} />
-          <StatCard label="Offres reçues" value={stats.offersReceivedCount} />
+          <StatCard label="Annonces actives" value={stats.activeCount} accent="secondary" />
+          <StatCard label="Annonces en pause" value={stats.pausedCount} accent="gold" />
+          <StatCard label="Articles vendus" value={stats.soldCount} accent="success" />
+          <StatCard label="Offres reçues" value={stats.offersReceivedCount} accent="primary" />
         </div>
       )}
       <div class="actions">
-        <a class="button" href="/vendre/annonces/nouvelle">
+        <a class="sk-btn sk-btn--primary" href="/vendre/annonces/nouvelle">
           Publier une annonce
         </a>
         {stats === null ? null : (
           <>
-            <a class="button button-secondary" href="/vendre/offres">
+            <a class="sk-btn sk-btn--secondary" href="/vendre/offres">
               Offres reçues
             </a>
-            <a class="button button-secondary" href="/vendre/commandes">
+            <a class="sk-btn sk-btn--secondary" href="/vendre/commandes">
               Commandes reçues
             </a>
           </>
         )}
       </div>
 
-      <div class="table-wrap" tabindex={0}>
-        <table>
+      <div class="table-wrap sk-table-wrap" tabindex={0}>
+        <table class="sk-table">
           <thead>
             <tr>
               <th scope="col">Annonce</th>
@@ -154,7 +162,7 @@ export function SellerListingsPage({
                       <div class="table-actions">
                         {canManage ? (
                           <a
-                            class="button button-secondary button-compact"
+                            class="sk-btn sk-btn--secondary sk-btn--sm"
                             href={`/vendre/annonces/${listing.id}/modifier`}
                           >
                             Modifier
@@ -188,7 +196,7 @@ export function SellerListingsPage({
                         ) : null}
                         {canManage ? (
                           <a
-                            class="button button-danger button-compact"
+                            class="sk-btn sk-btn--danger sk-btn--sm"
                             href={`/vendre/annonces/${listing.id}/retirer`}
                           >
                             Retirer
@@ -229,46 +237,41 @@ function ListingFields({
           required
         />
       </div>
-      <div class="field">
-        <label for="listing-description">Description</label>
-        <textarea id="listing-description" name="description" rows={6} maxlength={5000} required>
-          {values.description}
-        </textarea>
-      </div>
+      <TextareaField
+        id="listing-description"
+        label="Description"
+        name="description"
+        rows={6}
+        maxLength={5000}
+        required
+      >
+        {values.description}
+      </TextareaField>
       <div class="form-grid">
-        <div class="field">
-          <label for="listing-category">Catégorie</label>
-          <select id="listing-category" name="category_id" required>
-            <option value="">Choisir une catégorie</option>
-            {categories.map((category) => (
-              <option value={category.id} selected={values.categoryId === category.id}>
-                {category.name_fr}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div class="field">
-          <label for="listing-condition">État</label>
-          <select id="listing-condition" name="condition" required>
-            <option value="">Choisir un état</option>
-            {LISTING_CONDITIONS.map((condition) => (
-              <option value={condition} selected={values.condition === condition}>
-                {listingConditionLabel(condition)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div class="field">
-          <label for="listing-city">Ville</label>
-          <select id="listing-city" name="city" required>
-            <option value="">Choisir une ville</option>
-            {LISTING_CITIES.map((city) => (
-              <option value={city} selected={values.city === city}>
-                {city}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField id="listing-category" label="Catégorie" name="category_id" required>
+          <option value="">Choisir une catégorie</option>
+          {categories.map((category) => (
+            <option value={category.id} selected={values.categoryId === category.id}>
+              {category.name_fr}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField id="listing-condition" label="État" name="condition" required>
+          <option value="">Choisir un état</option>
+          {LISTING_CONDITIONS.map((condition) => (
+            <option value={condition} selected={values.condition === condition}>
+              {listingConditionLabel(condition)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField id="listing-city" label="Ville" name="city" required>
+          <option value="">Choisir une ville</option>
+          {LISTING_CITIES.map((city) => (
+            <option value={city} selected={values.city === city}>
+              {city}
+            </option>
+          ))}
+        </SelectField>
         <div class="field">
           <label for="listing-ask">Prix demandé (AM)</label>
           <input
@@ -305,24 +308,22 @@ function ListingFields({
             required
           />
         </div>
-        <div class="field">
-          <label for="listing-duration">Durée</label>
-          <select
-            id="listing-duration"
-            name="duration_days"
-            disabled={durationDisabled}
-            required={!durationDisabled}
-          >
-            {LISTING_DURATIONS.map((days) => (
-              <option value={days} selected={values.durationDays === days}>
-                {listingDurationLabel(days)}
-              </option>
-            ))}
-          </select>
-          {durationDisabled ? (
-            <p class="help">La durée ne peut pas être modifiée après publication.</p>
-          ) : null}
-        </div>
+        <SelectField
+          id="listing-duration"
+          label="Durée"
+          name="duration_days"
+          disabled={durationDisabled}
+          required={!durationDisabled}
+          hint={
+            durationDisabled ? "La durée ne peut pas être modifiée après publication." : undefined
+          }
+        >
+          {LISTING_DURATIONS.map((days) => (
+            <option value={days} selected={values.durationDays === days}>
+              {listingDurationLabel(days)}
+            </option>
+          ))}
+        </SelectField>
       </div>
       <div class="checkbox-field">
         <input
@@ -365,7 +366,7 @@ export function SellerCreatePage({
       <h1>Publier une annonce</h1>
       <p class="lede">Décrivez votre objet avec précision pour inspirer confiance aux acheteurs.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card listing-form-card">
+      <section class="card sk-card listing-form-card">
         <form
           method="post"
           action="/vendre/annonces/nouvelle"
@@ -434,7 +435,7 @@ export function SellerEditPage({
       <p class="lede">{listing.title}</p>
       {successMessage === null ? null : <Alert kind="success">{successMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card listing-form-card">
+      <section class="card sk-card listing-form-card">
         <form method="post" action={editPath} class="stack">
           <input type="hidden" name="csrf_token" value={csrfToken} />
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
@@ -448,7 +449,7 @@ export function SellerEditPage({
         </form>
       </section>
 
-      <section class="card" aria-labelledby="listing-images-title">
+      <section class="card sk-card" aria-labelledby="listing-images-title">
         <h2 id="listing-images-title">Images</h2>
         <div class="image-grid">
           {listing.images.map((image, index) => {
@@ -469,7 +470,7 @@ export function SellerEditPage({
                     value={deleteKeys[image.id] ?? addImageKey}
                   />
                   <button
-                    class="button button-secondary button-compact"
+                    class="sk-btn sk-btn--secondary sk-btn--sm"
                     type="submit"
                     disabled={disabled}
                     aria-disabled={disabled ? "true" : undefined}
@@ -535,7 +536,7 @@ export function SellerRemovalPage({
       <h1>Retirer l'annonce</h1>
       <p class="lede">{listing.title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card">
+      <section class="card sk-card">
         <p class="fee-line">Frais de retrait : {formatAm(fromMinor(quote.fee_am))}</p>
         {quote.cancelled_offer_count === 0 ? (
           <p>Aucune offre en attente ne sera annulée.</p>
@@ -553,7 +554,7 @@ export function SellerRemovalPage({
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
           <div class="actions">
             <Button variant="danger">Confirmer le retrait</Button>
-            <a class="button button-secondary" href="/vendre/annonces">
+            <a class="sk-btn sk-btn--secondary" href="/vendre/annonces">
               Annuler
             </a>
           </div>

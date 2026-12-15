@@ -11,6 +11,8 @@ import {
   type ListingSearchQuery,
   type ListingSort,
 } from "../../services/listing.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { ErrorPage } from "../../views/layout.js";
 import {
   type BrowseFilters,
@@ -94,8 +96,12 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
   const { config, client, clock } = deps;
   const listings = createListingService({ client, clock, config });
   const categories = createCategoryService(client);
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
 
   app.get("/", (c) => {
+    const currentUser = c.get("user");
+    const walletSummary = currentUser === null ? null : wallet.getSummary(currentUser.id);
     const stats = createAdminDashboardService(client).getStats();
     const categoryTiles = client.sqlite
       .prepare(
@@ -112,10 +118,26 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
       .all() as { slug: string; name_fr: string; n: number; img: string | null }[];
     return c.html(
       <HomePage
-        user={c.get("user")}
+        user={currentUser}
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={
+          walletSummary === null
+            ? undefined
+            : { madMinor: walletSummary.mad_available, amMinor: walletSummary.am_available }
+        }
+        navCounts={
+          currentUser === null
+            ? undefined
+            : {
+                notifications: notifications.list(currentUser.id, {
+                  unread: true,
+                  page: 1,
+                  limit: 1,
+                }).total,
+              }
+        }
         listings={listings.search({ sort: "newest", page: 1, limit: HOME_PAGE_SIZE })}
         stats={{
           activeListings: stats.active_listings,

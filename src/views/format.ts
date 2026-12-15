@@ -41,6 +41,11 @@ export function formatMinorAmount(value: number, currency: "MAD" | "AM"): string
   return `${MINOR_FORMAT.format(value / 100)} ${currency}`;
 }
 
+/** Unsigned minor-unit number without a currency suffix (header wallet pill). */
+export function formatMinorNumber(value: number): string {
+  return MINOR_FORMAT.format(value / 100);
+}
+
 export function formatDateTime(timestamp: number): string {
   return DATE_TIME_FORMAT.format(new Date(timestamp));
 }

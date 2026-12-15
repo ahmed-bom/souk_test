@@ -4,7 +4,7 @@ import type { OfferStatusLabel } from "../domain/offer.js";
 import type { AuthUser } from "../services/auth.service.js";
 import type { ListingDetail } from "../services/listing.service.js";
 import type { OfferDetail, OfferListItem } from "../services/offer.service.js";
-import { Alert, Badge, EmptyState } from "./components.js";
+import { Alert, Badge, EmptyState, Eyebrow, SelectField } from "./components.js";
 import { formatDateTime } from "./format.js";
 import { Layout } from "./layout.js";
 
@@ -60,23 +60,20 @@ function OfferStatusFilterForm({
   return (
     <form method="get" action={action} class="filter-panel">
       <div class="filter-grid">
-        <div class="field">
-          <label for={selectId}>Statut de l'offre</label>
-          <select id={selectId} name="status">
-            <option value="" selected={selectedStatus === ""}>
-              Tous les statuts
-            </option>
-            {OFFER_STATUS_OPTIONS.map((status) => (
-              <option
-                value={status}
-                label={OFFER_STATUS_LABELS[status]}
-                selected={selectedStatus === status}
-              />
-            ))}
-          </select>
-        </div>
+        <SelectField id={selectId} label="Statut de l'offre" name="status">
+          <option value="" selected={selectedStatus === ""}>
+            Tous les statuts
+          </option>
+          {OFFER_STATUS_OPTIONS.map((status) => (
+            <option
+              value={status}
+              label={OFFER_STATUS_LABELS[status]}
+              selected={selectedStatus === status}
+            />
+          ))}
+        </SelectField>
         <div class="filter-submit">
-          <button class="button" type="submit">
+          <button class="sk-btn sk-btn--primary" type="submit">
             Filtrer
           </button>
         </div>
@@ -95,14 +92,14 @@ export function OfferKycNoticePage({
   return (
     <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>{title}</h1>
-      <section class="card">
+      <section class="card sk-card">
         <Alert kind="info">
           La vérification d'identité est requise pour envoyer une offre, acheter ou répondre aux
           offres.
         </Alert>
         <p>Complétez votre vérification pour accéder à cette page.</p>
         <p>
-          <a class="button" href="/kyc">
+          <a class="sk-btn sk-btn--primary" href="/kyc">
             Vérifier mon identité
           </a>
         </p>
@@ -153,7 +150,7 @@ export function OfferFormPage({
         Proposez votre prix pour « {listing.title} ». L'offre est valable 48 heures.
       </p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card offer-form-card">
+      <section class="card sk-card offer-form-card">
         <form
           method="post"
           action={`/annonces/${listing.id}/offrir`}
@@ -165,15 +162,19 @@ export function OfferFormPage({
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
           <div class="field">
             <label for="offer-amount">Montant de l'offre (AM)</label>
-            <input
-              id="offer-amount"
-              name="amount_am"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              value={amountInput}
-              required
-            />
+            <div class="sk-input-wrap">
+              <input
+                class="sk-input sk-input--unit"
+                id="offer-amount"
+                name="amount_am"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                value={amountInput}
+                required
+              />
+              <span class="sk-unit-tag">AM</span>
+            </div>
           </div>
           <dl class="price-list">
             <div class="price-row">
@@ -207,7 +208,7 @@ export function OfferFormPage({
             La retenue est bloquée sur votre portefeuille jusqu'à la réponse du vendeur, le retrait
             de l'offre ou son expiration.
           </p>
-          <button class="button" type="submit">
+          <button class="sk-btn sk-btn--primary" type="submit">
             Envoyer l'offre
           </button>
         </form>
@@ -245,7 +246,7 @@ export function BuyNowPage({
       <h1>Acheter maintenant</h1>
       <p class="lede">Vérifiez le montant avant de confirmer l'achat de « {listing.title} ».</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card offer-form-card">
+      <section class="card sk-card offer-form-card">
         <dl class="price-list">
           <div class="price-row">
             <dt>Prix demandé</dt>
@@ -273,7 +274,7 @@ export function BuyNowPage({
             L'achat ferme immédiatement l'annonce et place le montant sous séquestre pour le
             vendeur.
           </p>
-          <button class="button" type="submit">
+          <button class="sk-btn sk-btn--primary" type="submit">
             Confirmer l'achat
           </button>
         </form>
@@ -310,6 +311,7 @@ export function BuyerOffersPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
+      <Eyebrow>Négociation</Eyebrow>
       <h1>Mes offres</h1>
       <p class="lede">Suivez vos offres et répondez aux contre-offres des vendeurs.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -324,7 +326,7 @@ export function BuyerOffersPage({
       ) : (
         <ul class="offer-list">
           {rows.map(({ offer, href }) => (
-            <li class="offer-card">
+            <li class="offer-card sk-card">
               <div class="offer-card-header">
                 <h2 class="offer-card-title">
                   <a href={href}>{offer.listing_title}</a>
@@ -372,6 +374,7 @@ export function SellerOffersPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
     >
+      <Eyebrow>Négociation</Eyebrow>
       <h1>Offres reçues</h1>
       <p class="lede">Acceptez, refusez ou contre-proposez les offres reçues sur vos annonces.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -402,7 +405,7 @@ export function SellerOffersPage({
 
             if (offer.kind === "buyer_offer" && offer.status === "pending") {
               return (
-                <li class="offer-card">
+                <li class="offer-card sk-card">
                   <form method="post" action={`/vendre/offres/${offer.id}/accepter`}>
                     <article class="offer-card-body">
                       <div class="offer-card-header">
@@ -415,11 +418,11 @@ export function SellerOffersPage({
                       <div class="offer-card-actions">
                         <input type="hidden" name="csrf_token" value={csrfToken} />
                         <input type="hidden" name="idempotency_key" value={actionKey} />
-                        <button class="button button-compact" type="submit">
+                        <button class="sk-btn sk-btn--primary sk-btn--sm" type="submit">
                           Accepter l'offre
                         </button>
                         <button
-                          class="button button-secondary button-compact"
+                          class="sk-btn sk-btn--secondary sk-btn--sm"
                           type="submit"
                           formaction={`/vendre/offres/${offer.id}/refuser`}
                         >
@@ -430,7 +433,7 @@ export function SellerOffersPage({
                   </form>
                   <div class="offer-card-actions">
                     <a
-                      class="button button-secondary button-compact"
+                      class="sk-btn sk-btn--secondary sk-btn--sm"
                       href={`/vendre/offres/${offer.id}/contre`}
                     >
                       Faire une contre-offre
@@ -441,7 +444,7 @@ export function SellerOffersPage({
             }
 
             return (
-              <li class="offer-card">
+              <li class="offer-card sk-card">
                 <div class="offer-card-header">
                   <h2 class="offer-card-title">
                     <a href={`/offres/${offer.id}`}>{offer.listing_title}</a>
@@ -489,7 +492,7 @@ export function CounterOfferPage({
       <h1>Contre-offre</h1>
       <p class="lede">Proposez un nouveau prix à l'acheteur pour « {offer.listing_title} ».</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card offer-form-card">
+      <section class="card sk-card offer-form-card">
         <dl class="price-list">
           <div class="price-row">
             <dt>Offre initiale</dt>
@@ -505,21 +508,25 @@ export function CounterOfferPage({
           <input type="hidden" name="idempotency_key" value={idempotencyKey} />
           <div class="field">
             <label for="counter-amount">Montant de la contre-offre (AM)</label>
-            <input
-              id="counter-amount"
-              name="amount_am"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              value={amountInput}
-              required
-            />
+            <div class="sk-input-wrap">
+              <input
+                class="sk-input sk-input--unit"
+                id="counter-amount"
+                name="amount_am"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                value={amountInput}
+                required
+              />
+              <span class="sk-unit-tag">AM</span>
+            </div>
             <p class="help">
               Le montant doit être supérieur à l'offre initiale et inférieur ou égal au prix demandé
               actuel. Aucun nouveau frais n'est facturé.
             </p>
           </div>
-          <button class="button" type="submit">
+          <button class="sk-btn sk-btn--primary" type="submit">
             Envoyer la contre-offre
           </button>
         </form>
@@ -559,7 +566,7 @@ export function CounterResponsePage({
       <h1>Répondre à la contre-offre</h1>
       <p class="lede">{offer.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card offer-form-card">
+      <section class="card sk-card offer-form-card">
         <dl class="price-list">
           <div class="price-row">
             <dt>Offre initiale</dt>
@@ -574,14 +581,14 @@ export function CounterResponsePage({
           <form method="post" action={`/offres/${offer.id}/accepter`} class="inline-form">
             <input type="hidden" name="csrf_token" value={csrfToken} />
             <input type="hidden" name="idempotency_key" value={acceptKey} />
-            <button class="button" type="submit">
+            <button class="sk-btn sk-btn--primary" type="submit">
               Accepter la contre-offre
             </button>
           </form>
           <form method="post" action={`/offres/${offer.id}/refuser`} class="inline-form">
             <input type="hidden" name="csrf_token" value={csrfToken} />
             <input type="hidden" name="idempotency_key" value={rejectKey} />
-            <button class="button button-secondary" type="submit">
+            <button class="sk-btn sk-btn--secondary" type="submit">
               Refuser la contre-offre
             </button>
           </form>
@@ -620,7 +627,7 @@ export function OfferDetailPage({
       <h1>Détail de l'offre</h1>
       <p class="lede">{offer.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
-      <section class="card offer-form-card">
+      <section class="card sk-card offer-form-card">
         <div class="offer-card-header">
           <h2 class="offer-card-title">
             <a href={`/annonces/${offer.listing_id}`}>{offer.listing_title}</a>
@@ -653,7 +660,7 @@ export function OfferDetailPage({
           <form method="post" action={`/offres/${offer.id}/retirer`}>
             <input type="hidden" name="csrf_token" value={csrfToken} />
             <input type="hidden" name="idempotency_key" value={withdrawKey} />
-            <button class="button button-danger" type="submit">
+            <button class="sk-btn sk-btn--danger" type="submit">
               Retirer l'offre
             </button>
           </form>
@@ -662,7 +669,7 @@ export function OfferDetailPage({
         offer.status === "countered" &&
         offer.counter_offer_id !== null ? (
           <p>
-            <a class="button button-secondary" href={`/offres/${offer.counter_offer_id}`}>
+            <a class="sk-btn sk-btn--secondary" href={`/offres/${offer.counter_offer_id}`}>
               Voir la contre-offre
             </a>
           </p>

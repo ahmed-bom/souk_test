@@ -33,6 +33,13 @@ import { expectNoPageProblems, expectPageShell, login, watchPage } from "./suppo
 // - expectPageShell (support.ts) is left untouched per the brief; its skip
 //   link visibility assertion still holds for the ex pattern (fixed/offscreen
 //   or 1px-clipped element keeps a non-empty bounding box).
+// UX-01 supersession (2026-12-15): the ex/cobalt palette pins below are
+// replaced equal-strength by the amended PLAN §11.2 palette pins (exact new
+// hex values; cobalt/turquoise asserted absent; primary focus rgb(156, 59,
+// 34)). Gold-family token names are resolved through the brass value
+// #C99A3C (--accent and/or --gold) rather than assumed renamed. The toast and
+// modal colour pins substitute the new night/accent hues at the retained
+// alphas because PLAN §11.2 gives the solid hex values, not rgba variants.
 
 function normToken(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, "");
@@ -74,6 +81,12 @@ async function expectCountUpsFinal(page: Page, timeoutMs: number): Promise<void>
 async function parallaxTransforms(page: Page): Promise<string[]> {
   return (await page.evaluate(
     "Array.from(document.querySelectorAll('[data-parallax]')).map((el) => getComputedStyle(el).transform)",
+  )) as string[];
+}
+
+async function heroArchTransforms(page: Page): Promise<string[]> {
+  return (await page.evaluate(
+    "Array.from(document.querySelectorAll('.sk-hero .sk-hero-arch-img')).map((el) => getComputedStyle(el).transform)",
   )) as string[];
 }
 
@@ -133,25 +146,29 @@ async function discoverLogoutForm(page: Page): Promise<LogoutFormInfo> {
   });
 }
 
-test("UI-01 tokens: :root palette matches frontend_ex exactly", async ({ page }) => {
+test("UX-01 tokens: :root palette matches the new palette exactly", async ({ page }) => {
   const problems = watchPage(page);
   await page.goto("/");
   await expectPageShell(page);
 
   const names = [
+    "--bg",
+    "--surface",
+    "--ink",
+    "--primary",
+    "--primary-dark",
+    "--secondary",
+    "--accent",
+    "--gold",
+    "--danger",
+    "--success",
+    "--night",
+    "--night-ink",
+    "--border",
+    "--muted",
     "--cobalt",
     "--cobalt-dark",
     "--turquoise",
-    "--emerald",
-    "--gold-dark",
-    "--ochre",
-    "--border-strong",
-    "--surface-tint",
-    "--border",
-    "--ink",
-    "--bg",
-    "--primary-dark",
-    "--gold-hairline",
     "--focus",
     "--focus-offset",
   ];
@@ -164,39 +181,67 @@ test("UI-01 tokens: :root palette matches frontend_ex exactly", async ({ page })
     })()`,
   )) as Record<string, string>;
 
+  // UX-01 replacements (equal-strength, exact new values from PLAN §11.2):
+  // cobalt->primary, cobalt-dark->primary-dark, turquoise->secondary,
+  // emerald->success, gold-dark/ochre->brass accent, surface-tint->surface,
+  // border-strong->border. The gold-hairline rgba pin has no exact PLAN
+  // successor value and is replaced by the brass + cobalt-absence pins below.
   const expected: Record<string, string> = {
-    "--cobalt": "#1b4980",
-    "--cobalt-dark": "#13355e",
-    "--turquoise": "#2d7d87",
-    "--emerald": "#2e6b4e",
-    "--gold-dark": "#9c6e19",
-    "--ochre": "#b8863b",
-    // UI-02: ex verbatim #CBBBA0 supersedes the UI-01 legacy digit (#cbbaa0).
-    "--border-strong": "#cbbba0",
-    "--surface-tint": "#efe7d8",
-    "--border": "#e4dac8",
-    "--ink": "#18181b",
-    "--bg": "#f7f2e8",
-    "--primary-dark": "#9e4427",
-    "--gold-hairline": "rgba(226, 168, 62, 0.36)",
+    "--bg": "#efe7da",
+    "--surface": "#fffdf8",
+    "--ink": "#221d18",
+    "--primary": "#9c3b22",
+    "--primary-dark": "#7e2d18",
+    "--secondary": "#55663c",
+    "--danger": "#b3372e",
+    "--success": "#3e7a52",
+    "--night": "#1c1a17",
+    "--night-ink": "#f5edde",
+    "--border": "#e6ddd2",
+    "--muted": "#6b6259",
     "--focus-offset": "2px",
   };
   for (const [name, want] of Object.entries(expected)) {
     expect(normToken(tokens[name] ?? ""), name).toBe(normToken(want));
   }
-  const focus = normToken(tokens["--focus"] ?? "");
+  const resolveToken = (name: string, depth = 0): string => {
+    const raw = tokens[name] ?? "";
+    if (depth > 4) {
+      return raw;
+    }
+    return raw.replace(/var\((--[\w-]+)\)/g, (_match, dep: string) => resolveToken(dep, depth + 1));
+  };
+  const brassValues = ["--accent", "--gold"]
+    .map((name) => normToken(resolveToken(name)))
+    .filter((value) => value.length > 0);
+  expect(
+    brassValues.length,
+    "a brass token (--accent or --gold) is defined",
+  ).toBeGreaterThanOrEqual(1);
+  for (const value of brassValues) {
+    expect(value, "brass token computed value").toBe(normToken("#c99a3c"));
+  }
+  for (const gone of ["--cobalt", "--cobalt-dark", "--turquoise"]) {
+    expect(normToken(resolveToken(gone)), `${gone} computed (must be removed)`).toBe("");
+  }
+  const focusRaw = normToken(tokens["--focus"] ?? "");
+  const focus = normToken(resolveToken("--focus"));
   expect(focus.includes("2pxsolid"), "--focus width").toBe(true);
   expect(
-    focus.includes("var(--cobalt)") ||
-      focus.includes("#1b4980") ||
-      focus.includes("rgb(27,73,128)"),
-    "--focus color must reference cobalt",
+    focusRaw.includes("var(--primary)") ||
+      focus.includes("#9c3b22") ||
+      focus.includes("rgb(156,59,34)"),
+    "--focus color must reference primary #9C3B22",
   ).toBe(true);
+  expect(
+    focusRaw.includes("cobalt") || focus.includes("#1b4980") || focus.includes("27,73,128"),
+    "--focus must not reference cobalt",
+  ).toBe(false);
 
   expectNoPageProblems(problems);
 });
 
-test("UI-01 focus ring: keyboard focus shows a 2px solid cobalt outline", async ({ page }) => {
+test("UX-01 focus ring: keyboard focus shows a 2px solid primary outline", async ({ page }) => {
   await page.goto("/");
   await expectPageShell(page);
   await page.evaluate("window.scrollTo(0, 0)");
@@ -211,12 +256,12 @@ test("UI-01 focus ring: keyboard focus shows a 2px solid cobalt outline", async 
       info !== null &&
       info.width === "2px" &&
       info.style === "solid" &&
-      info.color === "rgb(27, 73, 128)"
+      info.color === "rgb(156, 59, 34)"
     ) {
       found = info;
     }
   }
-  expect(found, "a keyboard-focused element with a 2px solid cobalt outline").not.toBeNull();
+  expect(found, "a keyboard-focused element with a 2px solid primary outline").not.toBeNull();
 });
 
 test("UI-01 fonts: self-hosted woff2 files exist and are distinct per weight", async ({
@@ -262,7 +307,19 @@ test("UI-01 fonts: faces load on home with zero external font requests", async (
   expect(externalFontRequests, "external font requests").toEqual([]);
 });
 
-test("UI-01 hero: title uses Cinzel and parallax layers follow the pointer", async ({ page }) => {
+// UX-04 supersession (manager-pulled-forward, 2026-12-15): hero parallax is
+// removed, so the ex follow-the-pointer pin is replaced equal-strength by a
+// no-drift pin. Strength preserved: Cinzel h1 assertion unchanged; at least
+// 2 hero photo layers required (same >=2 count threshold, now counted by the
+// stable .sk-hero-arch-img class so the pin survives removal of the
+// data-parallax attribute) and every layer's computed transform must be
+// identical before vs after pointer movement to both hero extremes (the old
+// pin required some layer's transform to change after one move; the double
+// rAF settle mirrors the reduced-motion pin below). RED on the chromium
+// (fine-pointer) project while parallax is present; the mobile
+// (coarse-pointer) project is already drift-free because the old
+// parallax.js ignored coarse pointers.
+test("UI-01 hero: title uses Cinzel and photo layers do not drift", async ({ page }) => {
   const problems = watchPage(page);
   await page.goto("/");
   await expectPageShell(page);
@@ -278,29 +335,24 @@ test("UI-01 hero: title uses Cinzel and parallax layers follow the pointer", asy
     .filter({ has: page.getByRole("heading", { level: 1 }) })
     .first();
   await expect
-    .poll(() => hero.locator("[data-parallax]").count(), { timeout: 5000 })
+    .poll(() => hero.locator(".sk-hero-arch-img").count(), { timeout: 5000 })
     .toBeGreaterThanOrEqual(2);
-  const initialCount = await hero.locator("[data-parallax]").count();
+  const initialCount = await hero.locator(".sk-hero-arch-img").count();
   expect(
     initialCount,
-    "at least 2 [data-parallax] elements inside the hero",
+    "at least 2 .sk-hero-arch-img photo layers inside the hero",
   ).toBeGreaterThanOrEqual(2);
 
   const box = await heroBox(page);
-  const initial = await parallaxTransforms(page);
+  const initial = await heroArchTransforms(page);
+  expect(initial, "hero arch layer transforms captured").toHaveLength(initialCount);
   await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.3);
-  await expect
-    .poll(
-      async () => {
-        const current = await parallaxTransforms(page);
-        return (
-          current.length === initial.length &&
-          current.some((value, index) => value !== initial[index])
-        );
-      },
-      { timeout: 5000 },
-    )
-    .toBe(true);
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.9);
+  (await page.evaluate(
+    "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+  )) as unknown;
+  const after = await heroArchTransforms(page);
+  expect(after, "hero arch layer transforms must not drift with the pointer").toEqual(initial);
 
   expectNoPageProblems(problems);
 });
@@ -451,9 +503,10 @@ test("UI-01 toast: night/gold choreography, count-bar and a working close button
       afterAnimationName: after?.animationName,
     };
   });
-  expect(style.background, "toast background (night #171614)").toBe("rgb(23, 22, 20)");
-  expect(style.borderLeftWidth, "toast gold left border width").toBe("4px");
-  expect(style.borderLeftColor, "toast gold left border color").toBe("rgb(217, 164, 65)");
+  // UX-01: night #1C1A17 and brass accent #C99A3C replace the ex night/gold hexes.
+  expect(style.background, "toast background (night #1C1A17)").toBe("rgb(28, 26, 23)");
+  expect(style.borderLeftWidth, "toast brass left border width").toBe("4px");
+  expect(style.borderLeftColor, "toast brass left border color").toBe("rgb(201, 154, 60)");
   expect(style.animationName, "toast entrance animation").toContain("toast-in");
   expect(style.afterAnimationName, "toast count-bar animation").toContain("count-bar");
 
@@ -507,12 +560,14 @@ test("UI-01 modal: confirm dialog animation, ex border treatment and focus retur
   // (Chromium isolation experiments: inline/stylesheet/calc/pt, DSF 1/2/3),
   // so "1.5px" is unreachable for the ex `border: 1.5px solid ...` source.
   expect(["1px", "1.5px"]).toContain(style.borderTopWidth);
-  expect(style.borderTopColor, "dialog border color (gold hairline)").toBe(
-    "rgba(226, 168, 62, 0.36)",
+  // UX-01: brass hairline = new accent hue at the retained 0.36 alpha.
+  expect(style.borderTopColor, "dialog border color (brass hairline)").toBe(
+    "rgba(201, 154, 60, 0.36)",
   );
   expect(style.borderRadius, "dialog radius").toBe("16px");
   expect(style.boxShadow, "dialog overlay shadow").toContain("54px");
-  expect(style.backdropBackground, "dialog backdrop (dark night)").toMatch(/^rgba\(23, 22, 20,/);
+  // UX-01: backdrop follows the new night #1C1A17 hue (alpha retained).
+  expect(style.backdropBackground, "dialog backdrop (dark night)").toMatch(/^rgba\(28, 26, 23,/);
 
   await dialog.getByRole("button", { name: "Annuler" }).click();
   await expect(dialog).toBeHidden();
@@ -777,25 +832,30 @@ test.describe("UI-02 Phase 1 — verbatim frontend_ex stylesheet", () => {
     return normCss(await response.text());
   }
 
-  test("UI-02 Phase 1 tokens.css: ex :root tokens verbatim", async ({ request }) => {
+  test("UX-01 tokens.css: new palette tokens in served stylesheet", async ({ request }) => {
     const css = await fetchNormCss(request, "/assets/css/tokens.css");
+    // UX-01 replacements (20 exact pins, count preserved): ex bg-sand/
+    // surface-white/glaze and the cobalt/turquoise/emerald tints, danger-dark,
+    // ochre and glow tokens have no exact amended-PLAN values and are
+    // replaced by the core new-palette hex pins plus the brass, primary-focus
+    // and cobalt/turquoise-absence assertions after the loop.
     const pins = [
-      "--bg-sand: #F7F2E8",
-      "--surface-white: #FFFFFF",
-      "--surface-glaze: rgba(251, 248, 243, 0.94)",
-      "--primary-tint: #FCECE6",
-      "--cobalt-tint: #E8F0FA",
-      "--turquoise-tint: #E5F4F5",
-      "--emerald-tint: #E7F4ED",
-      "--danger-dark: #8E2925",
-      "--gold-hairline: rgba(226, 168, 62, 0.36)",
-      "--ochre: #B8863B",
+      "--bg: #EFE7DA",
+      "--surface: #FFFDF8",
+      "--ink: #221D18",
+      "--primary: #9C3B22",
+      "--primary-dark: #7E2D18",
+      "--secondary: #55663C",
+      "--danger: #B3372E",
+      "--success: #3E7A52",
+      "--night: #1C1A17",
+      "--night-ink: #F5EDDE",
+      "--border: #E6DDD2",
+      "--muted: #6B6259",
       "--demo-banner-h:",
       "--ease-glide: cubic-bezier(0.22, 1, 0.36, 1)",
       "--ease-settle: cubic-bezier(0.16, 1, 0.3, 1)",
       "--ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1)",
-      "--shadow-glow-cobalt:",
-      "--shadow-glow-gold:",
       "--grain:",
       "--zellige-frieze:",
       "--zellige-frieze-night:",
@@ -804,6 +864,17 @@ test.describe("UI-02 Phase 1 — verbatim frontend_ex stylesheet", () => {
     for (const pin of pins) {
       expect(css, pin).toContain(normCss(pin));
     }
+    expect(
+      /--accent\s*:\s*#c99a3c/.test(css) || /--gold\s*:\s*#c99a3c/.test(css),
+      "brass accent #C99A3C in tokens.css",
+    ).toBe(true);
+    expect(css, "--focus token in tokens.css").toContain("--focus:");
+    expect(
+      css.includes("2px solid var(--primary)") || css.includes("2px solid #9c3b22"),
+      "--focus is 2px solid primary in tokens.css",
+    ).toBe(true);
+    expect(/cobalt/i.test(css), "tokens.css must contain zero cobalt").toBe(false);
+    expect(/--turquoise/i.test(css), "tokens.css must contain no --turquoise").toBe(false);
   });
 
   test("UI-02 Phase 1 base.css: all 17 ex sk-* keyframes verbatim", async ({ request }) => {
@@ -877,20 +948,36 @@ test.describe("UI-02 Phase 1 — verbatim frontend_ex stylesheet", () => {
     const pins = [
       ".sk-hero-arch-img { position: absolute;",
       ".sk-cat-arch { display: block;",
-      ".sk-vault-tab { border: 1px solid var(--gold-hairline);",
       ".sk-medallion { flex: none; width: 48px; height: 48px;",
-      ".sk-shimmer-word { color: var(--gold-strong);",
     ];
     for (const pin of pins) {
       expect(css, pin).toContain(normCss(pin));
     }
+    // UX-01: vault-tab/shimmer declarations keep their exact border/colour
+    // declarations; only the brass token name may be the legacy gold name or
+    // its accent successor (exact brass value is pinned computed above).
+    expect(css, ".sk-vault-tab brass hairline border").toMatch(
+      /\.sk-vault-tab\s*\{\s*border:\s*1px solid var\((?:--gold-hairline|--accent-hairline|--accent)\)/,
+    );
+    expect(css, ".sk-shimmer-word brass colour").toMatch(
+      /\.sk-shimmer-word\s*\{\s*color:\s*var\((?:--gold-strong|--accent-strong|--accent)\)/,
+    );
   });
 
-  test("UI-02 Phase 1 base.css: .sk-btn--primary sheen context verbatim", async ({ request }) => {
+  test("UX-01 base.css: .sk-btn--primary sheen rule without the cobalt variant", async ({
+    request,
+  }) => {
     const css = await fetchNormCss(request, "/assets/css/base.css");
-    const pin =
-      ".sk-btn--primary:hover:not(:disabled)::before, .sk-btn--cobalt:hover:not(:disabled)::before, .sk-btn--danger:hover:not(:disabled)::before { animation: sk-sheen 900ms var(--ease-glide); }";
-    expect(css, pin).toContain(normCss(pin));
+    // UX-01 replaces the ex combined selector pin (which named the removed
+    // .sk-btn--cobalt variant) with the primary selector + exact sheen
+    // declaration as separate pins, plus a cobalt-absence assertion.
+    expect(css, ".sk-btn--primary sheen selector").toContain(
+      normCss(".sk-btn--primary:hover:not(:disabled)::before"),
+    );
+    expect(css, "sk-sheen declaration").toContain(
+      normCss("animation: sk-sheen 900ms var(--ease-glide);"),
+    );
+    expect(/cobalt/i.test(css), "base.css must contain zero cobalt").toBe(false);
   });
 
   test("UI-02 Phase 1 base.css: #sk-to-top and #sk-scroll-progress verbatim", async ({
@@ -916,25 +1003,25 @@ test.describe("UI-02 Phase 1 — verbatim frontend_ex stylesheet", () => {
     }
   });
 
-  test("UI-02 Phase 1 computed: --bg-sand and --surface-glaze resolve on home", async ({
-    page,
-  }) => {
+  test("UX-01 computed: --bg, --surface and --night-ink resolve on home", async ({ page }) => {
     await page.goto("/");
     await expectPageShell(page);
     const tokens = (await page.evaluate(
       `(() => {
         const cs = getComputedStyle(document.documentElement);
         return {
-          "--bg-sand": cs.getPropertyValue("--bg-sand"),
-          "--surface-glaze": cs.getPropertyValue("--surface-glaze"),
+          "--bg": cs.getPropertyValue("--bg"),
+          "--surface": cs.getPropertyValue("--surface"),
+          "--night-ink": cs.getPropertyValue("--night-ink"),
         };
       })()`,
     )) as Record<string, string>;
-    // normToken (trim + lowercase + whitespace-insensitive) matches the
-    // existing UI-01 token pins for rgba() custom-property values.
-    expect(normToken(tokens["--bg-sand"] ?? ""), "--bg-sand computed").toBe(normToken("#f7f2e8"));
-    expect(normToken(tokens["--surface-glaze"] ?? ""), "--surface-glaze computed").toBe(
-      normToken("rgba(251, 248, 243, 0.94)"),
+    // UX-01: --bg/--surface replace the ex --bg-sand/--surface-glaze pins at
+    // the exact new palette values; --night-ink is an added exact assertion.
+    expect(normToken(tokens["--bg"] ?? ""), "--bg computed").toBe(normToken("#efe7da"));
+    expect(normToken(tokens["--surface"] ?? ""), "--surface computed").toBe(normToken("#fffdf8"));
+    expect(normToken(tokens["--night-ink"] ?? ""), "--night-ink computed").toBe(
+      normToken("#f5edde"),
     );
   });
 });

@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M10 and UI-01 complete; UI-02 exact `frontend_ex` 1:1 port — Phase 1 (CSS) complete, Phases 2–4 pending — then M11
+**Status:** Approved 2026-12-02; M0–M10 and UI-01 complete; UI-02 P2–P4 superseded (user, 2026-12-15) by UX-01..07 UI/UX rebuild on top of the uncommitted P2–P4 tree — then M11
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -690,15 +690,57 @@
 ## UI-02 — Exact 1:1 port of `frontend_ex/souk_palais_zellige_marketplace.html` (user master prompt, 2026-12-15)
 
 Phased port (user instruction: Phases 1→4 one at a time, no one-shot rewrite; system guardrails in the user prompt apply: verbatim `.sk-*` classes/tokens/keyframes/SVG URIs, exact file targets, backend handlers + CSRF form contracts preserved). Manager-noted conflicts to resolve at their phase: Phase 2's `style={{ "--card-accent": … }}` stat-card accent collides with the strict CSP (`style-src 'self'`, no inline styles — PLAN §10.8) — planned deviation is a CSP-safe `data-accent` attribute mapped in CSS to `--card-accent`, same visuals; Phase 2 demo-banner persona/time controls must be admin-gated in markup by role (backend authz unchanged, PLAN D-21).
+**Workflow override (user, 2026-12-15):** keep strict `style-src 'self'` CSP (no relaxation; `data-accent="cobalt|gold|emerald|primary"` → `--card-accent` in `base.css`); UI-only work — NO test-suite runs during Phases 2–4 (fast `typecheck`/`lint` only), no per-phase commits (working tree accumulates); the full gate (`CI=1 make check` + coverage, tester locator updates to `.sk-*` hooks as needed) runs once at the end of UI-02 after user confirmation, before M11. This overrides AGENTS.md §3 per-phase gate for UI-02 only, following the M9 user-override precedent; nothing is committed until that final gate is green.
 
 - [x] **UI-02-P1 — Design tokens & base stylesheet (CSS only, no TSX/JS)**
   Owner: Frontend (tests: Tester) · Depends: UI-01
   Acceptance: `public/css/tokens.css` carries the ex `:root` verbatim (all color/spacing/radius/easing/motion/shadow tokens + `--grain`/`--zellige-*` SVG URIs + `--demo-banner-h`) alongside `@font-face` for Cinzel 400/600/700, Cormorant Garamond italic 600, Inter 400/500/600/700 pointing at the genuine self-hosted files; `public/css/base.css` gains the ex stylesheet verbatim — all 17 `sk-*` keyframes and every `.sk-*`/`#sk-*` rule (layout/shell, night/editorial, components, pseudo-elements, media queries incl. the ex `prefers-reduced-motion` block) — appended without altering existing rules, so current pages are visually unchanged in Phase 1.
   Test gate: Tester pins (CSS served at `/assets`) the ex-only token names/values, all 17 keyframe names, `.sk-stat-card` horizontal reveal `translate3d(-24px, 0, 0)`, `.sk-frieze` 28px + drift, listing-image `scale3d(1.06, 1.06, 1)`, `dialog.sk-dialog`, reduced-motion block; existing ui-fidelity suite stays green; `CI=1 make check` green.
   Evidence: Tester appended 12 UI-02 tests (24 executions RED first — tokens: `--bg-sand`/`--surface-white`/`--demo-banner-h` missing; base.css: zero `.sk-*` rules, 3 keyframes absent) with whitespace/case-normalized verbatim ex fragments. Frontend (scripted extraction from ex `<style>` lines 11–1244, CSS files only): tokens.css +93 lines (all 67 ex custom properties verbatim in a second `:root`; legacy aliases kept; audit found ex `--border-strong: #CBBBA0` vs legacy `#cbbaa0` — manager decision ex wins: legacy declarations removed, tester flipped the UI-01 pin equal-strength, computed value now `#cbbba0`); base.css +1359 lines appended verbatim (174 `.sk-*` style rules + 17 `@keyframes sk-*` + 6 `@media` blocks; 19 generic ex selectors excluded and listed — `body`/`h1…`/`*`/scrollbar/etc. — because they would override current pages; the ex reduced-motion media block copied whole). 14 pre-existing keyframes byte-identical to ex (duplicate definitions inert); the 3 UI-01-deleted keyframes restored for Phases 2–3 hooks. Lint exit 0 with 1 accepted warning (`noImportantStyles` on the verbatim ex reduced-motion `!important` rule — suppressing it would break the verbatim pin). `CI=1 make check` green (**558 Playwright** = 534 + 24; format/lint/typecheck/Vitest green). Manager reviewed ownership (only `public/css/*` + tester spec + this board). Tester + Manager signed UI-02-P1 on 2026-12-15. Phase 2 notes carried: CSP-safe `data-accent` (not inline `style={{}}`) for stat-card accents; demo-banner time/persona controls admin/role-gated in markup; header wallet pill + nav counts need Layout data threading decisions.
-- [ ] **UI-02-P2 — Shell & shared components (`layout.tsx`, `components.tsx`)** — pending Phase 1 gate.
-- [ ] **UI-02-P3 — Page views port (`src/views/*.tsx`)** — pending Phase 2 gate.
-- [ ] **UI-02-P4 — Client motion & chrome engine (`public/js/*.js`)** — pending Phase 3 gate.
+- [~] **UI-02-P2 — Shell & shared components (`layout.tsx`, `components.tsx`)** — SUPERSEDED by UX-01..07 (user, 2026-12-15): exact-port remainder cancelled; the uncommitted P2–P4 tree is the UX starting point. Historical decision notes follow. Manager decisions: CSP-safe `data-accent` for stat cards (never inline `style={{}}`); dual legacy+`sk-*` classes during transition (sk section appended last in `base.css` wins ties); main `id="main-content"` (skip-link target, `tabindex={-1}`); demo banner keeps badge+clock+persona switcher (one-click forms reusing `DEMO_ACCOUNTS` + `/demo/login/:key` contract) and admin-only link to `/admin/demo` for time/reset controls instead of inline `+24h/+7j` forms on every page (single D-21 controls page, no per-page idempotency plumbing); header wallet pill + nav count badges as optional `Layout` props populated where handlers already fetch the data (wallet page at minimum), threaded fully in Phase 3; `#sk-modal` static dialog shell added now, wired in Phase 4; `#to-top` id migration deferred to Phase 4 with `chrome.js`.
+- [~] **UI-02-P3 — Page views port (`src/views/*.tsx`)** — in progress under the workflow override. Manager decisions: dual legacy+`sk-*` classes continue (no text/form-contract changes); Tailwind grid/utility classes from the prompt translate to existing layout CSS + sk classes (no Tailwind in this stack); structural ports are home (vault simulator with SSR first panel + 4 step panels for Phase 4 tabs, pullquote, artisan CTA), browse (count badge, quick-category bar, sticky filter card), and listing detail (price block with `#calc-fee`/`#calc-total`); all other pages get eyebrow headers (ex copy where ex has one), `data-accent` stat cards, `sk-table`/`sk-sticky-col` where ex has them, order status `OrderTimeline` above the existing event history; `.zellige-corner-bg` rule (excluded in P1 as generic) copied into the legacy CSS area for the CTA card.
+- [~] **UI-02-P4 — Client motion & chrome engine (`public/js/*.js`)** — in progress under the workflow override. Manager decisions: sticky-offset handled by a `.chrome-sticky` wrapper (banner+header) instead of CSSOM `--demo-banner-h` sync (flush at any banner height, CSP-safe, works without JS; visual result identical to the prompt's ResizeObserver mechanism); fee calculator keeps PLAN flat fees (offer 2 AM, BuyNow 1 AM, wallet conversion 1 AM) — ex's 5% prototype math is NOT ported; `#sk-to-top` id migration + CTA secondary href `/kyc` fix land here; reveal migrates to `data-sk-reveal`/`sk-reveal--in` per prompt with legacy `data-reveal` kept only for elements not yet carrying the sk hook.
+
+---
+
+## UX-01..07 — UI/UX rebuild (user-approved plan, 2026-12-15; replaces UI-02 remainder)
+
+Decisions: AM-only in chrome/prices (MAD only inside wallet conversion); new `/compte` account page (PLAN §11.3 amendment by Manager); **new palette** replacing PLAN §11.2 + M8 cobalt (burnt clay `#9C3B22` primary/focus, sandstone `#EFE7DA`, warm white `#FFFDF8`, ink `#221D18`, olive `#55663C`, brass `#C99A3C` sparingly, night `#1C1A17` hero/vault/footer only, danger `#B3372E`; cobalt/turquoise deleted); simulator restored to reference inspector, parallax + dual reveal killed; one component system (`sk-*` canonical, legacy deleted); tester-first per phase, `make check` per phase (UI-02 no-test override cancelled).
+
+- [x] **UX-01 — Foundations: new palette, one component system, unified focus**
+  Owner: Frontend (tests: Tester) · Depends: UI-02-P1 + uncommitted P2–P4 tree
+  Acceptance: `tokens.css` de-duplicated with the new palette; `--focus` = 2px primary; zero cobalt tokens/rules/glows; all raw `button` classes migrated to `Button`/`LinkButton`; legacy `.button*` CSS deleted; `SelectField`/`TextareaField`/`FileField` components added and used where fields are raw; one focus treatment (primary-dark border + 2px primary outline, no glow/lift) on every field incl. raw inputs.
+  Test gate: Tester pins palette values, focus computed colour = primary on auth/seller/browse fields, zero `--cobalt` in served CSS, no `.button ` legacy class in rendered pages, field-component rendering; axe/no-console green; `make check` green.
+  Evidence: Tester wrote 12 RED tests (`tests/e2e/ux-foundations.spec.ts`) + equal-strength ui-fidelity palette/focus pin replacements (21 RED first). Frontend: tokens.css merged to one `:root` with the new palette, cobalt/turquoise/glow + zellige blue hexes deleted, legacy `.button*` CSS deleted, all views migrated to `sk-btn`, `SelectField`/`TextareaField` added and adopted (browse/KYC/seller/disputes/admin), unified primary focus (no glow/lift), skip-link first in DOM, transform-only reveal keyframes, hero `sk-night`. Gate-fix round: hero parallax deleted outright (UX-04 slice pulled forward; tester replaced the follow-pointer pin with a no-drift pin, reduced-motion pin green both projects) and tester F1 table-wrap regex fixed equal-strength (exact class-token + `tabindex="0"`). Tester PASS split-equivalent (Vitest 1791, E2E 582/582, coverage exit 0: services branches 95.34%); Manager single-invocation `CI=1 make check` green exit 0 (582 passed). Tester + Manager signed UX-01 on 2026-12-15. Carried: inert `data-parallax` attributes + `will-change` on hero arches (removed with pin migration at UX-04); legacy non-button CSS (dual classes, `.eyebrow/.night`) remains until UX-04/05 sweeps.
+
+- [ ] **UX-02 — Header/chrome rewrite**
+  Owner: Frontend · Depends: UX-01
+  Acceptance: Anon `Connexion`+`Créer un compte` always visible outside Menu; auth avatar/name → `/compte`; quiet logout; no `Vérification d'identité` header link; AM-only wallet pill on every authenticated page via shared shell helper; no count-up-from-zero; SSR `aria-current`; single sticky wrapper; sane 390px header.
+  Test gate: E2E header matrix anon/auth/admin at 390/768/1440; pill present on browse/detail/offers/orders; no horizontal overflow.
+
+- [ ] **UX-03 — Auth flows + `/compte`**
+  Owner: Frontend · Depends: UX-02
+  Acceptance: Login honours validated `?next=` (same-site allowlist), approved users not forced to `/kyc`, admin → `/admin`; register-success sequences email verification first with resend button; `/compte` (profil/sécurité/identité/raccourcis) using existing `/me` APIs; `/kyc` status-aware end states with onward CTAs; one consent line at register + one at KYC submit; repeated fictive-money disclaimers removed (demo banner kept); one shared `KycNotice`.
+  Test gate: E2E redirect matrix incl. open-redirect rejection, compte authz, password change, resend verification, approved-state header has no `/kyc` link.
+
+- [ ] **UX-04 — Homepage + simulator + motion**
+  Owner: Frontend · Depends: UX-01 (parallel-safe with UX-02/03 files permitting)
+  Acceptance: Categories 2@390/4@768/4@1440; `Voir toutes les annonces` is a button; featured/recent deduped; vault-vs-journey duplication removed; simulator = reference inspector (tinted amounts clay/brass/olive, step cards, keyboard tabs, ≥44px, stacks at 390, no-JS shows all steps); hero parallax removed; single reveal system ≤8px.
+  Test gate: E2E simulator keyboard/no-JS/reduced-motion, category tile sizes at 3 widths, screenshot review.
+
+- [ ] **UX-05 — Forms & money-label sweep**
+  Owner: Frontend · Depends: UX-01
+  Acceptance: All forms on shared field components; browse price labels AM; integer AM formatting; detail uses `PriceBlock` + single gallery; order detail timeline only (history removed); star rating input for reviews.
+  Test gate: E2E forms no-JS + validation; browse filter AM semantics; axe on touched pages.
+
+- [ ] **UX-06 — Navigation dedupe**
+  Owner: Frontend · Depends: UX-03
+  Acceptance: `/offres` + `/commandes` cross-link Acheter/Vendre; `/vendre/annonces` canonicalizes to `/vendre`; contextual back-links on error pages.
+  Test gate: E2E navigation + redirect tests.
+
+- [ ] **UX-07 — Final gate**
+  Owner: Tester + Manager · Depends: UX-01 through UX-06
+  Acceptance: axe/keyboard/no-JS/reduced-motion at 390/768/1440 across key pages; screenshot review (header, simulator, auth, `/compte`); PLAN §11.2/§11.3 + docs synced; `CI=1 make check` + coverage green; ponytail-review pass.
 
 ---
 
@@ -826,5 +868,6 @@ Phased port (user instruction: Phases 1→4 one at a time, no one-shot rewrite; 
 | M9 Buyer/seller UI | Done | Tester + Manager, 2026-12-14 |
 | M10 Admin UI | Done | Tester + Manager, 2026-12-14 |
 | UI-01 frontend_ex fidelity + UX | Done | Tester + Manager, 2026-12-15 |
+| UX UI/UX rebuild (UX-01..07) | In progress (UX-01 done) | Tester + Manager UX-01, 2026-12-15 |
 | M11 Security | Not started | — |
 | M12 Deployment | Not started | — |
