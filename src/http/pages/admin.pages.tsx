@@ -167,6 +167,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             user={user}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           403,
         );
@@ -188,6 +189,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           user={user}
           demoMode={config.demoMode}
           demoNow={clock.now()}
+          csrfToken={formToken(c)}
         />,
         403,
       );
@@ -203,6 +205,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       status as ContentfulStatusCode,
     );
@@ -353,6 +356,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           demoNow={clock.now()}
           rows={kyc.list(user.id, filter ?? undefined)}
           filter={filter}
+          csrfToken={formToken(c)}
         />,
       );
     }),
@@ -382,6 +386,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             user={user}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -406,6 +411,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             user={user}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -432,6 +438,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             user={user}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -451,6 +458,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         recentOrders={orders.listAdmin(adminViewer, { page: 1, limit: 5 }).data}
         pendingKyc={kyc.list(user.id, "PENDING").slice(0, 5)}
         openDisputes={disputes.list(adminViewer, { status: "open", page: 1, limit: 5 }).data}
+        csrfToken={formToken(c)}
       />,
     );
   });
@@ -496,6 +504,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         filters={{ q, status, kycStatus }}
         previousHref={links.previousHref}
         nextHref={links.nextHref}
+        csrfToken={formToken(c)}
       />,
     );
   });
@@ -725,6 +734,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           demoMode={config.demoMode}
           demoNow={clock.now()}
           order={order}
+          csrfToken={formToken(c)}
         />,
       );
     } catch (error) {
@@ -750,6 +760,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         rows={result.data}
+        csrfToken={formToken(c)}
       />,
     );
   });
@@ -793,6 +804,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         nextHref={links.nextHref}
         accountsPreviousHref={accountsLinks.previousHref}
         accountsNextHref={accountsLinks.nextHref}
+        csrfToken={formToken(c)}
       />,
     );
   });
@@ -807,6 +819,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           demoMode={config.demoMode}
           demoNow={clock.now()}
           detail={detail}
+          csrfToken={formToken(c)}
         />,
       );
     } catch (error) {
@@ -836,6 +849,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         rows={result.data}
         previousHref={links.previousHref}
         nextHref={links.nextHref}
+        csrfToken={formToken(c)}
       />,
     );
   });
@@ -871,6 +885,7 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         filters={{ actor, action, entityType, entityId }}
         previousHref={links.previousHref}
         nextHref={links.nextHref}
+        csrfToken={formToken(c)}
       />,
     );
   });

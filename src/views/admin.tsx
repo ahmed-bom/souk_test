@@ -29,6 +29,7 @@ type AdminPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
 function Pagination({
@@ -121,11 +122,18 @@ export function AdminKycQueuePage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   rows,
   filter,
 }: AdminKycQueuePageProps) {
   return (
-    <Layout title="Vérifications d'identité" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Vérifications d'identité"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Vérifications d'identité</h1>
       <p class="lede">Examinez les pièces envoyées et approuvez ou refusez chaque dossier.</p>
       <nav class="filter-links" aria-label="Filtrer les vérifications">
@@ -205,7 +213,13 @@ export function AdminKycDetailPage({
   detail,
 }: AdminKycDetailPageProps) {
   return (
-    <Layout title="Dossier de vérification" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Dossier de vérification"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <p>
         <a href="/admin/kyc">← Retour aux vérifications</a>
       </p>
@@ -273,6 +287,7 @@ export function AdminDashboardPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   stats,
   recentOrders,
   pendingKyc,
@@ -302,7 +317,13 @@ export function AdminDashboardPage({
     ...(demoMode ? [{ label: "Démonstration", href: "/admin/demo" }] : []),
   ];
   return (
-    <Layout title="Administration" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Administration"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Administration</h1>
       <p class="lede">Vue d'ensemble de la plateforme et accès rapide aux sections.</p>
       <div class="wallet-stats">
@@ -405,13 +426,20 @@ export function AdminUsersPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   rows,
   filters,
   previousHref,
   nextHref,
 }: AdminUsersPageProps) {
   return (
-    <Layout title="Utilisateurs" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Utilisateurs"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Utilisateurs</h1>
       <p class="lede">Recherchez un compte, filtrez par statut et par KYC.</p>
       <form method="get" action="/admin/utilisateurs" class="filter-panel">
@@ -526,7 +554,13 @@ export function AdminUserDetailPage({
 }: AdminUserDetailPageProps) {
   const target = detail.user;
   return (
-    <Layout title="Détail utilisateur" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Détail utilisateur"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <p>
         <a href="/admin/utilisateurs">← Retour aux utilisateurs</a>
       </p>
@@ -680,7 +714,13 @@ export function AdminCategoriesPage({
   errorMessage,
 }: AdminCategoriesPageProps) {
   return (
-    <Layout title="Catégories" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Catégories"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Catégories</h1>
       <p class="lede">Créez, renommez ou supprimez les catégories des annonces.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -785,7 +825,13 @@ export function AdminListingsPage({
   errorMessage,
 }: AdminListingsPageProps) {
   return (
-    <Layout title="Annonces" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Annonces"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Annonces</h1>
       <p class="lede">Toutes les annonces, tous statuts confondus.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -899,7 +945,13 @@ export function AdminOrdersPage({
   errorMessage,
 }: AdminOrdersPageProps) {
   return (
-    <Layout title="Commandes" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Commandes"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Commandes</h1>
       <p class="lede">Toutes les commandes de la plateforme.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -1030,10 +1082,17 @@ export function AdminOrderDetailPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   order,
 }: AdminOrderDetailPageProps) {
   return (
-    <Layout title="Commande" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Commande"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <p>
         <a href="/admin/commandes">← Retour aux commandes</a>
       </p>
@@ -1121,9 +1180,15 @@ export type AdminDisputesPageProps = AdminPageProps & {
   rows: DisputeDto[];
 };
 
-export function AdminDisputesPage({ user, demoMode, demoNow, rows }: AdminDisputesPageProps) {
+export function AdminDisputesPage({
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  rows,
+}: AdminDisputesPageProps) {
   return (
-    <Layout title="Litiges" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title="Litiges" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>Litiges</h1>
       <p class="lede">Tous les litiges ouverts, en cours de résolution ou résolus.</p>
       <div class="table-wrap" tabindex={0}>
@@ -1200,6 +1265,7 @@ export function AdminLedgerPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   accounts,
   transactions,
   selectedType,
@@ -1209,7 +1275,13 @@ export function AdminLedgerPage({
   accountsNextHref,
 }: AdminLedgerPageProps) {
   return (
-    <Layout title="Registre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Registre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Registre</h1>
       <p class="lede">Comptes du registre et transactions équilibrées de la plateforme.</p>
       <section aria-labelledby="admin-ledger-accounts-title">
@@ -1328,11 +1400,18 @@ export function AdminLedgerDetailPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   detail,
 }: AdminLedgerDetailPageProps) {
   const balanced = detail.entries.reduce((sum, entry) => sum + entry.amount, 0) === 0;
   return (
-    <Layout title="Transaction du registre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Transaction du registre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <p>
         <a href="/admin/registre">← Retour au registre</a>
       </p>
@@ -1390,12 +1469,13 @@ export function AdminEmailsPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   rows,
   previousHref,
   nextHref,
 }: AdminEmailsPageProps) {
   return (
-    <Layout title="E-mails" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title="E-mails" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>E-mails</h1>
       <p class="lede">Boîte d'envoi locale : les courriels simulés et leurs liens.</p>
       <div class="table-wrap" tabindex={0}>
@@ -1453,13 +1533,14 @@ export function AdminAuditPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   rows,
   filters,
   previousHref,
   nextHref,
 }: AdminAuditPageProps) {
   return (
-    <Layout title="Audit" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title="Audit" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>Audit</h1>
       <p class="lede">Journal des actions sensibles de la plateforme.</p>
       <form method="get" action="/admin/audit" class="filter-panel">

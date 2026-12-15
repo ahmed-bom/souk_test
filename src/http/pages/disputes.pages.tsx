@@ -104,6 +104,7 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       status,
     );

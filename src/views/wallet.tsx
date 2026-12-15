@@ -37,13 +37,21 @@ export function WalletLockedPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
 }: {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 }) {
   return (
-    <Layout title="Portefeuille" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Portefeuille"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Portefeuille</h1>
       <section class="card">
         <Alert kind="info">
@@ -71,7 +79,13 @@ export function WalletPage({
   errorMessage,
 }: WalletPageProps) {
   return (
-    <Layout title="Portefeuille" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Portefeuille"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Portefeuille</h1>
       <p class="lede">Suivez vos soldes de démonstration et convertissez vos MAD en AM.</p>
       {successMessage === null ? null : <Toast>{successMessage}</Toast>}
@@ -83,10 +97,22 @@ export function WalletPage({
       <section class="wallet-section" aria-labelledby="wallet-balances-title">
         <h2 id="wallet-balances-title">Soldes</h2>
         <div class="wallet-stats">
-          <StatCard label="MAD disponible" value={formatMad(fromMinor(summary.mad_available))} />
-          <StatCard label="AM disponible" value={formatAm(fromMinor(summary.am_available))} />
-          <StatCard label="AM retenu" value={formatAm(fromMinor(summary.am_held))} />
-          <StatCard label="AM en séquestre" value={formatAm(fromMinor(summary.am_escrow))} />
+          <StatCard
+            label="MAD disponible"
+            value={<span class="pop-balance">{formatMad(fromMinor(summary.mad_available))}</span>}
+          />
+          <StatCard
+            label="AM disponible"
+            value={<span class="pop-balance">{formatAm(fromMinor(summary.am_available))}</span>}
+          />
+          <StatCard
+            label="AM retenu"
+            value={<span class="pop-balance">{formatAm(fromMinor(summary.am_held))}</span>}
+          />
+          <StatCard
+            label="AM en séquestre"
+            value={<span class="pop-balance">{formatAm(fromMinor(summary.am_escrow))}</span>}
+          />
         </div>
       </section>
 

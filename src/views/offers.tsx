@@ -12,6 +12,7 @@ type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
 const OFFER_STATUS_LABELS: Record<OfferStatusLabel, string> = {
@@ -88,10 +89,11 @@ export function OfferKycNoticePage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   title,
 }: CommonPageProps & { title: string }) {
   return (
-    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>{title}</h1>
       <section class="card">
         <Alert kind="info">
@@ -139,7 +141,13 @@ export function OfferFormPage({
   errorMessage,
 }: OfferFormPageProps) {
   return (
-    <Layout title="Faire une offre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Faire une offre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Faire une offre</h1>
       <p class="lede">
         Proposez votre prix pour « {listing.title} ». L'offre est valable 48 heures.
@@ -227,7 +235,13 @@ export function BuyNowPage({
   errorMessage,
 }: BuyNowPageProps) {
   return (
-    <Layout title="Acheter maintenant" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Acheter maintenant"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Acheter maintenant</h1>
       <p class="lede">Vérifiez le montant avant de confirmer l'achat de « {listing.title} ».</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -277,6 +291,7 @@ export function BuyerOffersPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   rows,
   selectedStatus,
   flashMessage,
@@ -288,7 +303,13 @@ export function BuyerOffersPage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Mes offres" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Mes offres"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Mes offres</h1>
       <p class="lede">Suivez vos offres et répondez aux contre-offres des vendeurs.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -344,7 +365,13 @@ export function SellerOffersPage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Offres reçues" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Offres reçues"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Offres reçues</h1>
       <p class="lede">Acceptez, refusez ou contre-proposez les offres reçues sur vos annonces.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -452,7 +479,13 @@ export function CounterOfferPage({
   errorMessage,
 }: CounterOfferPageProps) {
   return (
-    <Layout title="Contre-offre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Contre-offre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Contre-offre</h1>
       <p class="lede">Proposez un nouveau prix à l'acheteur pour « {offer.listing_title} ».</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -516,7 +549,13 @@ export function CounterResponsePage({
   errorMessage,
 }: CounterResponsePageProps) {
   return (
-    <Layout title="Répondre à la contre-offre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Répondre à la contre-offre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Répondre à la contre-offre</h1>
       <p class="lede">{offer.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -571,7 +610,13 @@ export function OfferDetailPage({
   errorMessage,
 }: OfferDetailPageProps) {
   return (
-    <Layout title="Détail de l'offre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Détail de l'offre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Détail de l'offre</h1>
       <p class="lede">{offer.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}

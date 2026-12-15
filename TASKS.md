@@ -1,6 +1,6 @@
 # Souk — Ordered Task Board
 
-**Status:** Approved 2026-12-02; M0–M9 complete, M10 next
+**Status:** Approved 2026-12-02; M0–M10 and UI-01 complete; M11 next
 
 **Rule:** The manager works top to bottom. A task starts only when every dependency is complete and the test gate of the previous milestone is green. A task is done only when its acceptance criteria and test gate pass.
 
@@ -671,6 +671,22 @@
 
 ---
 
+## UI fidelity — `frontend_ex` perfect-copy and UX pass (user-requested 2026-12-15)
+
+- [x] **UI-01 — Faithful `frontend_ex` reproduction: tokens, fonts, motion, notifications, and UX**
+  Owner: Frontend (tests: Tester) · Depends: M10-09
+  Problem (user report, manager-verified): the current UI reads as a cheap copy of `frontend_ex/souk_palais_zellige_marketplace.html` and the UX is poor. Verified gaps: drifted tokens (cobalt `#4a90e2` vs ex `#1B4980`, turquoise/emerald/gold-dark/ochre/border-strong all off-palette, bluish `--surface-tint` vs warm `#EFE7D8`); every self-hosted font weight is the *same file* (identical md5 across Cinzel 600/700, Cormorant 500/600, Inter 400/600/700 — synthetic weights); only 2 of the 17 ex keyframes ported; no scroll-reveal, count-up, button sheen/ripple, balance pop, back-to-top, or hero parallax; toast has no entrance animation, close button, or progress bar; confirm dialog lacks the ex modal-in animation/backdrop treatment; skip-link always visible; mobile nav permanently open (`<details open>`) with no active-page state; no header logout (page logout was an open M8 follow-up).
+  Acceptance (all within PLAN §11 constraints — SSR, no inline script/style, no external font requests, French copy, forms work without JS, `prefers-reduced-motion` disables motion):
+  - Exact ex tokens in `public/css/tokens.css`, mapped onto the existing variable names so every page inherits: bg-sand `#F7F2E8`, surface-tint `#EFE7D8`, surface-glaze `rgba(251,248,243,0.94)`, ink `#18181B`, muted `#57534E`, border `#E4DAC8`, border-strong `#CBBBA0`, primary `#C25B3A`, primary-dark `#9E4427`, primary-tint `#FCECE6`, cobalt `#1B4980`, cobalt-dark `#13355E`, cobalt-tint `#E8F0FA`, turquoise `#2D7D87`, turquoise-tint `#E5F4F5`, emerald `#2E6B4E`, emerald-dark `#21503A`, emerald-tint `#E7F4ED`, gold `#D9A441`, gold-strong `#E8BA62`, gold-dark `#9C6E19`, gold-hairline `rgba(226,168,62,0.36)`, ochre `#B8863B`, danger `#B43B36`, danger-dark `#8E2925`, night `#171614`/`#1F1C18`, night-ink `#F7EFE2`, focus cobalt 2px/2px-offset, easing (`glide`/`settle`/`spring`) and motion-duration tokens, overlay/lift/glow shadows, grain + zellige vars.
+  - Genuine distinct self-hosted OFL woff2 files: Cinzel 400/600/700, Cormorant Garamond 600 normal + 600 italic, Inter 400/500/600/700 (distinct hashes/sizes per weight; no external requests).
+  - The ex motion system, values ported verbatim: fade-up, reveal, pop-balance, pulse-gold, toast-in, modal-in, sheen, ripple, float, frieze-drift (::before translate), pop-in, slide-in-right, step-pulse, spin/spin-slow, count-bar, glow-pulse; stagger delays; hero entrance + 3-arch parallax (pointer, fine pointers only); scroll-reveal via IntersectionObserver; count-up stats; listing-card hover lift + sheen + image zoom; button sheen on hover + pointer ripple; all inert under `prefers-reduced-motion`.
+  - Professional micro-details: toast stack (night, gold left border, toast-in, close button « Fermer la notification », count-bar, pause on hover/focus, auto-dismiss); confirm dialog (ex border/radius/shadow, modal-in 420ms spring, blurred dark backdrop, close ×, focus returns to trigger); back-to-top button (« Retour en haut de page », appears on scroll); pending-submit spinner + double-submit guard on JS-enhanced forms; gold `::selection`.
+  - UX fixes: skip-link hidden until `:focus-visible`; mobile nav closed by default with a 44px toggle panel (Esc/outside-click close), `aria-current="page"` active styling set progressively; glazed sticky header (surface-glaze + blur) with scrolled shadow; account identity + working page logout (POST form with CSRF, signed-in users only); admin header link points to `/admin`; headings in Cinzel, hero shimmer accent word, hero stats hairline with count-up, category arches, staggered featured/recent grids.
+  Test gate: Tester writes failing E2E first (computed tokens, distinct font files + `document.fonts`, zero external font requests, hero/reveal/count-up/toast/modal/back-to-top/ripple behaviors, reduced-motion inertness, mobile-nav + aria-current + logout flows, no-JS regression suites, axe, no console errors, no overflow at 390/768/1440); then `make check` green incl. coverage thresholds unchanged.
+  Evidence: Tester wrote `tests/e2e/ui-fidelity.spec.ts` (23 tests, 36/46 RED first) pinning exact ex tokens, distinct font hashes, zero external font requests, hero parallax, reveal/card-lift, count-up, ripple, back-to-top, toast (night/gold/count-bar/close/hover-pause), modal (sk-modal-in/backdrop/focus-return), skip-link, mobile nav, aria-current, header logout + CSRF, admin link, reduced-motion, no-JS, overflow/axe/console. Frontend ported: exact tokens mapped onto existing var names; genuine OFL woff2 per weight (Cinzel 400/600/700, Inter 400/500/600/700, Cormorant 600 + italic — previously every weight in a family was the identical file); 14 ex keyframes wired to real hooks (3 ex keyframes whose targets don't exist in Souk markup — pulse-ring on a header wallet pill, step-pulse on step cards, glow-pulse on a DÉMO badge — deleted as unused per AGENTS §8); hero 3-arch parallax, scroll-reveal + stagger, count-up stats, button sheen + pointer ripple, glazed sticky header with `aria-current`, closed-by-default mobile nav (Esc/outside close), toast stack choreography, ex confirm dialog, back-to-top, pending-submit spinner; page logout `POST /deconnexion` (CSRF-protected, in `auth.pages.tsx`) with avatar/name in the header and the admin link fixed to `/admin`. Tester fixes (equal-strength): Blink snaps 1.5px borders to 1px computed, so the modal assertion accepts {1px, 1.5px} with all other pins unchanged; `verifyEmail` scoped to `<main>` (mobile nav closed is contractual; strictly stronger) + shared `openHeaderMenuIfNeeded` helper for the one notifications header-nav assertion. Manager: ownership verified (production `public/`+`src/views`+`src/http/pages` only; tests tester-only; CREDITS font lines corrected by manager as a tiny docs fix), `ponytail-review` over the diff — Ship (nice-to-haves: no-JS desktop nav links are mouse-visible but a11y-pruned until JS opens the details at ≥769px; reveal preloads with a 1200px rootMargin so near-fold cards animate just before entering view). `CI=1 make check` green (534 Playwright — 488 existing + 46 fidelity; format/lint/typecheck/Vitest green); `npm run coverage` exits 0 (global 96.76/94.45/99.58/96.84; services 97.28/95.34 — thresholds unchanged). Tester + Manager signed UI-01 on 2026-12-15. One transient notifications-overflow failure was observed once under 4-worker load and passed isolated + full serial gate; recorded, not hidden.
+
+---
+
 ## M11 — Security hardening and full coverage
 
 - [ ] **M11-01 — Threat model review**
@@ -794,5 +810,6 @@
 | M8 Public UI | Done | Manager, 2026-12-13 |
 | M9 Buyer/seller UI | Done | Tester + Manager, 2026-12-14 |
 | M10 Admin UI | Done | Tester + Manager, 2026-12-14 |
+| UI-01 frontend_ex fidelity + UX | Done | Tester + Manager, 2026-12-15 |
 | M11 Security | Not started | — |
 | M12 Deployment | Not started | — |

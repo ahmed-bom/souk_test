@@ -141,6 +141,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         title={title}
+        csrfToken={formToken(c)}
       />,
     );
   }
@@ -185,6 +186,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       status,
     );
@@ -285,6 +287,7 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         selectedStatus={options.selectedStatus}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
+        csrfToken={formToken(c)}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);

@@ -189,6 +189,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
         listings={result}
         previousHref={page > 1 ? browseHref(filters, page - 1) : null}
         nextHref={page < totalPages ? browseHref(filters, page + 1) : null}
+        csrfToken={formToken(c)}
       />,
     );
   });
@@ -203,6 +204,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
           demoNow={clock.now()}
           listing={listing}
           flashMessage={detailFlashMessage(c.req.query("statut"))}
+          csrfToken={formToken(c)}
         />,
       );
     } catch (error) {
@@ -214,6 +216,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
             user={c.get("user")}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           404,
         );
@@ -236,6 +239,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
           profile={profile}
           previousHref={page > 1 ? `/vendeurs/${sellerId}?page=${page - 1}` : null}
           nextHref={page < totalPages ? `/vendeurs/${sellerId}?page=${page + 1}` : null}
+          csrfToken={formToken(c)}
         />,
       );
     } catch (error) {
@@ -247,6 +251,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
             user={c.get("user")}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           404,
         );

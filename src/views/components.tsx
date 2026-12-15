@@ -15,7 +15,10 @@ export function Alert({ kind, children }: { kind: AlertKind; children: Child }) 
 export function Toast({ children }: { children: Child }) {
   return (
     <div class="toast" role="status">
-      {children}
+      <span class="toast-text">{children}</span>
+      <button type="button" class="toast-close" aria-label="Fermer la notification">
+        <span aria-hidden="true">×</span>
+      </button>
     </div>
   );
 }

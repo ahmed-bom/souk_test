@@ -58,7 +58,12 @@ export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
 
   const renderLocked = (c: Context, user: AuthUser, status: ContentfulStatusCode) => {
     return c.html(
-      <WalletLockedPage user={user} demoMode={config.demoMode} demoNow={clock.now()} />,
+      <WalletLockedPage
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+        csrfToken={formToken(c)}
+      />,
       status,
     );
   };

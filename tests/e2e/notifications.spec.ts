@@ -5,6 +5,7 @@ import {
   expectNoPageProblems,
   expectPageShell,
   login,
+  openHeaderMenuIfNeeded,
   registerAndVerify,
   submitKyc,
   uniqueEmail,
@@ -124,6 +125,9 @@ test("header nav shows Notifications only when authenticated", async ({ page }) 
   await expect(page.getByRole("link", { name: "Notifications", exact: true })).toHaveCount(0);
 
   await login(page, E2E_DEMO_KARIM_EMAIL, E2E_DEMO_KARIM_PASSWORD);
+  // Mobile starts with the header nav closed (UI-01); open it via the real
+  // "Menu" toggle so the visibility assertion below keeps its full strength.
+  await openHeaderMenuIfNeeded(page);
   const navLink = page.getByRole("link", { name: "Notifications", exact: true });
   await expect(navLink).toBeVisible();
   expect(await navLink.getAttribute("href")).toBe("/notifications");

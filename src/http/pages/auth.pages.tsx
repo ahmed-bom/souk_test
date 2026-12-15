@@ -18,7 +18,7 @@ import {
   VerificationResultPage,
 } from "../../views/auth.js";
 import { ErrorPage } from "../../views/layout.js";
-import { setCsrfCookie, setSessionCookie } from "../api/helpers.js";
+import { clearSessionCookie, setCsrfCookie, setSessionCookie } from "../api/helpers.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import { SESSION_COOKIE } from "../middleware/session.js";
 import { formToken, formValue, readForm } from "./shared.js";
@@ -85,6 +85,15 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
     },
   );
 
+  app.post("/deconnexion", (c) => {
+    const token = getCookie(c, SESSION_COOKIE);
+    if (token !== undefined) {
+      auth.logout(token);
+    }
+    clearSessionCookie(c, config);
+    return c.redirect("/connexion", 303);
+  });
+
   app.get("/inscription", (c) => {
     return c.html(
       <RegisterPage
@@ -147,6 +156,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             demoNow={clock.now()}
             email={session.user.email}
             tokenLink={config.demoMode ? (verification?.tokenLink ?? null) : null}
+            csrfToken={formToken(c)}
           />,
         );
       } catch (error) {
@@ -197,6 +207,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             demoNow={clock.now()}
             success
             message=""
+            csrfToken={formToken(c)}
           />,
         );
       } catch (error) {
@@ -210,6 +221,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             demoNow={clock.now()}
             success={false}
             message={error.message}
+            csrfToken={formToken(c)}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -239,6 +251,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           user={c.get("user")}
           demoMode={config.demoMode}
           demoNow={clock.now()}
+          csrfToken={formToken(c)}
         />,
       );
     },
@@ -271,6 +284,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             user={c.get("user")}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
         );
       } catch (error) {
@@ -284,6 +298,7 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             user={c.get("user")}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           ERROR_HTTP_STATUS[error.code],
         );

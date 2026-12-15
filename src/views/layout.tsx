@@ -1,5 +1,6 @@
 import type { Child, FC } from "hono/jsx";
 import type { AuthUser } from "../services/auth.service.js";
+import { Avatar } from "./components.js";
 import { formatDateTime } from "./format.js";
 
 type LayoutProps = {
@@ -7,10 +8,18 @@ type LayoutProps = {
   user: AuthUser | null;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
   children: Child;
 };
 
-export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, children }) => (
+export const Layout: FC<LayoutProps> = ({
+  title,
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  children,
+}) => (
   <html lang="fr">
     <head>
       <meta charset="utf-8" />
@@ -63,9 +72,22 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
               </button>
             </form>
           </search>
-          {user === null ? null : <span class="nav-user">{user.name}</span>}
+          {user === null ? null : csrfToken !== undefined ? (
+            <span class="nav-user-account">
+              <Avatar name={user.name} />
+              <span class="nav-user-name">{user.name}</span>
+              <form method="post" action="/deconnexion">
+                <input type="hidden" name="csrf_token" value={csrfToken} />
+                <button class="button button-secondary button-compact" type="submit">
+                  Déconnexion
+                </button>
+              </form>
+            </span>
+          ) : (
+            <span class="nav-user">{user.name}</span>
+          )}
           <nav aria-label="Navigation principale">
-            <details class="nav-details" open>
+            <details class="nav-details">
               <summary class="nav-toggle">Menu</summary>
               <ul class="nav-list">
                 <li>
@@ -102,7 +124,7 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
                     </li>
                     {user.role === "ADMIN" ? (
                       <li>
-                        <a href="/admin/kyc">Administration</a>
+                        <a href="/admin">Administration</a>
                       </li>
                     ) : null}
                   </>
@@ -161,6 +183,18 @@ export const Layout: FC<LayoutProps> = ({ title, user, demoMode, demoNow, childr
           </nav>
         </div>
       </footer>
+      <button id="to-top" class="to-top" type="button" aria-label="Retour en haut de page">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            d="M12 19V5M5 12l7-7 7 7"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
       <script type="module" src="/assets/js/app.js"></script>
     </body>
   </html>
@@ -172,10 +206,18 @@ type ErrorPageProps = {
   user: AuthUser | null;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
-export const ErrorPage: FC<ErrorPageProps> = ({ title, message, user, demoMode, demoNow }) => (
-  <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow}>
+export const ErrorPage: FC<ErrorPageProps> = ({
+  title,
+  message,
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+}) => (
+  <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
     <section class="auth-panel">
       <h1>{title}</h1>
       <div class="alert alert-error" role="alert">

@@ -84,6 +84,7 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       status,
     );
@@ -128,6 +129,7 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
         demoNow={clock.now()}
         role={role}
         rows={rows}
+        csrfToken={formToken(c)}
       />,
     );
   }

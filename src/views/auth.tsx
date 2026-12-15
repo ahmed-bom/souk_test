@@ -7,6 +7,7 @@ type AuthPageProps = {
   user: AuthUser | null;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
 export type LoginPageProps = AuthPageProps & {
@@ -17,7 +18,13 @@ export type LoginPageProps = AuthPageProps & {
 
 export function LoginPage({ user, demoMode, demoNow, csrfToken, email, error }: LoginPageProps) {
   return (
-    <Layout title="Connexion" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Connexion"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Connexion</h1>
         <p class="lede">Retrouvez votre compte pour suivre vos annonces et vos commandes.</p>
@@ -75,7 +82,13 @@ export function RegisterPage({
   formError,
 }: RegisterPageProps) {
   return (
-    <Layout title="Créer un compte" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Créer un compte"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Créer un compte</h1>
         <p class="lede">Rejoignez Souk pour acheter et vendre en toute confiance.</p>
@@ -131,11 +144,18 @@ export function RegisterSuccessPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   email,
   tokenLink,
 }: RegisterSuccessPageProps) {
   return (
-    <Layout title="Compte créé" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Compte créé"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Compte créé</h1>
         <Alert kind="success">
@@ -173,6 +193,7 @@ export function VerificationPage({
       user={user}
       demoMode={demoMode}
       demoNow={demoNow}
+      csrfToken={csrfToken}
     >
       <section class="auth-panel">
         <h1>Vérifier mon adresse e-mail</h1>
@@ -199,6 +220,7 @@ export function VerificationResultPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   success,
   message,
 }: VerificationResultPageProps) {
@@ -208,6 +230,7 @@ export function VerificationResultPage({
       user={user}
       demoMode={demoMode}
       demoNow={demoNow}
+      csrfToken={csrfToken}
     >
       <section class="auth-panel">
         <h1>{success ? "Adresse e-mail vérifiée" : "Lien de vérification invalide"}</h1>
@@ -240,7 +263,13 @@ export function ForgotPasswordPage({
   csrfToken,
 }: ForgotPasswordPageProps) {
   return (
-    <Layout title="Mot de passe oublié" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Mot de passe oublié"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Mot de passe oublié</h1>
         <p class="lede">
@@ -264,9 +293,15 @@ export function ForgotPasswordPage({
   );
 }
 
-export function ForgotPasswordSentPage({ user, demoMode, demoNow }: AuthPageProps) {
+export function ForgotPasswordSentPage({ user, demoMode, demoNow, csrfToken }: AuthPageProps) {
   return (
-    <Layout title="Demande envoyée" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Demande envoyée"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Demande envoyée</h1>
         <Alert kind="success">
@@ -295,7 +330,13 @@ export function ResetPasswordPage({
   token,
 }: ResetPasswordPageProps) {
   return (
-    <Layout title="Réinitialiser le mot de passe" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Réinitialiser le mot de passe"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Réinitialiser le mot de passe</h1>
         <p class="lede">Choisissez un nouveau mot de passe pour votre compte.</p>
@@ -320,9 +361,15 @@ export function ResetPasswordPage({
   );
 }
 
-export function ResetPasswordSuccessPage({ user, demoMode, demoNow }: AuthPageProps) {
+export function ResetPasswordSuccessPage({ user, demoMode, demoNow, csrfToken }: AuthPageProps) {
   return (
-    <Layout title="Mot de passe réinitialisé" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Mot de passe réinitialisé"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="auth-panel">
         <h1>Mot de passe réinitialisé</h1>
         <Alert kind="success">

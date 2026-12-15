@@ -37,11 +37,12 @@ type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
-export function SellerKycNoticePage({ user, demoMode, demoNow }: CommonPageProps) {
+export function SellerKycNoticePage({ user, demoMode, demoNow, csrfToken }: CommonPageProps) {
   return (
-    <Layout title="Vendre" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title="Vendre" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>Vendre un objet</h1>
       <section class="card">
         <Alert kind="info">
@@ -80,7 +81,13 @@ export function SellerListingsPage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Mes annonces" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Mes annonces"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Mes annonces</h1>
       <p class="lede">Gérez vos annonces, suivez leurs offres et mettez-les en pause.</p>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -348,7 +355,13 @@ export function SellerCreatePage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Publier une annonce" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Publier une annonce"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Publier une annonce</h1>
       <p class="lede">Décrivez votre objet avec précision pour inspirer confiance aux acheteurs.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -410,7 +423,13 @@ export function SellerEditPage({
 }) {
   const editPath = `/vendre/annonces/${listing.id}/modifier`;
   return (
-    <Layout title="Modifier l'annonce" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Modifier l'annonce"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Modifier l'annonce</h1>
       <p class="lede">{listing.title}</p>
       {successMessage === null ? null : <Alert kind="success">{successMessage}</Alert>}
@@ -506,7 +525,13 @@ export function SellerRemovalPage({
   errorMessage: string | null;
 }) {
   return (
-    <Layout title="Retirer l'annonce" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Retirer l'annonce"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Retirer l'annonce</h1>
       <p class="lede">{listing.title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}

@@ -36,10 +36,6 @@ Souk uses free-license product photographs downloaded locally during M7-00. The 
 | `tapis-yoga.webp` | Sha89sha | CC0 1.0 | https://commons.wikimedia.org/w/index.php?curid=150031709 | Tapis de yoga |
 | `velo-ville.webp` | Alisa Anton | CC0 1.0 | https://stocksnap.io/photo/bicycle-bike-Y2KCFMGHD1 | Vélo de ville |
 
-## Fonts
-
-The UI uses the system font stack. No font files are bundled and no external font request is made.
-
 ## Icons
 
 Inline SVG icons are original to the project. No third-party icon set is bundled.
@@ -52,11 +48,11 @@ Inline SVG icons are original to the project. No third-party icon set is bundled
 
 Self-hosted latin subsets in `public/fonts/` (no external font requests), SIL Open Font License 1.1:
 
-- Cinzel 600/700 — display headings.
-- Cormorant Garamond italic 500/600 — accent text.
-- Inter 400/600/700 — body/UI text.
+- Cinzel 400/600/700 — display headings.
+- Cormorant Garamond 600 (normal + italic) — accent text.
+- Inter 400/500/600/700 — body/UI text.
 
-Downloaded from Google Fonts (latin subset, woff2) during M8-01.
+Downloaded from Google Fonts (latin subset, woff2) during M8-01; genuine per-weight files replaced the placeholder duplicates in UI-01 (2026-12-15).
 
 ## Software licenses
 

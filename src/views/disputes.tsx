@@ -10,6 +10,7 @@ type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
 const DISPUTE_REASON_LABELS: Record<string, string> = {
@@ -74,7 +75,13 @@ export function OpenDisputePage({
   errorMessage,
 }: OpenDisputePageProps) {
   return (
-    <Layout title="Ouvrir un litige" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Ouvrir un litige"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Ouvrir un litige</h1>
       <p class="lede">
         Après la livraison, vous disposez d'une fenêtre de 7 jours pour signaler un problème.
@@ -163,7 +170,7 @@ export function DisputePage({
   const hasResolution = dispute.resolution !== null || dispute.resolution_note !== null;
 
   return (
-    <Layout title="Litige" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title="Litige" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>Litige</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -289,7 +296,13 @@ export function ReviewPage({
   errorMessage,
 }: ReviewPageProps) {
   return (
-    <Layout title="Laisser un avis" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Laisser un avis"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Laisser un avis</h1>
       <p class="muted">
         Note actuelle :{" "}

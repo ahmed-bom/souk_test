@@ -9,6 +9,7 @@ import {
   LegalSellerPage,
   LegalShippingPage,
 } from "../../views/legal.js";
+import { formToken } from "./shared.js";
 
 export type LegalPagesDeps = {
   config: Config;
@@ -21,6 +22,7 @@ export function registerLegalPages(app: Hono, deps: LegalPagesDeps): void {
     user: c.get("user"),
     demoMode: config.demoMode,
     demoNow: clock.now(),
+    csrfToken: formToken(c),
   });
 
   app.get("/legal/conditions", (c) => c.html(<LegalConditionsPage {...shell(c)} />));

@@ -61,7 +61,13 @@ export function AdminDemoPage({
   errorMessage,
 }: AdminDemoPageProps) {
   return (
-    <Layout title="Démonstration" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Démonstration"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Démonstration</h1>
       <p class="lede">Contrôlez l'horloge simulée et réinitialisez les données de démonstration.</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}

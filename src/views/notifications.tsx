@@ -27,7 +27,13 @@ export function NotificationsPage({
 }: NotificationsPageProps) {
   const hasUnread = rows.some((row) => row.read_at === null);
   return (
-    <Layout title="Notifications" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Notifications"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Notifications</h1>
       <p class="lede">Suivez l'activité de votre compte, de la vérification aux commandes.</p>
       <div class="actions">

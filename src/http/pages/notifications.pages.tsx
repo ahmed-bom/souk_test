@@ -67,6 +67,7 @@ export function registerNotificationsPages(app: Hono, deps: NotificationsPagesDe
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       status,
     );

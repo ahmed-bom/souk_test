@@ -89,6 +89,20 @@ export async function expectPageShell(page: Page): Promise<void> {
   expect(await page.locator('link[rel~="icon"]').count()).toBeGreaterThan(0);
 }
 
+/**
+ * Open the mobile header nav when it starts closed (UI-01 contract: the
+ * "Menu" toggle is shown and the link list hidden at narrow widths, while
+ * desktop always shows the list and hides the toggle). No-op when the toggle
+ * is not visible or the nav is already open, so desktop runs are unaffected.
+ */
+export async function openHeaderMenuIfNeeded(page: Page): Promise<void> {
+  const toggle = page.locator("header").getByText("Menu", { exact: true });
+  const details = page.locator("header .nav-details").first();
+  if ((await toggle.isVisible()) && !(await details.evaluate((el) => el.hasAttribute("open")))) {
+    await toggle.click();
+  }
+}
+
 export type Registration = {
   name: string;
   email: string;
@@ -138,8 +152,12 @@ export async function verifyEmail(page: Page, verificationHref: string): Promise
   await page.getByRole("button", { name: "Vérifier mon adresse" }).click();
 
   await expectPageShell(page);
-  await expect(page.getByText(/vérifi|confirm/i).first()).toBeVisible();
-  await expect(page.getByText(/1[.\s\u00a0\u202f,]?000\s*(?:MAD|AM)/i).first()).toBeVisible();
+  // Scope to <main>: with the mobile header nav closed by default, its hidden
+  // "Vérification d'identité" link precedes the success copy in the DOM and an
+  // unscoped .first() would match that hidden link instead of the message.
+  const main = page.locator("main");
+  await expect(main.getByText(/vérifi|confirm/i).first()).toBeVisible();
+  await expect(main.getByText(/1[.\s\u00a0\u202f,]?000\s*(?:MAD|AM)/i).first()).toBeVisible();
 }
 
 export async function registerAndVerify(page: Page, registration: Registration): Promise<void> {

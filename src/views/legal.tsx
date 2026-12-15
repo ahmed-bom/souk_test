@@ -11,14 +11,23 @@ type LegalPageProps = {
   user: AuthUser | null;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
   title: string;
   intro: string;
   sections: LegalSection[];
 };
 
-export function LegalPage({ user, demoMode, demoNow, title, intro, sections }: LegalPageProps) {
+export function LegalPage({
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  title,
+  intro,
+  sections,
+}: LegalPageProps) {
   return (
-    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <h1>{title}</h1>
       <p class="lede">{intro}</p>
       <Alert kind="info">

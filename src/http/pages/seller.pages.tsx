@@ -182,7 +182,12 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
 
   function renderKycNotice(c: Context, user: AuthUser) {
     return c.html(
-      <SellerKycNoticePage user={user} demoMode={config.demoMode} demoNow={clock.now()} />,
+      <SellerKycNoticePage
+        user={user}
+        demoMode={config.demoMode}
+        demoNow={clock.now()}
+        csrfToken={formToken(c)}
+      />,
     );
   }
 
@@ -250,6 +255,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       404,
     );
@@ -269,6 +275,7 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
+        csrfToken={formToken(c)}
       />,
       status,
     );

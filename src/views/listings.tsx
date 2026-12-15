@@ -41,6 +41,7 @@ type PageShellProps = {
   user: AuthUser | null;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
 function offerCountLabel(count: number): string {
@@ -59,18 +60,20 @@ function sellerRatingLabel(rating: number | null, reviewCount: number): string {
 
 function ListingCard({ listing }: { listing: ListingSummary }) {
   return (
-    <article class="listing-card">
+    <article class="listing-card" data-reveal>
       <a class="listing-card-link" href={`/annonces/${listing.id}`}>
-        {listing.image === null ? (
-          <div class="listing-image-placeholder" aria-hidden="true" />
-        ) : (
-          <img
-            class="listing-card-image"
-            src={listing.image.url}
-            alt={`${listing.title} — vue 1`}
-            loading="lazy"
-          />
-        )}
+        <span class="listing-card-media">
+          {listing.image === null ? (
+            <span class="listing-image-placeholder" aria-hidden="true" />
+          ) : (
+            <img
+              class="listing-card-image"
+              src={listing.image.url}
+              alt={`${listing.title} — vue 1`}
+              loading="lazy"
+            />
+          )}
+        </span>
         <div class="listing-card-body">
           {listing.price_drop_enabled ? (
             <div class="listing-card-badges">
@@ -137,15 +140,23 @@ export function HomePage({
 }) {
   const featured = listings.data.filter((listing) => listing.price_drop_enabled).slice(0, 4);
   const featuredListings = featured.length > 0 ? featured : listings.data.slice(0, 4);
-  const heroImages = listings.data.filter((listing) => listing.image !== null).slice(0, 2);
+  const availableHeroImages = listings.data.filter((listing) => listing.image !== null);
+  const heroImages =
+    availableHeroImages.length === 0
+      ? []
+      : [0, 1, 2].map((index) => availableHeroImages[index % availableHeroImages.length]);
+  const heroArchClasses = ["arch-1", "arch-2", "arch-3"] as const;
+  const heroParallaxFactors = ["0.35", "0.20", "0.50"] as const;
   return (
-    <Layout title="Accueil" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout title="Accueil" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
       <section class="night hero-night">
         <div class="hero-grid">
           <div>
             <p class="eyebrow">Marché marocain, offres négociées</p>
             <h1 class="hero-title">
-              Négociez comme au souk, réglez comme en <span class="gold-accent">palais</span>
+              Négociez comme au souk,
+              <br />
+              <span class="shimmer-word">réglez comme en palais.</span>
             </h1>
             <p class="hero-lede">
               Des objets d'occasion vérifiés, des offres transparentes et un paiement séquestré
@@ -219,22 +230,40 @@ export function HomePage({
             </ul>
           </div>
           <div class="hero-arches" aria-hidden="true">
-            {heroImages.map((listing) => (
-              <img class="arch-img" src={listing.image?.url} alt={listing.title} loading="lazy" />
-            ))}
+            {heroArchClasses.map((archClass, index) => {
+              const listing = heroImages[index];
+              return (
+                <div class={`arch-frame ${archClass}`} data-parallax={heroParallaxFactors[index]}>
+                  {listing === undefined || listing.image === null ? null : (
+                    <img
+                      class="arch-img"
+                      src={listing.image.url}
+                      alt={listing.title}
+                      loading="lazy"
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
         <div class="stats-strip">
           <div>
-            <p class="stat-num">{stats.activeListings}</p>
+            <p class="stat-num" data-count={stats.activeListings}>
+              {stats.activeListings}
+            </p>
             <p class="stat-cap">annonces actives</p>
           </div>
           <div>
-            <p class="stat-num">{stats.sellers}</p>
+            <p class="stat-num" data-count={stats.sellers}>
+              {stats.sellers}
+            </p>
             <p class="stat-cap">vendeurs</p>
           </div>
           <div>
-            <p class="stat-num">{stats.orders}</p>
+            <p class="stat-num" data-count={stats.orders}>
+              {stats.orders}
+            </p>
             <p class="stat-cap">commandes</p>
           </div>
         </div>
@@ -245,7 +274,11 @@ export function HomePage({
           <h2 id="home-categories-title">Catégories</h2>
           <div class="cat-grid">
             {categoryTiles.map((tile) => (
-              <a class="cat-tile" href={`/annonces?category=${encodeURIComponent(tile.slug)}`}>
+              <a
+                class="cat-tile"
+                href={`/annonces?category=${encodeURIComponent(tile.slug)}`}
+                data-reveal
+              >
                 {tile.imageUrl === null ? (
                   <span class="cat-tile-img cat-tile-placeholder" aria-hidden="true" />
                 ) : (
@@ -295,7 +328,7 @@ export function HomePage({
         <h2 id="journey-title">Comment ça marche</h2>
         <ol class="steps-grid">
           {JOURNEY_STEPS.map((step, index) => (
-            <li class="step">
+            <li class="step" data-reveal>
               <span class="medallion" aria-hidden="true">
                 {index + 1}
               </span>
@@ -328,6 +361,7 @@ export function BrowsePage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   categories,
   filters,
   listings,
@@ -341,7 +375,13 @@ export function BrowsePage({
   nextHref: string | null;
 }) {
   return (
-    <Layout title="Explorer les annonces" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Explorer les annonces"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Explorer les annonces</h1>
       <p class="lede">Filtrez par catégorie, état, ville et prix pour trouver votre objet.</p>
 
@@ -471,6 +511,7 @@ export function ListingDetailPage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   listing,
   flashMessage = null,
 }: ListingDetailPageProps) {
@@ -482,7 +523,13 @@ export function ListingDetailPage({
   const hasPriceDrop = listing.price_drop_enabled && listing.price_drop_count > 0;
 
   return (
-    <Layout title={listing.title} user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title={listing.title}
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <nav class="breadcrumb" aria-label="Fil d'Ariane">
         <a href="/annonces">Explorer les annonces</a>
         <span aria-hidden="true"> / </span>
@@ -629,6 +676,7 @@ export function SellerProfilePage({
   user,
   demoMode,
   demoNow,
+  csrfToken,
   profile,
   previousHref,
   nextHref,
@@ -639,7 +687,13 @@ export function SellerProfilePage({
 }) {
   const seller = profile.data;
   return (
-    <Layout title={seller.name} user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title={seller.name}
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <section class="night seller-hero">
         <Avatar name={seller.name} large />
         <h1>{seller.name}</h1>

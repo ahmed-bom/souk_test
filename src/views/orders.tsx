@@ -11,6 +11,7 @@ type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
+  csrfToken?: string | undefined;
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatusLabel, string> = {
@@ -62,7 +63,14 @@ type OrderListPageProps = CommonPageProps & {
   rows: OrderListItem[];
 };
 
-export function OrderListPage({ user, demoMode, demoNow, role, rows }: OrderListPageProps) {
+export function OrderListPage({
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  role,
+  rows,
+}: OrderListPageProps) {
   const isBuyer = role === "buyer";
   return (
     <Layout
@@ -70,6 +78,7 @@ export function OrderListPage({ user, demoMode, demoNow, role, rows }: OrderList
       user={user}
       demoMode={demoMode}
       demoNow={demoNow}
+      csrfToken={csrfToken}
     >
       <h1>{isBuyer ? "Mes commandes" : "Commandes reçues"}</h1>
       <p class="lede">
@@ -136,7 +145,13 @@ export function OrderDetailPage({
   const hasActions = canShip || canConfirm || canCancel || canDispute || canReview;
 
   return (
-    <Layout title="Commande" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Commande"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Commande</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -365,7 +380,13 @@ export function OrderCancelPage({
   errorMessage,
 }: OrderCancelPageProps) {
   return (
-    <Layout title="Annuler la commande" user={user} demoMode={demoMode} demoNow={demoNow}>
+    <Layout
+      title="Annuler la commande"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+    >
       <h1>Annuler la commande</h1>
       <p class="lede">{order.listing_title}</p>
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}

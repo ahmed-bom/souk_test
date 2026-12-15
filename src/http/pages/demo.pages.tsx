@@ -49,6 +49,7 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
           user={user}
           demoMode={config.demoMode}
           demoNow={clock.now()}
+          csrfToken={formToken(c)}
         />,
         403,
       );
@@ -177,6 +178,7 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
               user={c.get("user")}
               demoMode={config.demoMode}
               demoNow={clock.now()}
+              csrfToken={formToken(c)}
             />,
             404,
           );
@@ -188,6 +190,7 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
             user={c.get("user")}
             demoMode={config.demoMode}
             demoNow={clock.now()}
+            csrfToken={formToken(c)}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
