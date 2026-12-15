@@ -171,7 +171,8 @@ test("UI-01 tokens: :root palette matches frontend_ex exactly", async ({ page })
     "--emerald": "#2e6b4e",
     "--gold-dark": "#9c6e19",
     "--ochre": "#b8863b",
-    "--border-strong": "#cbbaa0",
+    // UI-02: ex verbatim #CBBBA0 supersedes the UI-01 legacy digit (#cbbaa0).
+    "--border-strong": "#cbbba0",
     "--surface-tint": "#efe7d8",
     "--border": "#e4dac8",
     "--ink": "#18181b",
@@ -748,4 +749,192 @@ test("UI-01 home hygiene: no overflow at 390/768/1440, axe clean, no console err
   );
   expect(applicationConsoleErrors, "console errors").toEqual([]);
   expect(problems.failedRequests, "failed same-origin requests").toEqual([]);
+});
+
+// UI-02 Phase 1 — RED pins for the verbatim frontend_ex CSS port.
+// Written from frontend_ex/souk_palais_zellige_marketplace.html <style>
+// (lines 11-1244) and TASKS.md UI-02-P1; no production code is assumed.
+// Pins are normalized CSS text (whitespace runs collapsed to one space,
+// space before "{" removed, case folded) so verbatim copies match
+// regardless of line wrapping, while selector/declaration text must
+// match ex exactly. Verified against ex before pinning:
+// - Every brief token string matches ex verbatim modulo case/whitespace
+//   (rgba()/cubic-bezier() keep ", " separators in ex). Ex sets
+//   --demo-banner-h: 44px; it is pinned prefix-only ("any value") per brief.
+// - "@keyframes sk-spin {" is pinned distinctly from sk-spin-slow: after
+//   normalization it is "@keyframes sk-spin{", never a prefix of slow.
+// - Where the brief listed separate substrings, the exact combined ex
+//   selector+declaration fragment is pinned instead (stat-card reveal,
+//   frieze height, listing-card img zoom, btn sheen, reduced-motion sk-*).
+test.describe("UI-02 Phase 1 — verbatim frontend_ex stylesheet", () => {
+  function normCss(value: string): string {
+    return value.replace(/\s+/g, " ").replace(/ \{/g, "{").trim().toLowerCase();
+  }
+
+  async function fetchNormCss(request: Page["request"], path: string): Promise<string> {
+    const response = await request.get(path);
+    expect(response.status(), `${path} status`).toBe(200);
+    return normCss(await response.text());
+  }
+
+  test("UI-02 Phase 1 tokens.css: ex :root tokens verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/tokens.css");
+    const pins = [
+      "--bg-sand: #F7F2E8",
+      "--surface-white: #FFFFFF",
+      "--surface-glaze: rgba(251, 248, 243, 0.94)",
+      "--primary-tint: #FCECE6",
+      "--cobalt-tint: #E8F0FA",
+      "--turquoise-tint: #E5F4F5",
+      "--emerald-tint: #E7F4ED",
+      "--danger-dark: #8E2925",
+      "--gold-hairline: rgba(226, 168, 62, 0.36)",
+      "--ochre: #B8863B",
+      "--demo-banner-h:",
+      "--ease-glide: cubic-bezier(0.22, 1, 0.36, 1)",
+      "--ease-settle: cubic-bezier(0.16, 1, 0.3, 1)",
+      "--ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1)",
+      "--shadow-glow-cobalt:",
+      "--shadow-glow-gold:",
+      "--grain:",
+      "--zellige-frieze:",
+      "--zellige-frieze-night:",
+      "--zellige-rosette-tile:",
+    ];
+    for (const pin of pins) {
+      expect(css, pin).toContain(normCss(pin));
+    }
+  });
+
+  test("UI-02 Phase 1 base.css: all 17 ex sk-* keyframes verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const names = [
+      "sk-fade-up",
+      "sk-reveal",
+      "sk-pop-balance",
+      "sk-pulse-gold",
+      "sk-toast-in",
+      "sk-modal-in",
+      "sk-sheen",
+      "sk-ripple",
+      "sk-float",
+      "sk-frieze-drift",
+      "sk-pop-in",
+      "sk-slide-in-right",
+      "sk-step-pulse",
+      "sk-spin-slow",
+      "sk-spin",
+      "sk-count-bar",
+      "sk-glow-pulse",
+    ];
+    for (const name of names) {
+      // "{" (post-normalization) keeps sk-spin distinct from sk-spin-slow.
+      expect(css, `@keyframes ${name}`).toContain(normCss(`@keyframes ${name} {`));
+    }
+  });
+
+  test("UI-02 Phase 1 base.css: .sk-stat-card horizontal reveal verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pin = ".sk-stat-card.sk-reveal { transform: translate3d(-24px, 0, 0); }";
+    expect(css, pin).toContain(normCss(pin));
+  });
+
+  test("UI-02 Phase 1 base.css: .sk-frieze 28px height and drift verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pins = [
+      ".sk-frieze { position: relative; display: block; height: 28px;",
+      "animation: sk-frieze-drift 18s linear infinite;",
+    ];
+    for (const pin of pins) {
+      expect(css, pin).toContain(normCss(pin));
+    }
+  });
+
+  test("UI-02 Phase 1 base.css: .sk-listing-card image zoom verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pin = ".sk-listing-card:hover img { transform: scale3d(1.06, 1.06, 1); }";
+    expect(css, pin).toContain(normCss(pin));
+  });
+
+  test("UI-02 Phase 1 base.css: dialog.sk-dialog verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pin = "dialog.sk-dialog { max-width: 560px;";
+    expect(css, pin).toContain(normCss(pin));
+  });
+
+  test("UI-02 Phase 1 base.css: .sk-toast and .sk-toast-stack verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pins = [".sk-toast-stack { position: fixed;", ".sk-toast { position: relative;"];
+    for (const pin of pins) {
+      expect(css, pin).toContain(normCss(pin));
+    }
+  });
+
+  test("UI-02 Phase 1 base.css: ex arch/tab/medallion/shimmer rules verbatim", async ({
+    request,
+  }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pins = [
+      ".sk-hero-arch-img { position: absolute;",
+      ".sk-cat-arch { display: block;",
+      ".sk-vault-tab { border: 1px solid var(--gold-hairline);",
+      ".sk-medallion { flex: none; width: 48px; height: 48px;",
+      ".sk-shimmer-word { color: var(--gold-strong);",
+    ];
+    for (const pin of pins) {
+      expect(css, pin).toContain(normCss(pin));
+    }
+  });
+
+  test("UI-02 Phase 1 base.css: .sk-btn--primary sheen context verbatim", async ({ request }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pin =
+      ".sk-btn--primary:hover:not(:disabled)::before, .sk-btn--cobalt:hover:not(:disabled)::before, .sk-btn--danger:hover:not(:disabled)::before { animation: sk-sheen 900ms var(--ease-glide); }";
+    expect(css, pin).toContain(normCss(pin));
+  });
+
+  test("UI-02 Phase 1 base.css: #sk-to-top and #sk-scroll-progress verbatim", async ({
+    request,
+  }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pins = ["#sk-to-top { position: fixed;", "#sk-scroll-progress { position: fixed;"];
+    for (const pin of pins) {
+      expect(css, pin).toContain(normCss(pin));
+    }
+  });
+
+  test("UI-02 Phase 1 base.css: ex prefers-reduced-motion sk-* block verbatim", async ({
+    request,
+  }) => {
+    const css = await fetchNormCss(request, "/assets/css/base.css");
+    const pins = [
+      "@media (prefers-reduced-motion: reduce)",
+      ".sk-brand-rosette, .sk-frieze::before, .sk-medallion::after { animation: none !important; }",
+    ];
+    for (const pin of pins) {
+      expect(css, pin).toContain(normCss(pin));
+    }
+  });
+
+  test("UI-02 Phase 1 computed: --bg-sand and --surface-glaze resolve on home", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expectPageShell(page);
+    const tokens = (await page.evaluate(
+      `(() => {
+        const cs = getComputedStyle(document.documentElement);
+        return {
+          "--bg-sand": cs.getPropertyValue("--bg-sand"),
+          "--surface-glaze": cs.getPropertyValue("--surface-glaze"),
+        };
+      })()`,
+    )) as Record<string, string>;
+    // normToken (trim + lowercase + whitespace-insensitive) matches the
+    // existing UI-01 token pins for rgba() custom-property values.
+    expect(normToken(tokens["--bg-sand"] ?? ""), "--bg-sand computed").toBe(normToken("#f7f2e8"));
+    expect(normToken(tokens["--surface-glaze"] ?? ""), "--surface-glaze computed").toBe(
+      normToken("rgba(251, 248, 243, 0.94)"),
+    );
+  });
 });
