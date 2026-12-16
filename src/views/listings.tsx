@@ -47,6 +47,9 @@ type PageShellProps = {
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 function offerCountLabel(count: number): string {
@@ -136,6 +139,8 @@ const JOURNEY_STEPS = [
 ] as const;
 
 export function HomePage({
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -175,6 +180,7 @@ export function HomePage({
       csrfToken={csrfToken}
       walletPill={walletPill}
       navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="night hero-night sk-hero sk-night">
         <div class="hero-grid">
@@ -470,6 +476,10 @@ export function HomePage({
 }
 
 export function BrowsePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -493,6 +503,9 @@ export function BrowsePage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <Eyebrow>Catalogue artisanal</Eyebrow>
       <h1>
@@ -636,6 +649,10 @@ export type ListingDetailPageProps = PageShellProps & {
 };
 
 export function ListingDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -657,6 +674,9 @@ export function ListingDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <nav class="breadcrumb" aria-label="Fil d'Ariane">
         <a href="/annonces">Explorer les annonces</a>
@@ -828,6 +848,10 @@ export function ListingDetailPage({
 }
 
 export function SellerProfilePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -848,6 +872,9 @@ export function SellerProfilePage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="night seller-hero">
         <Avatar name={seller.name} large />

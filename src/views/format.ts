@@ -46,6 +46,18 @@ export function formatMinorNumber(value: number): string {
   return MINOR_FORMAT.format(value / 100);
 }
 
+const WHOLE_FORMAT = new Intl.NumberFormat("fr-MA", { maximumFractionDigits: 0 });
+
+/** Header wallet pill amount: grouped whole AM when exact, else two decimals. */
+export function formatWalletPillAm(amMinor: number): string {
+  // fr-MA grouping separator varies by ICU build (dot/space/NBSP); normalize
+  // to a narrow no-break space so the pill text is deterministic.
+  const grouped = (formatted: string) => formatted.replace(/\./g, " ");
+  return amMinor % 100 === 0
+    ? `${grouped(WHOLE_FORMAT.format(amMinor / 100))} AM`
+    : `${grouped(MINOR_FORMAT.format(amMinor / 100))} AM`;
+}
+
 export function formatDateTime(timestamp: number): string {
   return DATE_TIME_FORMAT.format(new Date(timestamp));
 }

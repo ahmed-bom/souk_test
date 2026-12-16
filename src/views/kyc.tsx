@@ -2,7 +2,7 @@ import type { AuthUser } from "../services/auth.service.js";
 import type { KycIdType, KycOwnerStatus } from "../services/kyc.service.js";
 import { Alert, Button, SelectField, StatusBadge, TextField } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 export type KycFormValues = {
   fullName: string;
@@ -18,9 +18,16 @@ export type KycStatusPageProps = {
   ownerStatus: KycOwnerStatus;
   error: string | null;
   formValues: KycFormValues;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 export function KycStatusPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -40,6 +47,9 @@ export function KycStatusPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Vérification d'identité</h1>
       <p class="lede">

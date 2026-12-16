@@ -3123,6 +3123,55 @@ input[type="checkbox"] {
   .sk-header {
     position: static;
   }
+  /* UX-02: compact mobile chrome so banner + header stay a sane sticky block. */
+  .sk-demo-banner {
+    padding-block: 4px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .sk-header-inner {
+    gap: 4px 8px;
+    padding-block: 4px;
+  }
+  .sk-brand-rosette {
+    width: 24px;
+    height: 24px;
+  }
+  .sk-brand-name {
+    font-size: 16px;
+  }
+  .sk-brand-tag {
+    display: none;
+  }
+  .sk-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .sk-header .sk-btn--sm {
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+  .nav-toggle {
+    min-height: 32px;
+    padding: 5px 10px;
+  }
+  .header-search {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  .header-search form {
+    margin: 0;
+  }
+  .header-search input[type="search"],
+  .header-search button {
+    padding-block: 5px;
+    font-size: 13px;
+  }
+  .sk-frieze {
+    display: none;
+  }
 }
 .sk-brand-link {
   flex-shrink: 0;

@@ -1,21 +1,13 @@
 function initAriaCurrent() {
+  // SSR already marks the current nav link (Layout currentPath); this only
+  // re-syncs after client-side navigation, using the same prefix rule.
   const path = window.location.pathname;
   for (const link of document.querySelectorAll(".nav-list a[href]")) {
     const href = link.getAttribute("href");
     if (href === null) {
       continue;
     }
-    let current = href === path;
-    if (!current && href === "/annonces" && path.startsWith("/annonces/")) {
-      current = true;
-    }
-    if (!current && href === "/vendre" && path.startsWith("/vendre/")) {
-      current = true;
-    }
-    if (!current && href === "/admin" && path.startsWith("/admin/")) {
-      current = true;
-    }
-    if (current) {
+    if (href === path || path.startsWith(`${href}/`)) {
       link.setAttribute("aria-current", "page");
     } else {
       link.removeAttribute("aria-current");

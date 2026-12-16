@@ -30,7 +30,7 @@ import {
   kycStatusLabel,
   listingStatusLabel,
 } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 import { ORDER_STATUS_LABELS, OrderStatusBadge, orderTimelineSteps } from "./orders.js";
 
 type AdminPageProps = {
@@ -38,6 +38,9 @@ type AdminPageProps = {
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 function Pagination({
@@ -127,6 +130,10 @@ const FILTERS: readonly {
 ];
 
 export function AdminKycQueuePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -141,6 +148,9 @@ export function AdminKycQueuePage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Vérifications d'identité</h1>
       <p class="lede">Examinez les pièces envoyées et approuvez ou refusez chaque dossier.</p>
@@ -216,6 +226,10 @@ export type AdminKycDetailPageProps = AdminPageProps & {
 };
 
 export function AdminKycDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -229,6 +243,9 @@ export function AdminKycDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <p>
         <a href="/admin/kyc">← Retour aux vérifications</a>
@@ -297,6 +314,10 @@ export type AdminDashboardPageProps = AdminPageProps & {
 };
 
 export function AdminDashboardPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -336,6 +357,9 @@ export function AdminDashboardPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Administration</h1>
       <p class="lede">Vue d'ensemble de la plateforme et accès rapide aux sections.</p>
@@ -436,6 +460,10 @@ export type AdminUsersPageProps = AdminPageProps & {
 };
 
 export function AdminUsersPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -452,6 +480,9 @@ export function AdminUsersPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Utilisateurs</h1>
       <p class="lede">Recherchez un compte, filtrez par statut et par KYC.</p>
@@ -552,6 +583,10 @@ export type AdminUserDetailPageProps = AdminPageProps & {
 };
 
 export function AdminUserDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -569,6 +604,9 @@ export function AdminUserDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <p>
         <a href="/admin/utilisateurs">← Retour aux utilisateurs</a>
@@ -715,6 +753,10 @@ export type AdminCategoriesPageProps = AdminPageProps & {
 };
 
 export function AdminCategoriesPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -729,6 +771,9 @@ export function AdminCategoriesPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Catégories</h1>
       <p class="lede">Créez, renommez ou supprimez les catégories des annonces.</p>
@@ -825,6 +870,10 @@ const LISTING_FILTER_OPTIONS: { value: string; label: string }[] = [
 ];
 
 export function AdminListingsPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -842,6 +891,9 @@ export function AdminListingsPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Annonces</h1>
       <p class="lede">Toutes les annonces, tous statuts confondus.</p>
@@ -944,6 +996,10 @@ export type AdminOrdersPageProps = AdminPageProps & {
 };
 
 export function AdminOrdersPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -961,6 +1017,9 @@ export function AdminOrdersPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Commandes</h1>
       <p class="lede">Toutes les commandes de la plateforme.</p>
@@ -1088,6 +1147,10 @@ export type AdminOrderDetailPageProps = AdminPageProps & {
 };
 
 export function AdminOrderDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -1101,6 +1164,9 @@ export function AdminOrderDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <p>
         <a href="/admin/commandes">← Retour aux commandes</a>
@@ -1191,6 +1257,10 @@ export type AdminDisputesPageProps = AdminPageProps & {
 };
 
 export function AdminDisputesPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -1198,7 +1268,16 @@ export function AdminDisputesPage({
   rows,
 }: AdminDisputesPageProps) {
   return (
-    <Layout title="Litiges" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title="Litiges"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>Litiges</h1>
       <p class="lede">Tous les litiges ouverts, en cours de résolution ou résolus.</p>
       <div class="table-wrap sk-table-wrap" tabindex={0}>
@@ -1274,6 +1353,10 @@ export type AdminLedgerPageProps = AdminPageProps & {
 };
 
 export function AdminLedgerPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -1293,6 +1376,9 @@ export function AdminLedgerPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Registre</h1>
       <p class="lede">Comptes du registre et transactions équilibrées de la plateforme.</p>
@@ -1410,6 +1496,10 @@ export type AdminLedgerDetailPageProps = AdminPageProps & {
 };
 
 export function AdminLedgerDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -1424,6 +1514,9 @@ export function AdminLedgerDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <p>
         <a href="/admin/registre">← Retour au registre</a>
@@ -1483,6 +1576,10 @@ export type AdminEmailsPageProps = AdminPageProps & {
 };
 
 export function AdminEmailsPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -1492,7 +1589,16 @@ export function AdminEmailsPage({
   nextHref,
 }: AdminEmailsPageProps) {
   return (
-    <Layout title="E-mails" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title="E-mails"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>E-mails</h1>
       <p class="lede">Boîte d'envoi locale : les courriels simulés et leurs liens.</p>
       <div class="table-wrap sk-table-wrap" tabindex={0}>
@@ -1549,6 +1655,10 @@ export type AdminAuditPageProps = AdminPageProps & {
 };
 
 export function AdminAuditPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -1559,7 +1669,16 @@ export function AdminAuditPage({
   nextHref,
 }: AdminAuditPageProps) {
   return (
-    <Layout title="Audit" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title="Audit"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>Audit</h1>
       <p class="lede">Journal des actions sensibles de la plateforme.</p>
       <form method="get" action="/admin/audit" class="filter-panel">

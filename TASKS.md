@@ -713,10 +713,11 @@ Decisions: AM-only in chrome/prices (MAD only inside wallet conversion); new `/c
   Test gate: Tester pins palette values, focus computed colour = primary on auth/seller/browse fields, zero `--cobalt` in served CSS, no `.button ` legacy class in rendered pages, field-component rendering; axe/no-console green; `make check` green.
   Evidence: Tester wrote 12 RED tests (`tests/e2e/ux-foundations.spec.ts`) + equal-strength ui-fidelity palette/focus pin replacements (21 RED first). Frontend: tokens.css merged to one `:root` with the new palette, cobalt/turquoise/glow + zellige blue hexes deleted, legacy `.button*` CSS deleted, all views migrated to `sk-btn`, `SelectField`/`TextareaField` added and adopted (browse/KYC/seller/disputes/admin), unified primary focus (no glow/lift), skip-link first in DOM, transform-only reveal keyframes, hero `sk-night`. Gate-fix round: hero parallax deleted outright (UX-04 slice pulled forward; tester replaced the follow-pointer pin with a no-drift pin, reduced-motion pin green both projects) and tester F1 table-wrap regex fixed equal-strength (exact class-token + `tabindex="0"`). Tester PASS split-equivalent (Vitest 1791, E2E 582/582, coverage exit 0: services branches 95.34%); Manager single-invocation `CI=1 make check` green exit 0 (582 passed). Tester + Manager signed UX-01 on 2026-12-15. Carried: inert `data-parallax` attributes + `will-change` on hero arches (removed with pin migration at UX-04); legacy non-button CSS (dual classes, `.eyebrow/.night`) remains until UX-04/05 sweeps.
 
-- [ ] **UX-02 — Header/chrome rewrite**
+- [x] **UX-02 — Header/chrome rewrite**
   Owner: Frontend · Depends: UX-01
-  Acceptance: Anon `Connexion`+`Créer un compte` always visible outside Menu; auth avatar/name → `/compte`; quiet logout; no `Vérification d'identité` header link; AM-only wallet pill on every authenticated page via shared shell helper; no count-up-from-zero; SSR `aria-current`; single sticky wrapper; sane 390px header.
+  Acceptance: Anon `Connexion`+`Créer un compte` always visible outside Menu; auth avatar/name → `/compte`; quiet logout; no `Vérification d'identité` header link; AM-only wallet pill on every authenticated page via shared shell helper; no count-up-from-zero; SSR `aria-current`; single sticky wrapper; sane 390px header. Includes a minimal `/compte` page (profile name/email, identity status with `/kyc` CTA only when action needed, AM balance, shortcuts) so the header link never 404s; UX-03 enriches it (edit/security/resend).
   Test gate: E2E header matrix anon/auth/admin at 390/768/1440; pill present on browse/detail/offers/orders; no horizontal overflow.
+  Evidence: Tester wrote 11 RED tests (`tests/e2e/ux-header.spec.ts`, incl. read-only approved fixture funded 1 234,00 AM via real ledger) + equal-strength ui-fidelity/auth pin updates. Frontend rewrote `layout.tsx` (anon auth actions outside Menu, nav without KYC/Portefeuille links, AM-only pill, avatar→`/compte`, quiet logout, SSR `aria-current` via threaded `currentPath`), `shared.ts` helpers (`walletPillFor`/`notificationUnreadFor` true totals; offers/orders badges removed), threading through all handlers/views, minimal `/compte` page (4 KYC branches verified in-process), mobile sticky 169.6px@390. Manager applied the `app.ts` mount as tiny integration fix. Tester targeted PASS 142/142 both projects; Manager single-invocation `CI=1 make check` green (604 passed). Tester + Manager signed UX-02 on 2026-12-15.
 
 - [ ] **UX-03 — Auth flows + `/compte`**
   Owner: Frontend · Depends: UX-02
@@ -868,6 +869,6 @@ Decisions: AM-only in chrome/prices (MAD only inside wallet conversion); new `/c
 | M9 Buyer/seller UI | Done | Tester + Manager, 2026-12-14 |
 | M10 Admin UI | Done | Tester + Manager, 2026-12-14 |
 | UI-01 frontend_ex fidelity + UX | Done | Tester + Manager, 2026-12-15 |
-| UX UI/UX rebuild (UX-01..07) | In progress (UX-01 done) | Tester + Manager UX-01, 2026-12-15 |
+| UX UI/UX rebuild (UX-01..07) | In progress (UX-01, UX-02 done) | Tester + Manager, 2026-12-15 |
 | M11 Security | Not started | — |
 | M12 Deployment | Not started | — |

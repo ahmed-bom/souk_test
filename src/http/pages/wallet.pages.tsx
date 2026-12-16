@@ -14,12 +14,13 @@ import {
 import type { Clock } from "../../lib/clock.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
 import type { AuthUser } from "../../services/auth.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
 import type { WalletService } from "../../services/wallet.service.js";
 import { WalletLockedPage, WalletPage } from "../../views/wallet.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import { BuyAmSchema, decodeInput, SellAmSchema, TopUpSchema } from "../validators.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type WalletPagesDeps = {
   config: Config;
@@ -49,6 +50,7 @@ function isWalletEligible(user: AuthUser): boolean {
 
 export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
   const { config, wallet, rateLimiter, client, clock } = deps;
+  const notifications = createNotificationService({ client, clock });
   const limit = rateLimitMiddleware({
     action: "WALLET_CONVERSION",
     limiter: rateLimiter,
@@ -63,6 +65,9 @@ export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status,
     );
@@ -77,11 +82,13 @@ export function registerWalletPages(app: Hono, deps: WalletPagesDeps): void {
         demoNow={clock.now()}
         csrfToken={formToken(c)}
         summary={summary}
-        walletPill={{ madMinor: summary.mad_available, amMinor: summary.am_available }}
+        walletPill={{ amMinor: summary.am_available }}
         transactions={wallet.listTransactions(user.id, { page: 1, limit: 20 })}
         formKeys={{ topUp: randomUUID(), buyAm: randomUUID(), sellAm: randomUUID() }}
         successMessage={options.successMessage ?? null}
         errorMessage={options.errorMessage ?? null}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);

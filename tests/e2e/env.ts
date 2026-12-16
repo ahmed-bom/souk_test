@@ -53,6 +53,17 @@ export const E2E_WALLET_FLOW_CHROMIUM_EMAIL = "wallet-flow-chromium@souk.test";
 export const E2E_WALLET_FLOW_MOBILE_EMAIL = "wallet-flow-mobile@souk.test";
 export const E2E_WALLET_EMPTY_EMAIL = "wallet-empty@souk.test";
 export const E2E_WALLET_NON_KYC_EMAIL = "wallet-non-kyc@souk.test";
+export const E2E_WALLET_NON_KYC_NAME = "Portefeuille Sans KYC";
+// UX-02 header/compte fixtures: a read-only approved user with a known,
+// non-zero AM balance (1 234,00 AM = 123400 minor units) so the header pill
+// can be pinned against the exact /portefeuille available AM, including
+// fr-MA thousands grouping and the no-count-up behaviour (a zero balance
+// could not distinguish a from-zero animation). Both projects share it
+// read-only; no UX-02 test mutates its balance.
+export const E2E_UX02_APPROVED_EMAIL = "ux02-compte@souk.test";
+export const E2E_UX02_APPROVED_NAME = "UX Compte Approuvé";
+export const E2E_UX02_APPROVED_PASSWORD = "Demo1234!";
+export const E2E_UX02_APPROVED_AM_MINOR = 123_400;
 // M9-01 dedicated accounts: a successful history/no-JS flow cannot reuse the
 // flow accounts (already mutated by the wallet + client-JS specs running in
 // parallel files) or the empty account (shared by both projects and asserted

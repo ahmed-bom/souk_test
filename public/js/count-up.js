@@ -1,9 +1,6 @@
 export function initCountUps() {
-  const els = [
-    ...document.querySelectorAll(
-      ".sk-stat-num[data-count], #hdr-mad[data-count], #hdr-am[data-count]",
-    ),
-  ];
+  // The header wallet pill is SSR-final (no data-count); only hero stats count.
+  const els = [...document.querySelectorAll(".sk-stat-num[data-count]")];
   if (els.length === 0) {
     return;
   }

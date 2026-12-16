@@ -1,11 +1,14 @@
 import type { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { Config } from "../../config.js";
+import type { DbClient } from "../../db/client.js";
 import { ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js";
 import type { Clock } from "../../lib/clock.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
 import { type AuthService, validatePassword } from "../../services/auth.service.js";
 import type { EmailTokenService } from "../../services/email-token.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import {
   ForgotPasswordPage,
   ForgotPasswordSentPage,
@@ -21,7 +24,7 @@ import { ErrorPage } from "../../views/layout.js";
 import { clearSessionCookie, setCsrfCookie, setSessionCookie } from "../api/helpers.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import { SESSION_COOKIE } from "../middleware/session.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type AuthPagesDeps = {
   config: Config;
@@ -29,10 +32,16 @@ export type AuthPagesDeps = {
   emailTokens: EmailTokenService;
   rateLimiter: RateLimiter;
   clock: Clock;
+  client?: DbClient;
 };
 
 export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
   const { config, auth, emailTokens, rateLimiter, clock } = deps;
+  const wallet = deps.client === undefined ? undefined : createWalletService(deps.client, clock);
+  const notifications =
+    deps.client === undefined
+      ? undefined
+      : createNotificationService({ client: deps.client, clock });
 
   app.get("/connexion", (c) => {
     const suspended = c.req.query("statut") === "compte-suspendu";
@@ -44,6 +53,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
         csrfToken={formToken(c)}
         email=""
         error={suspended ? "Compte suspendu. Veuillez contacter un administrateur." : null}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -78,6 +90,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             csrfToken={formToken(c)}
             email={email}
             error={error.message}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -104,6 +119,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
         values={{ name: "", email: "" }}
         passwordError={null}
         formError={null}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -134,6 +152,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             values={values}
             passwordError={error.message}
             formError={null}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -157,6 +178,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             email={session.user.email}
             tokenLink={config.demoMode ? (verification?.tokenLink ?? null) : null}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
         );
       } catch (error) {
@@ -172,6 +196,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             values={values}
             passwordError={null}
             formError={error.message}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -187,6 +214,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
         demoNow={clock.now()}
         csrfToken={formToken(c)}
         token={c.req.query("token") ?? ""}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -208,6 +238,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             success
             message=""
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
         );
       } catch (error) {
@@ -222,6 +255,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             success={false}
             message={error.message}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -236,6 +272,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -252,6 +291,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
           demoMode={config.demoMode}
           demoNow={clock.now()}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
       );
     },
@@ -265,6 +307,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
         demoNow={clock.now()}
         csrfToken={formToken(c)}
         token={c.req.query("token") ?? ""}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -285,6 +330,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
         );
       } catch (error) {
@@ -299,6 +347,9 @@ export function registerAuthPages(app: Hono, deps: AuthPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );

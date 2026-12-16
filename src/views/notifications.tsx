@@ -2,7 +2,7 @@ import type { AuthUser } from "../services/auth.service.js";
 import type { NotificationDto } from "../services/notification.service.js";
 import { Badge, Button, EmptyState, PaginationLinks } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout, type NavCounts } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 export type NotificationsPageProps = {
   user: AuthUser;
@@ -14,9 +14,14 @@ export type NotificationsPageProps = {
   previousHref: string | null;
   nextHref: string | null;
   navCounts?: NavCounts | undefined;
+  walletPill?: WalletPill | undefined;
+  currentPath?: string | undefined;
 };
 
 export function NotificationsPage({
+  walletPill,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -36,6 +41,8 @@ export function NotificationsPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
       navCounts={navCounts}
+      walletPill={walletPill}
+      currentPath={currentPath}
     >
       <h1>Notifications</h1>
       <p class="lede">Suivez l'activité de votre compte, de la vérification aux commandes.</p>

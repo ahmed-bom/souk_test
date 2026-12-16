@@ -6,13 +6,16 @@ import type { ListingDetail } from "../services/listing.service.js";
 import type { OfferDetail, OfferListItem } from "../services/offer.service.js";
 import { Alert, Badge, EmptyState, Eyebrow, SelectField } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 const OFFER_STATUS_LABELS: Record<OfferStatusLabel, string> = {
@@ -83,6 +86,10 @@ function OfferStatusFilterForm({
 }
 
 export function OfferKycNoticePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -90,7 +97,16 @@ export function OfferKycNoticePage({
   title,
 }: CommonPageProps & { title: string }) {
   return (
-    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title={title}
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>{title}</h1>
       <section class="card sk-card">
         <Alert kind="info">
@@ -127,6 +143,10 @@ type OfferFormPageProps = CommonPageProps & {
 };
 
 export function OfferFormPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -144,6 +164,9 @@ export function OfferFormPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Faire une offre</h1>
       <p class="lede">
@@ -226,6 +249,10 @@ type BuyNowPageProps = CommonPageProps & {
 };
 
 export function BuyNowPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -242,6 +269,9 @@ export function BuyNowPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Acheter maintenant</h1>
       <p class="lede">Vérifiez le montant avant de confirmer l'achat de « {listing.title} ».</p>
@@ -289,6 +319,10 @@ export type BuyerOfferRow = {
 };
 
 export function BuyerOffersPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -310,6 +344,9 @@ export function BuyerOffersPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <Eyebrow>Négociation</Eyebrow>
       <h1>Mes offres</h1>
@@ -351,6 +388,10 @@ export type SellerOfferRow = {
 };
 
 export function SellerOffersPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -373,6 +414,9 @@ export function SellerOffersPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <Eyebrow>Négociation</Eyebrow>
       <h1>Offres reçues</h1>
@@ -471,6 +515,10 @@ type CounterOfferPageProps = CommonPageProps & {
 };
 
 export function CounterOfferPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -488,6 +536,9 @@ export function CounterOfferPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Contre-offre</h1>
       <p class="lede">Proposez un nouveau prix à l'acheteur pour « {offer.listing_title} ».</p>
@@ -545,6 +596,10 @@ type CounterResponsePageProps = CommonPageProps & {
 };
 
 export function CounterResponsePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -562,6 +617,9 @@ export function CounterResponsePage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Répondre à la contre-offre</h1>
       <p class="lede">{offer.listing_title}</p>
@@ -607,6 +665,10 @@ type OfferDetailPageProps = CommonPageProps & {
 };
 
 export function OfferDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -623,6 +685,9 @@ export function OfferDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Détail de l'offre</h1>
       <p class="lede">{offer.listing_title}</p>

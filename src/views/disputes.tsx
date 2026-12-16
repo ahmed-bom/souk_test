@@ -4,13 +4,16 @@ import type { DisputeDto } from "../services/dispute.service.js";
 import type { OrderDetail } from "../services/order.service.js";
 import { Alert, Badge, Button, SelectField, TextareaField } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 const DISPUTE_REASON_LABELS: Record<string, string> = {
@@ -64,6 +67,10 @@ type OpenDisputePageProps = CommonPageProps & {
 };
 
 export function OpenDisputePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -81,6 +88,9 @@ export function OpenDisputePage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Ouvrir un litige</h1>
       <p class="lede">
@@ -150,6 +160,10 @@ type DisputePageProps = CommonPageProps & {
 };
 
 export function DisputePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -165,7 +179,16 @@ export function DisputePage({
   const hasResolution = dispute.resolution !== null || dispute.resolution_note !== null;
 
   return (
-    <Layout title="Litige" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title="Litige"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>Litige</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
       {errorMessage === null ? null : <Alert kind="error">{errorMessage}</Alert>}
@@ -274,6 +297,10 @@ type ReviewPageProps = CommonPageProps & {
 };
 
 export function ReviewPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -292,6 +319,9 @@ export function ReviewPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Laisser un avis</h1>
       <p class="muted">

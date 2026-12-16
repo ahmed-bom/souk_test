@@ -18,7 +18,9 @@ import { createCategoryService } from "../../services/category.service.js";
 import { createDisputeService } from "../../services/dispute.service.js";
 import type { KycService, KycSubmissionStatus } from "../../services/kyc.service.js";
 import { createListingService } from "../../services/listing.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
 import { createOrderService } from "../../services/order.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import {
   AdminAuditPage,
   AdminCategoriesPage,
@@ -38,7 +40,7 @@ import {
 import { ErrorPage } from "../../views/layout.js";
 import { currentUser } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type AdminPagesDeps = {
   config: Config;
@@ -152,6 +154,8 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
   const disputes = createDisputeService({ client, clock, crypto });
   const ledger = createAdminLedgerService(client);
   const logs = createAdminLogsService(client);
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
 
   const adminOnly = (handler: AdminHandler) => {
     return (c: Context) => {
@@ -168,6 +172,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           403,
         );
@@ -190,6 +197,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           demoMode={config.demoMode}
           demoNow={clock.now()}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
         403,
       );
@@ -206,6 +216,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status as ContentfulStatusCode,
     );
@@ -228,6 +241,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           suspendKey={randomUUID()}
           reactivateKey={randomUUID()}
           errorMessage={options.errorMessage}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />
       );
       return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -258,6 +274,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         categories={categories.list()}
         csrfToken={formToken(c)}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -297,6 +316,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         previousHref={links.previousHref}
         nextHref={links.nextHref}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -340,6 +362,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         previousHref={links.previousHref}
         nextHref={links.nextHref}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -357,6 +382,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           rows={kyc.list(user.id, filter ?? undefined)}
           filter={filter}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
       );
     }),
@@ -373,6 +401,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             demoNow={clock.now()}
             csrfToken={formToken(c)}
             detail={kyc.getDetail(user.id, c.req.param("id") ?? "")}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
         );
       } catch (error) {
@@ -387,6 +418,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -412,6 +446,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -439,6 +476,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );
@@ -459,6 +499,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         pendingKyc={kyc.list(user.id, "PENDING").slice(0, 5)}
         openDisputes={disputes.list(adminViewer, { status: "open", page: 1, limit: 5 }).data}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -505,6 +548,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         previousHref={links.previousHref}
         nextHref={links.nextHref}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -735,6 +781,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           demoNow={clock.now()}
           order={order}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
       );
     } catch (error) {
@@ -761,6 +810,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         demoNow={clock.now()}
         rows={result.data}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -805,6 +857,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         accountsPreviousHref={accountsLinks.previousHref}
         accountsNextHref={accountsLinks.nextHref}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -820,6 +875,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
           demoNow={clock.now()}
           detail={detail}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
       );
     } catch (error) {
@@ -850,6 +908,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         previousHref={links.previousHref}
         nextHref={links.nextHref}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -886,6 +947,9 @@ export function registerAdminPages(app: Hono, deps: AdminPagesDeps): void {
         previousHref={links.previousHref}
         nextHref={links.nextHref}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });

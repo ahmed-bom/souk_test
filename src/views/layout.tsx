@@ -2,13 +2,11 @@ import type { Child, FC } from "hono/jsx";
 import type { AuthUser } from "../services/auth.service.js";
 import { Avatar } from "./components.js";
 import { DEMO_ACCOUNTS } from "./demo.js";
-import { formatDateTime, formatMinorNumber } from "./format.js";
+import { formatDateTime, formatWalletPillAm } from "./format.js";
 
-export type WalletPill = { madMinor: number; amMinor: number };
+export type WalletPill = { amMinor: number };
 
 export type NavCounts = {
-  offers?: number;
-  orders?: number;
   notifications?: number;
 };
 
@@ -20,8 +18,15 @@ type LayoutProps = {
   csrfToken?: string | undefined;
   walletPill?: WalletPill | undefined;
   navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
   children: Child;
 };
+
+function pathMatches(currentPath: string | undefined, prefix: string): boolean {
+  return (
+    currentPath !== undefined && (currentPath === prefix || currentPath.startsWith(`${prefix}/`))
+  );
+}
 
 export const Layout: FC<LayoutProps> = ({
   title,
@@ -31,6 +36,7 @@ export const Layout: FC<LayoutProps> = ({
   csrfToken,
   walletPill,
   navCounts,
+  currentPath,
   children,
 }) => (
   <html lang="fr">
@@ -121,98 +127,92 @@ export const Layout: FC<LayoutProps> = ({
                 <span class="sk-brand-tag">{"Palais & Zellige · Casablanca"}</span>
               </span>
             </a>
-            <search class="header-search">
-              <form method="get" action="/annonces">
-                <label class="visually-hidden" for="site-search">
-                  Rechercher une annonce
-                </label>
-                <input
-                  id="site-search"
-                  name="q"
-                  type="search"
-                  placeholder="Rechercher une annonce"
-                  autocomplete="off"
-                />
-                <button class="sk-btn sk-btn--secondary sk-btn--sm" type="submit">
-                  Rechercher
-                </button>
-              </form>
-            </search>
-            {user === null ? null : csrfToken !== undefined ? (
-              <span class="nav-user-account">
-                <Avatar name={user.name} />
-                <span class="nav-user-name">{user.name}</span>
-                <form method="post" action="/deconnexion">
-                  <input type="hidden" name="csrf_token" value={csrfToken} />
-                  <button class="sk-btn sk-btn--secondary sk-btn--sm" type="submit">
-                    Déconnexion
-                  </button>
-                </form>
-              </span>
-            ) : (
-              <span class="nav-user">{user.name}</span>
-            )}
+            <div class="header-actions sk-header-actions">
+              {user === null ? (
+                <>
+                  <a class="sk-btn sk-btn--ghost sk-btn--sm" href="/connexion">
+                    Connexion
+                  </a>
+                  <a class="sk-btn sk-btn--primary sk-btn--sm" href="/inscription">
+                    Créer un compte
+                  </a>
+                </>
+              ) : (
+                <>
+                  {walletPill === undefined ? null : (
+                    <a
+                      id="header-wallet-pill"
+                      href="/portefeuille"
+                      aria-current={pathMatches(currentPath, "/portefeuille") ? "page" : undefined}
+                    >
+                      {formatWalletPillAm(walletPill.amMinor)}
+                    </a>
+                  )}
+                  <a class="nav-user-account sk-nav-user-account" href="/compte">
+                    <Avatar name={user.name} />
+                    <span class="nav-user-name">{user.name}</span>
+                  </a>
+                  {csrfToken !== undefined ? (
+                    <form method="post" action="/deconnexion">
+                      <input type="hidden" name="csrf_token" value={csrfToken} />
+                      <button class="sk-btn sk-btn--ghost sk-btn--sm" type="submit">
+                        Déconnexion
+                      </button>
+                    </form>
+                  ) : null}
+                </>
+              )}
+            </div>
             <nav class="sk-header-nav" aria-label="Navigation principale">
               <details class="nav-details">
                 <summary class="nav-toggle">Menu</summary>
                 <ul class="nav-list">
                   <li>
-                    <a class="sk-nav-link" href="/annonces">
+                    <a
+                      class="sk-nav-link"
+                      href="/annonces"
+                      aria-current={pathMatches(currentPath, "/annonces") ? "page" : undefined}
+                    >
                       Explorer
                     </a>
                   </li>
                   <li>
-                    <a class="sk-nav-link" href="/vendre">
+                    <a
+                      class="sk-nav-link"
+                      href="/vendre"
+                      aria-current={pathMatches(currentPath, "/vendre") ? "page" : undefined}
+                    >
                       Vendre
                     </a>
                   </li>
-                  {user === null ? (
+                  {user === null ? null : (
                     <>
                       <li>
-                        <a class="sk-nav-link" href="/connexion">
-                          Connexion
-                        </a>
-                      </li>
-                      <li>
-                        <a class="sk-nav-link" href="/inscription">
-                          Créer un compte
-                        </a>
-                      </li>
-                    </>
-                  ) : (
-                    <>
-                      <li>
-                        <a class="sk-nav-link" href="/kyc">
-                          Vérification d'identité
-                        </a>
-                      </li>
-                      <li>
-                        <a class="sk-nav-link" href="/portefeuille">
-                          Portefeuille
-                        </a>
-                      </li>
-                      <li>
-                        <a class="sk-nav-link" href="/offres">
+                        <a
+                          class="sk-nav-link"
+                          href="/offres"
+                          aria-current={pathMatches(currentPath, "/offres") ? "page" : undefined}
+                        >
                           Offres
-                          {navCounts?.offers !== undefined && navCounts.offers > 0 ? (
-                            <span id="nav-offers-count" class="sk-nav-count">
-                              {navCounts.offers}
-                            </span>
-                          ) : null}
                         </a>
                       </li>
                       <li>
-                        <a class="sk-nav-link" href="/commandes">
+                        <a
+                          class="sk-nav-link"
+                          href="/commandes"
+                          aria-current={pathMatches(currentPath, "/commandes") ? "page" : undefined}
+                        >
                           Commandes
-                          {navCounts?.orders !== undefined && navCounts.orders > 0 ? (
-                            <span id="nav-orders-count" class="sk-nav-count">
-                              {navCounts.orders}
-                            </span>
-                          ) : null}
                         </a>
                       </li>
                       <li>
-                        <a class="sk-nav-link" href="/notifications">
+                        <a
+                          class="sk-nav-link"
+                          href="/notifications"
+                          aria-current={
+                            pathMatches(currentPath, "/notifications") ? "page" : undefined
+                          }
+                        >
                           Notifications
                           {navCounts?.notifications !== undefined && navCounts.notifications > 0 ? (
                             <span id="nav-notif-count" class="sk-nav-count">
@@ -233,23 +233,23 @@ export const Layout: FC<LayoutProps> = ({
                 </ul>
               </details>
             </nav>
-            {walletPill === undefined ? null : (
-              <a id="header-wallet-pill" href="/portefeuille">
-                <span>
-                  MAD:{" "}
-                  <strong id="hdr-mad" data-count={walletPill.madMinor} data-count-format="minor">
-                    {formatMinorNumber(walletPill.madMinor)}
-                  </strong>
-                </span>
-                <span aria-hidden="true">|</span>
-                <span>
-                  AM:{" "}
-                  <strong id="hdr-am" data-count={walletPill.amMinor} data-count-format="minor">
-                    {formatMinorNumber(walletPill.amMinor)}
-                  </strong>
-                </span>
-              </a>
-            )}
+            <search class="header-search">
+              <form method="get" action="/annonces">
+                <label class="visually-hidden" for="site-search">
+                  Rechercher une annonce
+                </label>
+                <input
+                  id="site-search"
+                  name="q"
+                  type="search"
+                  placeholder="Rechercher une annonce"
+                  autocomplete="off"
+                />
+                <button class="sk-btn sk-btn--secondary sk-btn--sm" type="submit">
+                  Rechercher
+                </button>
+              </form>
+            </search>
           </div>
           <div class="frieze sk-frieze" aria-hidden="true"></div>
         </header>
@@ -340,6 +340,7 @@ type ErrorPageProps = {
   csrfToken?: string | undefined;
   walletPill?: WalletPill | undefined;
   navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 export const ErrorPage: FC<ErrorPageProps> = ({
@@ -351,6 +352,7 @@ export const ErrorPage: FC<ErrorPageProps> = ({
   csrfToken,
   walletPill,
   navCounts,
+  currentPath,
 }) => (
   <Layout
     title={title}
@@ -360,6 +362,7 @@ export const ErrorPage: FC<ErrorPageProps> = ({
     csrfToken={csrfToken}
     walletPill={walletPill}
     navCounts={navCounts}
+    currentPath={currentPath}
   >
     <section class="auth-panel sk-card">
       <h1>{title}</h1>

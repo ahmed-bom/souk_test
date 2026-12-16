@@ -12,12 +12,14 @@ import type { Crypto } from "../../lib/crypto.js";
 import type { RateLimiter } from "../../lib/rate-limit.js";
 import type { AuthUser } from "../../services/auth.service.js";
 import { createListingService, type ListingDetail } from "../../services/listing.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
 import {
   createOfferService,
   type OfferDetail,
   type OfferListItem,
   type OfferViewer,
 } from "../../services/offer.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { ErrorPage } from "../../views/layout.js";
 import {
   type BuyerOfferRow,
@@ -35,7 +37,7 @@ import {
 import { currentUser } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type OfferPagesDeps = {
   config: Config;
@@ -122,6 +124,8 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
   const { config, client, clock, crypto, rateLimiter } = deps;
   const offers = createOfferService({ client, clock, crypto });
   const listings = createListingService({ client, clock, config });
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
   const offerCreateLimit = rateLimitMiddleware({
     action: "OFFER_CREATE",
     limiter: rateLimiter,
@@ -142,6 +146,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         demoNow={clock.now()}
         title={title}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   }
@@ -187,6 +194,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status,
     );
@@ -230,6 +240,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -247,6 +260,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -288,6 +304,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -327,6 +346,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         csrfToken={formToken(c)}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -374,6 +396,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
             acceptKey={randomUUID()}
             rejectKey={randomUUID()}
             errorMessage={options.errorMessage}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />
         );
         return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -389,6 +414,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
           csrfToken={formToken(c)}
           withdrawKey={randomUUID()}
           errorMessage={options.errorMessage}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />
       );
       return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -418,6 +446,9 @@ export function registerOfferPages(app: Hono, deps: OfferPagesDeps): void {
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);

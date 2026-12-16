@@ -21,7 +21,7 @@ import {
   ListingDetailPage,
   SellerProfilePage,
 } from "../../views/listings.js";
-import { formToken } from "./shared.js";
+import { formToken, navCountsFor, walletPillFor } from "./shared.js";
 
 export type ListingPagesDeps = {
   config: Config;
@@ -101,7 +101,6 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
 
   app.get("/", (c) => {
     const currentUser = c.get("user");
-    const walletSummary = currentUser === null ? null : wallet.getSummary(currentUser.id);
     const stats = createAdminDashboardService(client).getStats();
     const categoryTiles = client.sqlite
       .prepare(
@@ -122,22 +121,8 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
-        walletPill={
-          walletSummary === null
-            ? undefined
-            : { madMinor: walletSummary.mad_available, amMinor: walletSummary.am_available }
-        }
-        navCounts={
-          currentUser === null
-            ? undefined
-            : {
-                notifications: notifications.list(currentUser.id, {
-                  unread: true,
-                  page: 1,
-                  limit: 1,
-                }).total,
-              }
-        }
+        walletPill={walletPillFor(wallet, currentUser?.id)}
+        navCounts={navCountsFor(notifications, currentUser?.id)}
         listings={listings.search({ sort: "newest", page: 1, limit: HOME_PAGE_SIZE })}
         stats={{
           activeListings: stats.active_listings,
@@ -153,6 +138,7 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
               ? null
               : `/media/listings/${row.img.slice(row.img.lastIndexOf("/") + 1)}`,
         }))}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -212,6 +198,9 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
         previousHref={page > 1 ? browseHref(filters, page - 1) : null}
         nextHref={page < totalPages ? browseHref(filters, page + 1) : null}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });
@@ -227,6 +216,9 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
           listing={listing}
           flashMessage={detailFlashMessage(c.req.query("statut"))}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
       );
     } catch (error) {
@@ -239,6 +231,9 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           404,
         );
@@ -262,6 +257,9 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
           previousHref={page > 1 ? `/vendeurs/${sellerId}?page=${page - 1}` : null}
           nextHref={page < totalPages ? `/vendeurs/${sellerId}?page=${page + 1}` : null}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
       );
     } catch (error) {
@@ -274,6 +272,9 @@ export function registerListingPages(app: Hono, deps: ListingPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           404,
         );

@@ -14,7 +14,7 @@ import {
   TextareaField,
 } from "./components.js";
 import { listingConditionLabel, listingDurationLabel, listingStatusLabel } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 export type SellerListingRow = {
   listing: ListingDetail;
@@ -46,11 +46,31 @@ type CommonPageProps = {
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
-export function SellerKycNoticePage({ user, demoMode, demoNow, csrfToken }: CommonPageProps) {
+export function SellerKycNoticePage({
+  walletPill,
+  navCounts,
+  currentPath,
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+}: CommonPageProps) {
   return (
-    <Layout title="Vendre" user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title="Vendre"
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>Vendre un objet</h1>
       <section class="card sk-card">
         <Alert kind="info">
@@ -73,6 +93,10 @@ export function SellerKycNoticePage({ user, demoMode, demoNow, csrfToken }: Comm
 }
 
 export function SellerListingsPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -95,6 +119,9 @@ export function SellerListingsPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Mes annonces</h1>
       <p class="lede">Gérez vos annonces, suivez leurs offres et mettez-les en pause.</p>
@@ -340,6 +367,10 @@ function ListingFields({
 }
 
 export function SellerCreatePage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -362,6 +393,9 @@ export function SellerCreatePage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Publier une annonce</h1>
       <p class="lede">Décrivez votre objet avec précision pour inspirer confiance aux acheteurs.</p>
@@ -399,6 +433,10 @@ export function SellerCreatePage({
 }
 
 export function SellerEditPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -430,6 +468,9 @@ export function SellerEditPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Modifier l'annonce</h1>
       <p class="lede">{listing.title}</p>
@@ -510,6 +551,10 @@ export function SellerEditPage({
 }
 
 export function SellerRemovalPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -532,6 +577,9 @@ export function SellerRemovalPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Retirer l'annonce</h1>
       <p class="lede">{listing.title}</p>

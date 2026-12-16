@@ -7,7 +7,7 @@ import type {
 } from "../services/wallet.service.js";
 import { Alert, Button, Eyebrow, StatCard, TextField, Toast } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout, type WalletPill } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 export type WalletFormKeys = {
   topUp: string;
@@ -26,6 +26,8 @@ export type WalletPageProps = {
   successMessage: string | null;
   errorMessage: string | null;
   walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 function formatSignedAmount(transaction: WalletTransaction): string {
@@ -35,6 +37,10 @@ function formatSignedAmount(transaction: WalletTransaction): string {
 }
 
 export function WalletLockedPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -44,6 +50,9 @@ export function WalletLockedPage({
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 }) {
   return (
     <Layout
@@ -52,6 +61,9 @@ export function WalletLockedPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <Eyebrow>Trésorerie & parité</Eyebrow>
       <h1>Portefeuille</h1>
@@ -70,6 +82,9 @@ export function WalletLockedPage({
 }
 
 export function WalletPage({
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -89,6 +104,8 @@ export function WalletPage({
       demoNow={demoNow}
       csrfToken={csrfToken}
       walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <Eyebrow>Trésorerie & parité</Eyebrow>
       <h1>Portefeuille</h1>

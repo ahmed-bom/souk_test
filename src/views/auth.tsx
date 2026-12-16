@@ -1,13 +1,16 @@
 import type { AuthUser } from "../services/auth.service.js";
 import { Alert, Button, TextField } from "./components.js";
 import { DemoAccountsPanel } from "./demo.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 type AuthPageProps = {
   user: AuthUser | null;
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 export type LoginPageProps = AuthPageProps & {
@@ -16,7 +19,17 @@ export type LoginPageProps = AuthPageProps & {
   error: string | null;
 };
 
-export function LoginPage({ user, demoMode, demoNow, csrfToken, email, error }: LoginPageProps) {
+export function LoginPage({
+  walletPill,
+  navCounts,
+  currentPath,
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+  email,
+  error,
+}: LoginPageProps) {
   return (
     <Layout
       title="Connexion"
@@ -24,6 +37,9 @@ export function LoginPage({ user, demoMode, demoNow, csrfToken, email, error }: 
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Connexion</h1>
@@ -73,6 +89,10 @@ export type RegisterPageProps = AuthPageProps & {
 };
 
 export function RegisterPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -88,6 +108,9 @@ export function RegisterPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Créer un compte</h1>
@@ -141,6 +164,10 @@ export type RegisterSuccessPageProps = AuthPageProps & {
 };
 
 export function RegisterSuccessPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -155,6 +182,9 @@ export function RegisterSuccessPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Compte créé</h1>
@@ -181,6 +211,10 @@ export type VerificationPageProps = AuthPageProps & {
 };
 
 export function VerificationPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -194,6 +228,9 @@ export function VerificationPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Vérifier mon adresse e-mail</h1>
@@ -217,6 +254,10 @@ export type VerificationResultPageProps = AuthPageProps & {
 };
 
 export function VerificationResultPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -231,6 +272,9 @@ export function VerificationResultPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>{success ? "Adresse e-mail vérifiée" : "Lien de vérification invalide"}</h1>
@@ -257,6 +301,10 @@ export type ForgotPasswordPageProps = AuthPageProps & {
 };
 
 export function ForgotPasswordPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -269,6 +317,9 @@ export function ForgotPasswordPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Mot de passe oublié</h1>
@@ -293,7 +344,15 @@ export function ForgotPasswordPage({
   );
 }
 
-export function ForgotPasswordSentPage({ user, demoMode, demoNow, csrfToken }: AuthPageProps) {
+export function ForgotPasswordSentPage({
+  walletPill,
+  navCounts,
+  currentPath,
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+}: AuthPageProps) {
   return (
     <Layout
       title="Demande envoyée"
@@ -301,6 +360,9 @@ export function ForgotPasswordSentPage({ user, demoMode, demoNow, csrfToken }: A
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Demande envoyée</h1>
@@ -323,6 +385,10 @@ export type ResetPasswordPageProps = AuthPageProps & {
 };
 
 export function ResetPasswordPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -336,6 +402,9 @@ export function ResetPasswordPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Réinitialiser le mot de passe</h1>
@@ -361,7 +430,15 @@ export function ResetPasswordPage({
   );
 }
 
-export function ResetPasswordSuccessPage({ user, demoMode, demoNow, csrfToken }: AuthPageProps) {
+export function ResetPasswordSuccessPage({
+  walletPill,
+  navCounts,
+  currentPath,
+  user,
+  demoMode,
+  demoNow,
+  csrfToken,
+}: AuthPageProps) {
   return (
     <Layout
       title="Mot de passe réinitialisé"
@@ -369,6 +446,9 @@ export function ResetPasswordSuccessPage({ user, demoMode, demoNow, csrfToken }:
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <section class="auth-panel sk-card">
         <h1>Mot de passe réinitialisé</h1>

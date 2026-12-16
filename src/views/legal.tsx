@@ -1,6 +1,6 @@
 import type { AuthUser } from "../services/auth.service.js";
 import { Alert } from "./components.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 type LegalSection = {
   heading: string;
@@ -15,9 +15,16 @@ type LegalPageProps = {
   title: string;
   intro: string;
   sections: LegalSection[];
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 export function LegalPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -27,7 +34,16 @@ export function LegalPage({
   sections,
 }: LegalPageProps) {
   return (
-    <Layout title={title} user={user} demoMode={demoMode} demoNow={demoNow} csrfToken={csrfToken}>
+    <Layout
+      title={title}
+      user={user}
+      demoMode={demoMode}
+      demoNow={demoNow}
+      csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
+    >
       <h1>{title}</h1>
       <p class="lede">{intro}</p>
       <Alert kind="info">

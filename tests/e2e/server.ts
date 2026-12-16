@@ -57,6 +57,10 @@ import {
   E2E_PUBLIC_BUYER_EMAIL,
   E2E_PUBLIC_SELLER_EMAIL,
   E2E_PUBLIC_SELLER_NAME,
+  E2E_UX02_APPROVED_AM_MINOR,
+  E2E_UX02_APPROVED_EMAIL,
+  E2E_UX02_APPROVED_NAME,
+  E2E_UX02_APPROVED_PASSWORD,
   E2E_WALLET_EMPTY_EMAIL,
   E2E_WALLET_FLOW_CHROMIUM_EMAIL,
   E2E_WALLET_FLOW_MOBILE_EMAIL,
@@ -65,6 +69,7 @@ import {
   E2E_WALLET_NOJS_CHROMIUM_EMAIL,
   E2E_WALLET_NOJS_MOBILE_EMAIL,
   E2E_WALLET_NON_KYC_EMAIL,
+  E2E_WALLET_NON_KYC_NAME,
   E2E_WALLET_PASSWORD,
   type E2EFullLoopScenario,
   type E2EOfferScenario,
@@ -195,7 +200,7 @@ function seedWalletUsers(client: ReturnType<typeof openDatabase>): void {
     { email: E2E_WALLET_FLOW_CHROMIUM_EMAIL, name: "Portefeuille Chromium", kycStatus: "APPROVED" },
     { email: E2E_WALLET_FLOW_MOBILE_EMAIL, name: "Portefeuille Mobile", kycStatus: "APPROVED" },
     { email: E2E_WALLET_EMPTY_EMAIL, name: "Portefeuille Vide", kycStatus: "APPROVED" },
-    { email: E2E_WALLET_NON_KYC_EMAIL, name: "Portefeuille Sans KYC", kycStatus: "NOT_SUBMITTED" },
+    { email: E2E_WALLET_NON_KYC_EMAIL, name: E2E_WALLET_NON_KYC_NAME, kycStatus: "NOT_SUBMITTED" },
     {
       email: E2E_WALLET_HISTORY_CHROMIUM_EMAIL,
       name: "Portefeuille Historique Chromium",
@@ -352,6 +357,30 @@ function seedFixtureUser(
 function fundFixtureWallet(client: ReturnType<typeof openDatabase>, userId: string): void {
   postWelcomeBonus(client, userId, FIXTURE_FUNDING_MAD);
   postBuyAmSetup(client, userId, FIXTURE_FUNDING_MAD);
+}
+
+/**
+ * UX-02: one read-only approved user whose available AM is known exactly
+ * (E2E_UX02_APPROVED_AM_MINOR minor units). The welcome bonus funds the MAD
+ * debit first, then the real BUY_AM setup posting credits
+ * amountMad - 1 AM fee, so the AM available balance is the pinned value.
+ */
+function seedUx02Fixtures(client: ReturnType<typeof openDatabase>): void {
+  const crypto = createCrypto();
+  const now = Date.now();
+  const userId = seedFixtureUser(
+    client,
+    crypto,
+    {
+      email: E2E_UX02_APPROVED_EMAIL,
+      name: E2E_UX02_APPROVED_NAME,
+      kycStatus: "APPROVED",
+      password: E2E_UX02_APPROVED_PASSWORD,
+    },
+    now,
+  );
+  postWelcomeBonus(client, userId, 200_000);
+  postBuyAmSetup(client, userId, E2E_UX02_APPROVED_AM_MINOR + 100);
 }
 
 function addListingImage(
@@ -2205,6 +2234,7 @@ seedDatabase(client);
 const adminId = seedAdmin(client);
 seedDemoPanelAccount(client);
 seedWalletUsers(client);
+seedUx02Fixtures(client);
 seedListingFixtures(client);
 seedOfferFixtures(client);
 seedOrderFixtures(client, adminId);

@@ -12,13 +12,16 @@ import {
 } from "./components.js";
 import { DisputeStatusBadge, disputeReasonLabel, formatRating } from "./disputes.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 type CommonPageProps = {
   user: AuthUser;
   demoMode: boolean;
   demoNow?: number | undefined;
   csrfToken?: string | undefined;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatusLabel, string> = {
@@ -110,6 +113,10 @@ type OrderListPageProps = CommonPageProps & {
 };
 
 export function OrderListPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -125,6 +132,9 @@ export function OrderListPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <Eyebrow>Contrats actifs</Eyebrow>
       <h1>{isBuyer ? "Mes commandes" : "Commandes reçues"}</h1>
@@ -174,6 +184,10 @@ type OrderDetailPageProps = CommonPageProps & {
 };
 
 export function OrderDetailPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -198,6 +212,9 @@ export function OrderDetailPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Commande</h1>
       {flashMessage === null ? null : <Alert kind="success">{flashMessage}</Alert>}
@@ -418,6 +435,10 @@ type OrderCancelPageProps = CommonPageProps & {
 };
 
 export function OrderCancelPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -434,6 +455,9 @@ export function OrderCancelPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Annuler la commande</h1>
       <p class="lede">{order.listing_title}</p>

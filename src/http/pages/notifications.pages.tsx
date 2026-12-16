@@ -6,10 +6,11 @@ import { ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js";
 import type { Clock } from "../../lib/clock.js";
 import type { AuthUser } from "../../services/auth.service.js";
 import { createNotificationService } from "../../services/notification.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { ErrorPage } from "../../views/layout.js";
 import { NotificationsPage } from "../../views/notifications.js";
 import { currentUser } from "../middleware/authz.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type NotificationsPagesDeps = {
   config: Config;
@@ -39,6 +40,7 @@ function buildHref(unreadOnly: boolean, page: number): string {
 export function registerNotificationsPages(app: Hono, deps: NotificationsPagesDeps): void {
   const { config, client, clock } = deps;
   const notifications = createNotificationService({ client, clock });
+  const wallet = createWalletService(client, clock);
 
   function loginHref(c: Context): string {
     return `/connexion?next=${encodeURIComponent(c.req.path)}`;
@@ -68,6 +70,9 @@ export function registerNotificationsPages(app: Hono, deps: NotificationsPagesDe
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status,
     );
@@ -83,20 +88,19 @@ export function registerNotificationsPages(app: Hono, deps: NotificationsPagesDe
       limit: PAGE_SIZE,
     });
     const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
-    const unreadCount = unreadOnly
-      ? result.total
-      : result.data.filter((row) => row.read_at === null).length;
     return c.html(
       <NotificationsPage
         user={user}
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
-        navCounts={{ notifications: unreadCount }}
+        navCounts={navCountsFor(notifications, user.id)}
         rows={result.data}
         unreadOnly={unreadOnly}
         previousHref={page > 1 ? buildHref(unreadOnly, page - 1) : null}
         nextHref={page < totalPages ? buildHref(unreadOnly, page + 1) : null}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   });

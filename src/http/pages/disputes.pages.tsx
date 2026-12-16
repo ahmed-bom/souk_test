@@ -18,13 +18,15 @@ import {
   type DisputeViewer,
 } from "../../services/dispute.service.js";
 import { createListingService } from "../../services/listing.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
 import { createOrderService, type OrderDetail } from "../../services/order.service.js";
 import { createReviewService } from "../../services/review.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { DisputePage, OpenDisputePage, ReviewPage } from "../../views/disputes.js";
 import { ErrorPage } from "../../views/layout.js";
 import { currentUser } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type DisputePagesDeps = {
   config: Config;
@@ -76,6 +78,8 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
   const listings = createListingService({ client, clock, config });
   const orders = createOrderService({ client, clock, crypto });
   const reviews = createReviewService({ client, clock, crypto });
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
 
   function loginHref(c: Context): string {
     return `/connexion?next=${encodeURIComponent(c.req.path)}`;
@@ -105,6 +109,9 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status,
     );
@@ -222,6 +229,9 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
         reasonValue={options.reasonValue}
         descriptionValue={options.descriptionValue}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -252,6 +262,9 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
         errorMessage={options.errorMessage ?? null}
         resolutionValue={options.resolutionValue}
         noteValue={options.noteValue}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -276,6 +289,9 @@ export function registerDisputePages(app: Hono, deps: DisputePagesDeps): void {
         ratingValue={options.ratingValue}
         commentValue={options.commentValue}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);

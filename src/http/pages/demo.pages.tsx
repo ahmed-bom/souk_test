@@ -10,6 +10,8 @@ import type { RateLimiter } from "../../lib/rate-limit.js";
 import type { AuthService } from "../../services/auth.service.js";
 import { createDemoService, type DemoTimeInput } from "../../services/demo.service.js";
 import type { EmailTokenService } from "../../services/email-token.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { AdminDemoPage } from "../../views/demo.js";
 import { ErrorPage } from "../../views/layout.js";
 import { setCsrfCookie, setSessionCookie } from "../api/helpers.js";
@@ -17,7 +19,7 @@ import { currentUser } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
 import { SESSION_COOKIE } from "../middleware/session.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type DemoPagesDeps = {
   config: Config;
@@ -35,6 +37,8 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
     return;
   }
   const demo = createDemoService({ client, config, clock, crypto, emailTokens, auth });
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
 
   const adminGuard: MiddlewareHandler = async (c, next) => {
     const user = c.get("user");
@@ -50,6 +54,9 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
           demoMode={config.demoMode}
           demoNow={clock.now()}
           csrfToken={formToken(c)}
+          walletPill={walletPillFor(wallet, c.get("user")?.id)}
+          navCounts={navCountsFor(notifications, c.get("user")?.id)}
+          currentPath={c.req.path}
         />,
         403,
       );
@@ -70,6 +77,9 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
         clockResetKey={randomUUID()}
         demoResetKey={randomUUID()}
         errorMessage={errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return status === undefined ? c.html(page) : c.html(page, status as never);
@@ -179,6 +189,9 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
               demoMode={config.demoMode}
               demoNow={clock.now()}
               csrfToken={formToken(c)}
+              walletPill={walletPillFor(wallet, c.get("user")?.id)}
+              navCounts={navCountsFor(notifications, c.get("user")?.id)}
+              currentPath={c.req.path}
             />,
             404,
           );
@@ -191,6 +204,9 @@ export function registerDemoPages(app: Hono, deps: DemoPagesDeps): void {
             demoMode={config.demoMode}
             demoNow={clock.now()}
             csrfToken={formToken(c)}
+            walletPill={walletPillFor(wallet, c.get("user")?.id)}
+            navCounts={navCountsFor(notifications, c.get("user")?.id)}
+            currentPath={c.req.path}
           />,
           ERROR_HTTP_STATUS[error.code],
         );

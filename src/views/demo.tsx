@@ -3,7 +3,7 @@ import type { AuthUser } from "../services/auth.service.js";
 // raw() is used only for constant French button labels below.
 import { Alert } from "./components.js";
 import { formatDateTime } from "./format.js";
-import { Layout } from "./layout.js";
+import { Layout, type NavCounts, type WalletPill } from "./layout.js";
 
 export const DEMO_ACCOUNTS = [
   { key: "admin", name: "Admin Souk" },
@@ -46,9 +46,16 @@ export type AdminDemoPageProps = {
   clockResetKey: string;
   demoResetKey: string;
   errorMessage: string | null;
+  walletPill?: WalletPill | undefined;
+  navCounts?: NavCounts | undefined;
+  currentPath?: string | undefined;
 };
 
 export function AdminDemoPage({
+  walletPill,
+  navCounts,
+  currentPath,
+
   user,
   demoMode,
   demoNow,
@@ -67,6 +74,9 @@ export function AdminDemoPage({
       demoMode={demoMode}
       demoNow={demoNow}
       csrfToken={csrfToken}
+      walletPill={walletPill}
+      navCounts={navCounts}
+      currentPath={currentPath}
     >
       <h1>Démonstration</h1>
       <p class="lede">Contrôlez l'horloge simulée et réinitialisez les données de démonstration.</p>

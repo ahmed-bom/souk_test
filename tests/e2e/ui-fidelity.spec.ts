@@ -56,12 +56,17 @@ function walletEmailFor(testInfo: TestInfo): string {
     : E2E_WALLET_FLOW_CHROMIUM_EMAIL;
 }
 
+// UX-02 supersession: the header wallet pill must render its final text
+// immediately (no count-up), pinned stronger in ux-header.spec.ts (sampled
+// first-paint == final). This helper therefore keeps its exact final-value
+// poll for the hero stat counters only — same >=1 row and same fr-MA final
+// formatting — and no longer treats the pill's [data-count] as a count-up.
 async function expectCountUpsFinal(page: Page, timeoutMs: number): Promise<void> {
   await expect
     .poll(
       async () => {
         const rows = (await page.evaluate(
-          "Array.from(document.querySelectorAll('[data-count]')).map((el) => ({ target: el.getAttribute('data-count'), text: el.textContent }))",
+          "Array.from(document.querySelectorAll('.sk-stat-num[data-count]')).map((el) => ({ target: el.getAttribute('data-count'), text: el.textContent }))",
         )) as { target: string | null; text: string | null }[];
         return (
           rows.length >= 1 &&
@@ -619,7 +624,28 @@ test("UI-01 mobile nav: closed at 390px, toggle opens it, Escape closes it", asy
   await expect(list).toBeHidden({ timeout: 5000 });
 });
 
-test("UI-01 aria-current: Explorer is current on /annonces only", async ({ page }) => {
+// UX-02 supersession: aria-current must be server-rendered, not set by
+// JS. The raw-HTML assertions below are added equal-strength on top of
+// the original browser assertions, which are kept unchanged.
+test("UX-02 aria-current: Explorer is SSR-current on /annonces only", async ({ page }) => {
+  const explorerTag = (html: string): string | null => {
+    const anchors = /<a\b[^>]*href="\/annonces"[^>]*>([\s\S]*?)<\/a>/g;
+    for (const match of html.matchAll(anchors)) {
+      if (/Explorer/.test(match[1] ?? "")) {
+        return match[0].slice(0, match[0].indexOf(">") + 1);
+      }
+    }
+    return null;
+  };
+  const ssrAnnonces = explorerTag(await (await page.request.get("/annonces")).text());
+  expect(ssrAnnonces, "SSR Explorer anchor on /annonces").not.toBeNull();
+  expect(ssrAnnonces ?? "", "SSR Explorer carries aria-current on /annonces").toContain(
+    'aria-current="page"',
+  );
+  const ssrHome = explorerTag(await (await page.request.get("/")).text());
+  expect(ssrHome, "SSR Explorer anchor on /").not.toBeNull();
+  expect(ssrHome ?? "", "SSR Explorer is not current on /").not.toContain('aria-current="page"');
+
   const explorer = page.locator('header nav a[href="/annonces"]');
 
   await page.goto("/annonces");
@@ -631,7 +657,11 @@ test("UI-01 aria-current: Explorer is current on /annonces only", async ({ page 
   expect(onHome, "Explorer must not be aria-current on /").not.toBe("page");
 });
 
-test("UI-01 header identity and page logout: named user, logout form logs out", async ({
+// UX-02 supersession: the named-user pin is strengthened from "name text
+// visible anywhere in the header" to "name visible inside the /compte
+// account link"; the logout-form and logout-flow assertions below are
+// unchanged.
+test("UX-02 header identity and page logout: /compte name link, logout form logs out", async ({
   page,
 }, testInfo) => {
   const problems = watchPage(page);
@@ -643,6 +673,10 @@ test("UI-01 header identity and page logout: named user, logout form logs out", 
   const userName =
     testInfo.project.name === "mobile" ? "Portefeuille Mobile" : "Portefeuille Chromium";
   await expect(page.locator("header").getByText(userName, { exact: true })).toBeVisible();
+  const accountLink = page.locator("header").locator('a[href="/compte"]');
+  await expect(accountLink, "header account link to /compte").toHaveCount(1);
+  await expect(accountLink).toBeVisible();
+  await expect(accountLink.getByText(userName, { exact: true })).toBeVisible();
 
   const logoutButton = page.locator("header").getByRole("button", { name: /Déconnexion/ });
   await expect(logoutButton).toBeVisible();

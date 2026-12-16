@@ -1052,6 +1052,7 @@ Public:
 
 Authenticated:
 
+- `/compte` (own account: profile, security, identity status).
 - `/kyc`.
 - `/portefeuille`.
 - `/offres`.

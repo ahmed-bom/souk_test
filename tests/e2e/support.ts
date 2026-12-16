@@ -152,9 +152,9 @@ export async function verifyEmail(page: Page, verificationHref: string): Promise
   await page.getByRole("button", { name: "Vérifier mon adresse" }).click();
 
   await expectPageShell(page);
-  // Scope to <main>: with the mobile header nav closed by default, its hidden
-  // "Vérification d'identité" link precedes the success copy in the DOM and an
-  // unscoped .first() would match that hidden link instead of the message.
+  // Scope to <main>: header navigation (whose visibility depends on the
+  // viewport and the mobile Menu state) must never shadow the success
+  // copy, so an unscoped .first() could match a header element instead.
   const main = page.locator("main");
   await expect(main.getByText(/vérifi|confirm/i).first()).toBeVisible();
   await expect(main.getByText(/1[.\s\u00a0\u202f,]?000\s*(?:MAD|AM)/i).first()).toBeVisible();

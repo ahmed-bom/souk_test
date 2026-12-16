@@ -16,6 +16,8 @@ import {
   type ListingImageInput,
   type ListingRemovalQuote,
 } from "../../services/listing.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { ErrorPage } from "../../views/layout.js";
 import {
   type ListingFormValues,
@@ -29,7 +31,7 @@ import {
 } from "../../views/seller.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
 import { rateLimitMiddleware } from "../middleware/rate-limit.js";
-import { formToken, readForm } from "./shared.js";
+import { formToken, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type SellerPagesDeps = {
   config: Config;
@@ -177,6 +179,8 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
   const { config, client, clock, rateLimiter } = deps;
   const listings = createListingService({ client, clock, config });
   const categories = createCategoryService(client);
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
   const uploadLimit = rateLimitMiddleware({ action: "UPLOAD", limiter: rateLimiter, config });
   const idempotency = (endpoint: string) => idempotencyMiddleware({ client, clock, endpoint });
 
@@ -187,6 +191,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   }
@@ -242,6 +249,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         stats={stats}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -256,6 +266,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       404,
     );
@@ -276,6 +289,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status,
     );
@@ -304,6 +320,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         categories={categories.list()}
         values={options.values}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -338,6 +357,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         errorMessage={options.errorMessage}
         addImageKey={randomUUID()}
         deleteKeys={deleteKeys}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -363,6 +385,9 @@ export function registerSellerPages(app: Hono, deps: SellerPagesDeps): void {
         listing={listing}
         quote={quote}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);

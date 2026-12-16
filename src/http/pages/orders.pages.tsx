@@ -7,16 +7,18 @@ import { appError, ERROR_HTTP_STATUS, isAppError } from "../../domain/errors.js"
 import type { Clock } from "../../lib/clock.js";
 import type { Crypto } from "../../lib/crypto.js";
 import type { AuthUser } from "../../services/auth.service.js";
+import { createNotificationService } from "../../services/notification.service.js";
 import {
   createOrderService,
   type OrderDetail,
   type OrderViewer,
 } from "../../services/order.service.js";
+import { createWalletService } from "../../services/wallet.service.js";
 import { ErrorPage } from "../../views/layout.js";
 import { OrderCancelPage, OrderDetailPage, OrderListPage } from "../../views/orders.js";
 import { currentUser } from "../middleware/authz.js";
 import { idempotencyMiddleware } from "../middleware/idempotency.js";
-import { formToken, formValue, readForm } from "./shared.js";
+import { formToken, formValue, navCountsFor, readForm, walletPillFor } from "./shared.js";
 
 export type OrderPagesDeps = {
   config: Config;
@@ -56,6 +58,8 @@ function viewerOf(user: AuthUser): OrderViewer {
 export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
   const { config, client, clock, crypto } = deps;
   const orders = createOrderService({ client, clock, crypto });
+  const wallet = createWalletService(client, clock);
+  const notifications = createNotificationService({ client, clock });
 
   function loginHref(c: Context): string {
     return `/connexion?next=${encodeURIComponent(c.req.path)}`;
@@ -85,6 +89,9 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
         demoMode={config.demoMode}
         demoNow={clock.now()}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
       status,
     );
@@ -130,6 +137,9 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
         role={role}
         rows={rows}
         csrfToken={formToken(c)}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />,
     );
   }
@@ -164,6 +174,9 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
         confirmKey={randomUUID()}
         flashMessage={options.flashMessage}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);
@@ -211,6 +224,9 @@ export function registerOrderPages(app: Hono, deps: OrderPagesDeps): void {
         csrfToken={formToken(c)}
         idempotencyKey={randomUUID()}
         errorMessage={options.errorMessage}
+        walletPill={walletPillFor(wallet, c.get("user")?.id)}
+        navCounts={navCountsFor(notifications, c.get("user")?.id)}
+        currentPath={c.req.path}
       />
     );
     return options.status === undefined ? c.html(page) : c.html(page, options.status);

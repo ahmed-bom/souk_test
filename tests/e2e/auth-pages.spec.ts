@@ -87,6 +87,12 @@ test("anonymous visitors are redirected from protected pages to login", async ({
 
   await page.goto("/admin/kyc");
   await expect(page).toHaveURL(/\/connexion(?:[?#]|$)/);
+
+  // UX-02: /compte joins the protected set (status+location pin lives in
+  // ux-header.spec.ts; this keeps the redirect-list pin at equal strength).
+  await page.goto("/compte");
+  await expect(page).toHaveURL(/\/connexion(?:[?#]|$)/);
+  await expectPageShell(page);
 });
 
 test("a signed-in non-admin gets a 403 on the admin KYC queue", async ({ page }) => {
